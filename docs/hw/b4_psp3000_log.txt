@@ -1,0 +1,25 @@
+CHROME log  build 4  frame 5217  dropped 0
+0 I boot: clock reported 333 MHz; timed loop 90807 us = about 111 MHz (30300 us = 333 on the PSP-3000)
+0 I memory budget ok
+0 I   ok heap: need 24576 KB, have 46080 KB
+0 I   ok outside heap: need 1024 KB, have 4096 KB
+0 I combat bench 16 actors 3600 frames: avg 37.87 us, worst 93 us, hash 2b77be96, alive 16
+0 I arena gfx lists: 768 of 768 KB
+0 I audio: synth on channel 0, 12 voices
+600 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks; update avg 12 us worst 216, draw avg 943 us worst 1914, GE wait avg 161 us, list peak 24 KB, 
+600 I   sound: 0 effects played, 0 dropped (queue full)
+1200 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks; update avg 11 us worst 133, draw avg 738 us worst 1650, GE wait avg 256 us, list peak 24 KB,
+1200 I   sound: 2 effects played, 0 dropped (queue full)
+1800 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks; update avg 32 us worst 710, draw avg 728 us worst 2865, GE wait avg 232 us, list peak 27 KB,
+1800 I   sound: 10 effects played, 0 dropped (queue full)
+2400 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks; update avg 51 us worst 1244, draw avg 438 us worst 1941, GE wait avg 479 us, list peak 27 KB
+2400 I   sound: 29 effects played, 0 dropped (queue full)
+3000 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks; update avg 57 us worst 234, draw avg 696 us worst 2058, GE wait avg 229 us, list peak 27 KB,
+3000 I   sound: 36 effects played, 0 dropped (queue full)
+3600 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks; update avg 19 us worst 763, draw avg 911 us worst 1804, GE wait avg 124 us, list peak 27 KB,
+3600 I   sound: 37 effects played, 0 dropped (queue full)
+4200 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks; update avg 20 us worst 214, draw avg 892 us worst 1791, GE wait avg 164 us, list peak 27 KB,
+4200 I   sound: 43 effects played, 0 dropped (queue full)
+4800 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks; update avg 46 us worst 787, draw avg 534 us worst 2366, GE wait avg 425 us, list peak 27 KB,
+4800 I   sound: 57 effects played, 0 dropped (queue full)
+5217 I exit

@@ -151,7 +151,7 @@ int main(int argc, char **argv) {
 
     log_init(BUILD_NUMBER);
     unsigned loop_us = clock_loop_us();
-    LOG_I("boot: clock reported %d MHz; timed loop %u us = about %d MHz (30300 us = 333 on the PSP-3000)",
+    LOG_I("boot: clock reported %d MHz; timed loop %u us = about %d MHz (90900 us = 333 on the PSP-3000)",
           scePowerGetCpuClockFrequency(), loop_us, fr_mhz_from_loop_us(loop_us));
 
     Budget b;
@@ -233,10 +233,12 @@ int main(int argc, char **argv) {
         if (t2 - t1 > worstD) worstD = t2 - t1;
         if (++frames == 600) {   /* RAM log only; the file is written on sleep and exit */
             int fps = fr_fps_x10(&fr_log);
-            LOG_I("600 frames: %d.%d fps, %u missed vblanks, longest %u vblanks; update avg %u us worst %u, draw avg %u us worst %u, GE wait avg %u us, list peak %d KB, dropped %d, wave %d%s",
-                  fps / 10, fps % 10, fr_log.missed, fr_log.longest, sumU / 600, worstU, sumD / 600, worstD, sumG / 600,
-                  gfx_list_peak() / 1024, gfx_dropped_batches(), g_game.wave,
+            /* two lines: one would pass LOG_LINE_MAX and be cut (B4 log) */
+            LOG_I("600 frames: %d.%d fps, %u missed vblanks, longest %u vblanks, wave %d%s",
+                  fps / 10, fps % 10, fr_log.missed, fr_log.longest, g_game.wave,
                   g_game.paused ? ", paused" : g_game.dbg.open ? ", debug menu" : "");
+            LOG_I("  cost: update avg %u us worst %u, draw avg %u us worst %u, GE wait avg %u us, list peak %d KB, dropped %d",
+                  sumU / 600, worstU, sumD / 600, worstD, sumG / 600, gfx_list_peak() / 1024, gfx_dropped_batches());
             LOG_I("  sound: %u effects played, %u dropped (queue full)", audio_played(), audio_dropped());
             fr_reset_window(&fr_log);
             frames = sumU = sumD = sumG = worstU = worstD = 0;

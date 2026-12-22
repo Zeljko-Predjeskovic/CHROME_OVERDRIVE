@@ -53,7 +53,7 @@ R steps one frame, × on the last line restores the spec values, Select closes.
 
 The bottom line shows the real frame rate from the display's vblank counter. `log.txt` adds the
 frame rate, missed vblanks and the longest frame every 600 frames, and at boot the time of a fixed
-loop: 30300 us is 333 MHz on the PSP-3000.
+loop: about 90900 us on the PSP-3000 while the firmware reports 333 MHz.
 
 ## Build 4: placeholder sound
 

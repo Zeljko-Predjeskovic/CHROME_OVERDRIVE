@@ -50,7 +50,8 @@ TEST(framerate_survives_vcount_wrap) {
 }
 
 TEST(clock_from_loop_time) {
-    EXPECT_EQ(fr_mhz_from_loop_us(FR_LOOP_US_AT_333), 333);
-    EXPECT_EQ(fr_mhz_from_loop_us(22100), 456);    /* ARK "443" really runs about 454 */
+    EXPECT_EQ(FR_LOOP_US_AT_333, 90900u);           /* B2: 9000000 / 99 MHz; B4: 90807 us */
+    EXPECT_EQ(fr_mhz_from_loop_us(90807), 333);
+    EXPECT_EQ(fr_mhz_from_loop_us(66300), 456);    /* the same loop 1.37x faster: ARK "443" */
     EXPECT_EQ(fr_mhz_from_loop_us(0), 0);
 }

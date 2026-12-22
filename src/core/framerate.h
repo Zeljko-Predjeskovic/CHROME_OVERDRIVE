@@ -16,7 +16,8 @@ void fr_frame(FrameRate *f, unsigned vcount);
 /* frames per second x10 over the window (599 = 59.9 fps), with the PSP's 59.94 Hz display */
 int  fr_fps_x10(const FrameRate *f);
 
-/* The boot loop in main.c ran 30.3 ms on the PSP-3000 at the stock clock (B2 log): MHz from loop
- * time, assuming stock = 333. Only comparable between builds with the same loop and flags. */
-#define FR_LOOP_US_AT_333 30300u
+/* The boot loop in main.c ran about 90.9 ms on the PSP-3000 (B2: 90909 us, B4: 90807 us) while the
+ * firmware reported 333 MHz: MHz from loop time, assuming that run was stock 333 (not measured
+ * independently). Only comparable between builds with the same loop and flags. */
+#define FR_LOOP_US_AT_333 90900u
 int fr_mhz_from_loop_us(unsigned us);
