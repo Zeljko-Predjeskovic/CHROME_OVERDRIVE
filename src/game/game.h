@@ -1,0 +1,52 @@
+/* Graybox arena (prototype 1a): waves of Street Punks, restart on death, camera, and the
+ * feedback of COMBAT_SPEC 12 (shake, flashes, banners). Pure C, no PSP calls: unit-tested
+ * on the PC. Drawing is in draw.c. */
+#ifndef GAME_H
+#define GAME_H
+#include <stdint.h>
+#include "combat/combat.h"
+#include "combat/ai.h"
+#include "input.h"
+
+#define ARENA_HALF      230.0f     /* fighting area: -230..230 E on both axes */
+#define WAVE_FIRST      3          /* punks in wave 1, one more each wave, at most WAVE_MAX */
+#define WAVE_MAX        6
+#define WAVE_PAUSE      90         /* frames between a cleared wave and the next */
+#define RESTART_FRAMES  150        /* frames after the player's death */
+#define SPAWN_RING      170.0f
+#define TRAIL_LEN       6          /* afterimages (8.3) */
+#define CAM_YAW_DEG     45.0f
+
+typedef enum { GS_FIGHT, GS_WAVE_CLEAR, GS_DEAD } GameState;
+
+typedef struct { float x, y; int age; } Ghost;
+
+typedef struct {
+    Combat cb;
+    Ai ai;
+    InputState in;
+    int player;
+    GameState state;
+    int wave, kills;
+    int32_t timer;                 /* frames left in WAVE_CLEAR / DEAD */
+    int paused;
+    uint32_t frame;
+    float cam_x, cam_y;
+    /* feedback (COMBAT_SPEC 12): only drawing reads these */
+    int shake_frames;
+    float shake_px;
+    int flash[CB_MAX_ACTORS];      /* frames the body is drawn white */
+    int red_edge;                  /* frames of the red screen edge (player hit) */
+    const char *banner;
+    int banner_frames;
+    Ghost trail[CB_MAX_ACTORS][TRAIL_LEN];
+} Game;
+
+void game_init(Game *g);
+/* one frame: buttons held / newly pressed, analog stick 0..255 */
+void game_update(Game *g, unsigned held, unsigned pressed, int lx, int ly);
+/* feedback for one combat event (called by game_update; public for the tests) */
+void game_feedback(Game *g, const CombatEvent *e);
+int  game_enemies_alive(const Game *g);
+
+#endif

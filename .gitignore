@@ -8,3 +8,4 @@ build/
 dist/
 log.txt
 .DS_Store
+shots/

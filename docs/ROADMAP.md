@@ -27,14 +27,16 @@ Gate erfüllt ist. Zeitangaben sind grobe Schätzungen für eine Person in Teilz
 
 Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Ziel ist ausschließlich, ob sich der Nahkampf gut anfühlt.
 
-- [ ] Bewegung (8 Richtungen, analog), Kamera, Dash mit Unverwundbarkeit
-- [ ] Katana: leichte 3er-Combo, schwerer Angriff, Abbruchfenster in Dash und Guard
-- [ ] Guard: Blocken und Parieren, Haltung und Stagger, Finisher
-- [ ] Trefferfeedback: Hitstop, Kamerashake, Treffer-Blitz, Rückstoß, Sound-Platzhalter
-- [ ] Ein Nahkampfgegner (Street Punk), der dieselben Fähigkeiten benutzt
-- [ ] HP für beide, Tod und Neustart per Taste
-- [ ] Debug-Werkzeuge auf der PSP: Hitboxen anzeigen, Aktion und Frame über jeder Figur, Zeitlupe,
-      Werte über ein Debug-Menü ändern; dieselben Kampfszenarien als Unit-Tests auf dem Mac
+- [x] Bewegung (analog), isometrische Kamera, Dash mit Unverwundbarkeit (B2)
+- [x] Katana: leichte 3er-Combo, schwerer Angriff, Abbruchfenster in Dash und Guard (B1)
+- [x] Guard: Blocken und Parieren, Haltung und Stagger, Finisher (B1, sichtbar in B2)
+- [~] Trefferfeedback: Hitstop, Kamerashake, Treffer-Blitz, Rückstoß (B2); Sound-Platzhalter fehlen
+- [x] Street Punk mit KI (Reaktionszeit, 2 Angriffs-Tokens), derselbe Kampf-Kern wie der Spieler (B2)
+- [x] HP für beide, Tod und Neustart (automatisch nach 150 Frames), Wellen (B2)
+- [x] Lock-on, Treffer-Magnetismus, Overdrive auf L+R (B2)
+- [~] Kampfszenarien als Unit-Tests auf dem Mac (B1, B2). Noch offen auf der PSP: Hitboxen anzeigen,
+      Aktion und Frame über jeder Figur, Zeitlupe, Werte über ein Debug-Menü ändern
+- [ ] Messung auf der PSP-3000: B2 schreibt die Frame-Kosten alle 600 Frames in log.txt
 - **Gate:** Testspiel auf der PSP mit 3 Personen. 2 von 3 wollen weiterspielen, ohne dass man sie
   fragt. Parieren ist nach 5 Minuten lernbar. 60 fps mit 3 Gegnern auf der PSP-3000.
 

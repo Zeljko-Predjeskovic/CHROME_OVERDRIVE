@@ -1,11 +1,18 @@
 TARGET = chrome
 OBJS   = src/main.o src/core/log.o src/core/log_file.o src/core/arena.o src/core/budget.o src/core/sleep_save.o \
-         src/combat/combat.o src/combat/movesets.o
+         src/combat/combat.o src/combat/movesets.o src/combat/ai.o src/input.o \
+         src/gfx.o src/game/game.o src/game/draw.o src/game/bot.o
 
 CFLAGS   = -Isrc -MMD -MP -O2 -G0 -Wall -Wextra -Wdouble-promotion -Wno-unused-parameter -std=gnu11 $(CFLAGS_EXTRA)
 CXXFLAGS = $(CFLAGS) -fno-exceptions -fno-rtti
 ASFLAGS  = $(CFLAGS)
 LIBS     = -lpspgu -lpsppower -lm
+
+# test build: scripted play with frame dumps (make clean first when switching)
+ifeq ($(AUTOTEST),1)
+CFLAGS += -DAUTOTEST
+OBJS   += src/autotest.o
+endif
 
 EXTRA_TARGETS   = EBOOT.PBP
 PSP_EBOOT_TITLE = CHROME//OVERDRIVE
@@ -21,7 +28,7 @@ endif
 
 # ---- native unit tests: everything under test is pure C (combat rules, core utilities)
 HOSTCC ?= cc
-TEST_SRC = $(wildcard tests/*.c) $(wildcard src/combat/*.c) src/core/log.c src/core/arena.c src/core/budget.c src/core/sleep_save.c
+TEST_SRC = $(wildcard tests/*.c) $(wildcard src/combat/*.c) src/input.c src/game/game.c src/game/bot.c src/core/log.c src/core/arena.c src/core/budget.c src/core/sleep_save.c
 .PHONY: test
 test:
 	@mkdir -p build

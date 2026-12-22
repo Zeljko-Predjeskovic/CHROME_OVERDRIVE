@@ -1,0 +1,185 @@
+#include <pspkernel.h>
+#include <pspctrl.h>
+#include <pspdisplay.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include "autotest.h"
+#include "input.h"
+#include "game/bot.h"
+
+enum { OP_WAIT, OP_PRESS, OP_HOLD, OP_STICK, OP_BOT, OP_SHOT, OP_UNTIL, OP_SET, OP_CHECK, OP_END };
+/* conditions for OP_UNTIL / OP_CHECK */
+enum { C_LOCKED, C_PLAYER_ACTIVE, C_ENEMY_SIGNAL, C_PARRY_BANNER, C_OD_ACTIVE, C_STAGGER_NEAR,
+       C_FINISHERS, C_KILLS, C_WAVE, C_DEAD, C_WAVE1_FRESH, C_PAUSED, C_NOT_PAUSED, C_PARRIES };
+/* setters for OP_SET */
+enum { S_OD_FULL, S_PLAYER_FRAIL, S_PLAYER_TOUGH };
+
+typedef struct { int op, a, b; const char *name; } Step;
+
+#define SQ PAD_SQUARE
+static const Step k_script[] = {
+    { OP_WAIT, 40, 0, 0 }, { OP_SHOT, 0, 0, "01_arena" },
+    { OP_STICK, 128 + 90, 128 - 90, 0 }, { OP_HOLD, 0, 30, 0 }, { OP_SHOT, 0, 0, "02_walk" },
+    { OP_PRESS, PAD_R, 0, 0 }, { OP_WAIT, 8, 0, 0 }, { OP_CHECK, C_LOCKED, 1, "r_locks_on" }, { OP_SHOT, 0, 0, "03_lock" },
+    { OP_SET, S_PLAYER_TOUGH, 0, 0 },
+    { OP_UNTIL, C_ENEMY_SIGNAL, 900, "enemy_signal" }, { OP_SHOT, 0, 0, "04_enemy_signal" },
+    { OP_UNTIL, C_PLAYER_ACTIVE, 600, "player_swing" }, { OP_SHOT, 0, 0, "05_swing" },
+    { OP_UNTIL, C_PARRY_BANNER, 2400, "parry" }, { OP_SHOT, 0, 0, "06_parry" },
+    { OP_SET, S_OD_FULL, 0, 0 }, { OP_PRESS, PAD_L | PAD_R, 0, 0 }, { OP_WAIT, 12, 0, 0 },
+    { OP_CHECK, C_OD_ACTIVE, 1, "l_plus_r_overdrive" }, { OP_SHOT, 0, 0, "07_overdrive" },
+    { OP_UNTIL, C_STAGGER_NEAR, 2400, "stagger_near" }, { OP_SHOT, 0, 0, "08_finish_hint" },
+    { OP_PRESS, SQ, 0, 0 }, { OP_WAIT, 10, 0, 0 }, { OP_SHOT, 0, 0, "09_finisher" },
+    { OP_CHECK, C_FINISHERS, 1, "finisher_done" },
+    { OP_BOT, 0, 1800, 0 }, { OP_SHOT, 0, 0, "10_later_wave" },
+    { OP_CHECK, C_KILLS, 4, "bot_kills_4" }, { OP_CHECK, C_WAVE, 2, "reached_wave_2" }, { OP_CHECK, C_PARRIES, 1, "parried_once" },
+    { OP_PRESS, PAD_START, 0, 0 }, { OP_WAIT, 4, 0, 0 }, { OP_CHECK, C_PAUSED, 1, "start_pauses" }, { OP_SHOT, 0, 0, "11_pause" },
+    { OP_PRESS, PAD_START, 0, 0 }, { OP_WAIT, 4, 0, 0 }, { OP_CHECK, C_NOT_PAUSED, 1, "start_resumes" },
+    { OP_SET, S_PLAYER_FRAIL, 0, 0 }, { OP_UNTIL, C_DEAD, 2400, "player_dies" }, { OP_WAIT, 30, 0, 0 }, { OP_SHOT, 0, 0, "12_flatlined" },
+    { OP_WAIT, 160, 0, 0 }, { OP_CHECK, C_WAVE1_FRESH, 1, "restart_wave_1" }, { OP_SHOT, 0, 0, "13_reboot" },
+    { OP_END, 0, 0, 0 },
+};
+
+static Game *g_g;
+static int g_pc, g_left, g_lx = 128, g_ly = 128, g_pass, g_fail, g_frame, g_parries, g_bestWave, g_bestKills;
+static unsigned g_prevHeld;
+static char g_log[8192];
+static int g_logN;
+
+static void logf_(const char *fmt, const char *a, int b, int c) {
+    char line[160];
+    int n = snprintf(line, sizeof(line), fmt, g_frame, a, b, c);
+    if (n > 0 && g_logN + n < (int)sizeof(g_log)) { memcpy(g_log + g_logN, line, (size_t)n); g_logN += n; }
+}
+
+static void write_bmp(const char *name) {
+    void *top; int bw, fmt;
+    sceDisplayGetFrameBuf(&top, &bw, &fmt, PSP_DISPLAY_SETBUF_NEXTFRAME);
+    if (!top) return;
+    const uint16_t *vram = (const uint16_t *)((uintptr_t)top | 0x40000000u);
+    static uint8_t row[480 * 3];
+    char path[64];
+    snprintf(path, sizeof(path), "shots/%s.bmp", name);
+    SceUID f = sceIoOpen(path, PSP_O_WRONLY | PSP_O_CREAT | PSP_O_TRUNC, 0777);
+    if (f < 0) { logf_("%d shot open failed %s %d %d\n", name, f, 0); return; }
+    uint8_t h[54] = { 'B', 'M' };
+    uint32_t size = 54 + 480 * 272 * 3, w = 480, hh = 272;
+    memcpy(h + 2, &size, 4);
+    h[10] = 54; h[14] = 40;
+    memcpy(h + 18, &w, 4); memcpy(h + 22, &hh, 4);
+    h[26] = 1; h[28] = 24;
+    sceIoWrite(f, h, 54);
+    for (int y = 271; y >= 0; y--) {
+        for (int x = 0; x < 480; x++) {
+            uint32_t p = vram[y * bw + x], r = p & 31, gg = (p >> 5) & 63, b = p >> 11;
+            row[x * 3 + 0] = (uint8_t)(b << 3 | b >> 2); row[x * 3 + 1] = (uint8_t)(gg << 2 | gg >> 4); row[x * 3 + 2] = (uint8_t)(r << 3 | r >> 2);
+        }
+        sceIoWrite(f, row, sizeof(row));
+    }
+    sceIoClose(f);
+}
+
+static int enemy_near(float dist, int need_stagger) { return bot_enemy_near(g_g, dist, need_stagger); }
+
+static int cond(int c, int arg) {
+    const Actor *p = &g_g->cb.a[g_g->player];
+    switch (c) {
+    case C_LOCKED: return (p->lock >= 0) == (arg != 0);
+    case C_PLAYER_ACTIVE: return p->act >= ACT_LIGHT1 && p->act <= ACT_DASH_ATTACK && combat_phase(p) == 1;
+    case C_ENEMY_SIGNAL: {
+        int i = enemy_near(60, 0);
+        return i >= 0 && g_g->cb.a[i].act == ACT_LIGHT1 && combat_phase(&g_g->cb.a[i]) == 0 && g_g->cb.a[i].frame > 6;
+    }
+    case C_PARRY_BANNER: return g_g->banner_frames > 38 && g_g->banner && strstr(g_g->banner, "PARRY");
+    case C_OD_ACTIVE: return p->od_active;
+    case C_STAGGER_NEAR: return enemy_near(28, 1) >= 0 && p->act == ACT_IDLE;
+    case C_FINISHERS: return combat_count(&g_g->cb, EV_FINISHER) >= arg;
+    case C_KILLS: return g_bestKills >= arg;   /* best in this run: a death resets the counters */
+    case C_WAVE: return g_bestWave >= arg;
+    case C_DEAD: return g_g->state == GS_DEAD;
+    case C_WAVE1_FRESH: return g_g->state == GS_FIGHT && g_g->wave == 1 && p->hp == p->hp_max;
+    case C_PAUSED: return g_g->paused;
+    case C_NOT_PAUSED: return !g_g->paused;
+    case C_PARRIES: return g_parries >= arg;
+    }
+    return 0;
+}
+
+static Bot g_botState;
+static unsigned bot(int *lx, int *ly) { return bot_play(&g_botState, g_g, lx, ly); }
+
+void autotest_init(Game *g) { g_g = g; sceIoMkdir("shots", 0777); }
+
+int autotest_input(unsigned *held, unsigned *pressed, int *lx, int *ly) {
+    g_frame++;
+    unsigned h = 0;
+    *lx = 128; *ly = 128;
+    if (g_g->wave > g_bestWave) g_bestWave = g_g->wave;
+    if (g_g->kills > g_bestKills) g_bestKills = g_g->kills;
+    for (int k = 0; k < g_g->cb.nev; k++) if (g_g->cb.ev[k].type == EV_PARRY || g_g->cb.ev[k].type == EV_PERFECT_PARRY) g_parries++;
+
+    const Step *s = &k_script[g_pc];
+    switch (s->op) {
+    case OP_WAIT:
+        if (g_left == 0) g_left = s->a;
+        if (--g_left == 0) g_pc++;
+        break;
+    case OP_PRESS: h = (unsigned)s->a; g_pc++; break;
+    case OP_STICK: g_lx = s->a; g_ly = s->b; g_pc++; break;
+    case OP_HOLD:
+        if (g_left == 0) g_left = s->b;
+        h = (unsigned)s->a; *lx = g_lx; *ly = g_ly;
+        if (--g_left == 0) { g_pc++; g_lx = g_ly = 128; }
+        break;
+    case OP_BOT:
+        if (g_left == 0) g_left = s->b;
+        h = bot(lx, ly);
+        if (--g_left == 0) g_pc++;
+        break;
+    case OP_UNTIL:
+        if (g_left == 0) g_left = s->b;
+        if (cond(s->a, 1)) { logf_("%d until %s ok %d %d\n", s->name, g_left, 0); g_left = 0; g_pc++; break; }
+        if (--g_left == 0) { g_fail++; logf_("%d TEST %s FAIL (timeout) %d %d\n", s->name, 0, 0); g_pc++; break; }
+        h = bot(lx, ly);
+        if (s->a == C_STAGGER_NEAR && enemy_near(40, 1) >= 0) h = 0;   /* keep the finisher for the shot */
+        break;
+    case OP_SET: {
+        Actor *p = &g_g->cb.a[g_g->player];
+        if (s->a == S_OD_FULL) { p->od = 100 * FX_ONE; p->od_cooldown = 0; }
+        if (s->a == S_PLAYER_TOUGH) { p->hp_max = p->hp = 400; }
+        if (s->a == S_PLAYER_FRAIL) { p->hp = 1; }
+        g_pc++;
+        break;
+    }
+    case OP_CHECK: {
+        int ok = cond(s->a, s->b);
+        if (ok) g_pass++; else g_fail++;
+        logf_(ok ? "%d TEST %s PASS %d %d\n" : "%d TEST %s FAIL %d %d\n", s->name, 0, 0);
+        g_pc++;
+        break;
+    }
+    case OP_SHOT: g_pc++; break;   /* taken after this frame is drawn */
+    case OP_END: {
+        char tail[160];
+        int n = snprintf(tail, sizeof(tail), "TESTS pass=%d fail=%d\nEND frame=%d best wave=%d best kills=%d parries=%d\n",
+                         g_pass, g_fail, g_frame, g_bestWave, g_bestKills, g_parries);
+        if (n > 0 && g_logN + n < (int)sizeof(g_log)) { memcpy(g_log + g_logN, tail, (size_t)n); g_logN += n; }
+        SceUID f = sceIoOpen("shots/autotest.log", PSP_O_WRONLY | PSP_O_CREAT | PSP_O_TRUNC, 0777);
+        if (f >= 0) { sceIoWrite(f, g_log, (SceSize)g_logN); sceIoClose(f); }
+        return 0;
+    }
+    }
+    *pressed = h & ~g_prevHeld;
+    *held = h;
+    g_prevHeld = h;
+    return 1;
+}
+
+void autotest_after_draw(void) {
+    static int last = -1;
+    if (g_pc > 0 && k_script[g_pc - 1].op == OP_SHOT && last != g_pc) {
+        last = g_pc;
+        write_bmp(k_script[g_pc - 1].name);
+        logf_("%d shot %s %d %d\n", k_script[g_pc - 1].name, 0, 0);
+    }
+}

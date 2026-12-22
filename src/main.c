@@ -1,8 +1,8 @@
 /* CHROME//OVERDRIVE - PSP entry point.
  *
- * Build 1 has no graphics yet. It boots, checks memory, and measures what the combat core
- * costs on the PSP: a scripted fight with 16 actors for 3600 frames (one minute of play),
- * timed per step. The result is shown on screen and written to log.txt. */
+ * Build 2: the graybox arena (prototype 1a). Boot checks memory and benchmarks the combat core
+ * (16 fighters, 3600 frames, into log.txt), then the arena runs at 60 Hz: pad -> game_update
+ * (input, AI, combat) -> draw -> GE. Every 600 frames the RAM log gets the frame costs. */
 #include <pspkernel.h>
 #include <pspctrl.h>
 #include <pspdisplay.h>
@@ -15,8 +15,15 @@
 #include "core/budget.h"
 #include "core/sleep_save.h"
 #include "combat/combat.h"
+#include "gfx.h"
+#include "input.h"
+#include "game/game.h"
+#include "game/draw.h"
+#ifdef AUTOTEST
+#include "autotest.h"
+#endif
 
-#define BUILD_NUMBER 1
+#define BUILD_NUMBER 2
 
 PSP_MODULE_INFO("CHROME", 0, 1, 0);
 PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER | THREAD_ATTR_VFPU);
@@ -121,6 +128,13 @@ static BenchResult combat_benchmark(void) {
     return res;
 }
 
+_Static_assert((unsigned)PAD_SQUARE == (unsigned)PSP_CTRL_SQUARE && (unsigned)PAD_TRIANGLE == (unsigned)PSP_CTRL_TRIANGLE && (unsigned)PAD_CROSS == (unsigned)PSP_CTRL_CROSS &&
+               (unsigned)PAD_CIRCLE == (unsigned)PSP_CTRL_CIRCLE && (unsigned)PAD_L == (unsigned)PSP_CTRL_LTRIGGER && (unsigned)PAD_R == (unsigned)PSP_CTRL_RTRIGGER &&
+               (unsigned)PAD_START == (unsigned)PSP_CTRL_START && (unsigned)PAD_SELECT == (unsigned)PSP_CTRL_SELECT && (unsigned)PAD_UP == (unsigned)PSP_CTRL_UP,
+               "input.h button bits");
+
+static Game g_game;
+
 int main(int argc, char **argv) {
     int th = sceKernelCreateThread("cb_thread", cb_thread, 0x11, 0x1000, 0, 0);
     if (th >= 0) sceKernelStartThread(th, 0, 0);
@@ -132,44 +146,84 @@ int main(int argc, char **argv) {
     LOG_I("boot: clock reported %d MHz, timing loop says about %d MHz (rough, calibrate on the PSP)",
           scePowerGetCpuClockFrequency(), mhz);
 
-    pspDebugScreenInit();
-    pspDebugScreenSetTextColor(0xFFFFE040);
-    pspDebugScreenPrintf("CHROME//OVERDRIVE  build %d\n\n", BUILD_NUMBER);
-    pspDebugScreenSetTextColor(0xFFFFFFFF);
-
     Budget b;
     budget_init(&b);
     budget_need(&b, "heap", HEAP_NEEDED, heap_available());
     budget_need(&b, "outside heap", 1024 * 1024, sceKernelMaxFreeMemSize());
     LOG_I("memory budget %s", budget_ok(&b) ? "ok" : "SHORT");
-    for (int i = 0; i < b.n; i++) {
+    for (int i = 0; i < b.n; i++)
         LOG_I("  %s %s: need %u KB, have %u KB", b.line[i].ok ? "ok" : "SHORT", b.line[i].what,
               (unsigned)(b.line[i].need / 1024), (unsigned)(b.line[i].have / 1024));
-        pspDebugScreenPrintf("Memory %-13s %-5s have %6u KB, need %6u KB\n", b.line[i].what,
-                             b.line[i].ok ? "ok" : "SHORT", (unsigned)(b.line[i].have / 1024),
-                             (unsigned)(b.line[i].need / 1024));
+    if (!budget_ok(&b)) {   /* say what to fix instead of crashing later */
+        pspDebugScreenInit();
+        pspDebugScreenPrintf("CHROME//OVERDRIVE build %d\n\nNot enough memory.\n", BUILD_NUMBER);
+        for (int i = 0; i < b.n; i++)
+            pspDebugScreenPrintf("  %-13s have %u KB, need %u KB\n", b.line[i].what,
+                                 (unsigned)(b.line[i].have / 1024), (unsigned)(b.line[i].need / 1024));
+        pspDebugScreenPrintf("\nIs the 64 MB setting of the CFW on? Press HOME to quit.\n");
+        log_save_file();
+        while (g_running) sceDisplayWaitVblankStart();
+        sceKernelExitGame();
+        return 0;
     }
-    if (!budget_ok(&b)) pspDebugScreenPrintf("  -> is the 64 MB setting of the CFW on? (PSP-2000 and later)\n");
-    pspDebugScreenPrintf("CPU clock: about %d MHz (rough)\n\n", mhz);
 
-    pspDebugScreenPrintf("Combat benchmark: 16 fighters, 3600 frames...\n");
     BenchResult r = combat_benchmark();
     LOG_I("combat bench 16 actors 3600 frames: avg %u.%02u us, worst %u us, hash %08x, alive %d",
           r.avg_us_x100 / 100, r.avg_us_x100 % 100, r.worst_us, (unsigned)r.hash, r.alive);
-    pspDebugScreenPrintf("  average per frame: %u.%02u ms\n", r.avg_us_x100 / 100000, (r.avg_us_x100 / 1000) % 100);
-    pspDebugScreenPrintf("  worst frame:       %u.%02u ms\n", r.worst_us / 1000, (r.worst_us / 10) % 100);
-    pspDebugScreenPrintf("  (budget: 16.67 ms for the whole frame)\n");
-    pspDebugScreenPrintf("  state hash %08x, fighters left %d\n\n", (unsigned)r.hash, r.alive);
-    pspDebugScreenPrintf("Result saved to log.txt. Press HOME to quit.\n");
+
+    sceCtrlSetSamplingCycle(0);
+    sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
+    gfx_init();
+    draw_init();
+    game_init(&g_game);
+#ifdef AUTOTEST
+    autotest_init(&g_game);
+#endif
     log_save_file();
 
+    DrawStats st = { 0, 0, 0, BUILD_NUMBER };
+    unsigned prev = 0, sumU = 0, sumD = 0, sumG = 0, worstU = 0, worstD = 0, frames = 0;
     while (g_running) {
+        unsigned held = 0, pressed = 0;
+        int lx = 128, ly = 128;
+#ifdef AUTOTEST
+        if (!autotest_input(&held, &pressed, &lx, &ly)) break;
+#else
+        SceCtrlData pad;
+        sceCtrlPeekBufferPositive(&pad, 1);
+        held = pad.Buttons & 0xFFFF;
+        pressed = held & ~prev;
+        lx = pad.Lx; ly = pad.Ly;
+#endif
+        prev = held;
+        (void)prev;
+
+        unsigned t0 = sceKernelGetSystemTimeLow();
+        game_update(&g_game, held, pressed, lx, ly);
+        unsigned t1 = sceKernelGetSystemTimeLow();
+        draw_frame(&g_game, &st);
+        unsigned t2 = sceKernelGetSystemTimeLow();
+        int ge = gfx_submit();
+#ifdef AUTOTEST
+        autotest_after_draw();
+#endif
+        st.update_us = (int)(t1 - t0);
+        st.draw_us = (int)(t2 - t1);
+        st.ge_wait_us = ge;
+        log_set_frame(g_game.frame);
+        sumU += t1 - t0; sumD += t2 - t1; sumG += (unsigned)ge;
+        if (t1 - t0 > worstU) worstU = t1 - t0;
+        if (t2 - t1 > worstD) worstD = t2 - t1;
+        if (++frames == 600) {   /* RAM log only; the file is written on sleep and exit */
+            LOG_I("600 frames: update avg %u us worst %u, draw avg %u us worst %u, GE wait avg %u us, list peak %d KB, dropped %d, wave %d",
+                  sumU / 600, worstU, sumD / 600, worstD, sumG / 600, gfx_list_peak() / 1024, gfx_dropped_batches(), g_game.wave);
+            frames = sumU = sumD = sumG = worstU = worstD = 0;
+        }
         if (save_request_pending(&g_sleepSave)) {
             LOG_I("going to sleep: log saved");
             log_save_file();
             save_request_ack(&g_sleepSave);
         }
-        sceDisplayWaitVblankStart();
     }
     LOG_I("exit");
     log_save_file();

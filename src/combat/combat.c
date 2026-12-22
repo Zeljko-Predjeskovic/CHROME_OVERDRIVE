@@ -47,6 +47,13 @@
 #define OD_GAIN_FINISHER  25
 #define TIME_WORLD_OD     (FX_ONE / 4)    /* (8.1) */
 #define TIME_PLAYER_VS_OD (FX_ONE / 2)    /* decision F1 */
+#define OD_GUARD_CANCEL   5               /* L+R: a guard this young is dropped without whiff (F6) */
+#define LOCK_ARC          120.0f          /* (4.5) */
+#define LOCK_RANGE        220.0f
+#define LOCK_BREAK        300.0f
+#define MAGNET_TURN       30.0f           /* (4.1) */
+#define MAGNET_REACH      1.5f            /* x attack range */
+#define DEG               (3.14159265f / 180.0f)
 
 enum { B_LIGHT, B_HEAVY, B_DASH, B_GUARD, B_SHOOT, B_OVERDRIVE, B_HACK };
 
@@ -142,8 +149,73 @@ int combat_add(Combat *c, const Moveset *m, int team, int hp, int poise, float x
     a->stagger_frames = 60;
     a->dash_charges = DASH_CHARGES;
     a->time = FX_ONE;
+    a->lock = -1;
     return c->n++;
 }
+
+static float dist2(const Actor *a, const Actor *b) {
+    float dx = b->x - a->x, dy = b->y - a->y;
+    return dx * dx + dy * dy;
+}
+/* angle between a's facing and the direction to b, degrees 0..180 */
+static float off_angle(const Actor *a, const Actor *b) {
+    float dx = b->x - a->x, dy = b->y - a->y, l = sqrtf(dx * dx + dy * dy);
+    if (l < 0.001f) return 0;
+    float c = (dx * a->face_x + dy * a->face_y) / l;
+    if (c > 1) c = 1;
+    if (c < -1) c = -1;
+    return acosf(c) / DEG;
+}
+static int enemy_of(const Actor *a, const Actor *b) { return b != a && b->alive && b->team != a->team; }
+
+int combat_lock(Combat *c, int i) {
+    Actor *a = &c->a[i];
+    if (a->lock >= 0) { a->lock = -1; return -1; }
+    int best_arc = -1, best_any = -1;
+    float d_arc = LOCK_RANGE * LOCK_RANGE, d_any = d_arc;
+    for (int j = 0; j < c->n; j++) {
+        const Actor *b = &c->a[j];
+        if (!enemy_of(a, b)) continue;
+        float d = dist2(a, b);
+        if (d <= d_any) { d_any = d; best_any = j; }
+        if (d <= d_arc && off_angle(a, b) <= LOCK_ARC / 2) { d_arc = d; best_arc = j; }
+    }
+    a->lock = best_arc >= 0 ? best_arc : best_any;
+    return a->lock;
+}
+
+static void face_to(Actor *a, const Actor *b) {
+    float dx = b->x - a->x, dy = b->y - a->y, l = sqrtf(dx * dx + dy * dy);
+    if (l > 0.001f) { a->face_x = dx / l; a->face_y = dy / l; }
+}
+
+/* attacks: with a lock always to the target; without, turn at most 30 degrees to the nearest
+ * enemy inside the attack's arc (4.1) */
+static void aim_attack(Combat *c, int i, ActionId id) {
+    Actor *a = &c->a[i];
+    face_move(a);
+    if (a->lock >= 0) { face_to(a, &c->a[a->lock]); return; }
+    const ActionDef *d = def_of(a, id);
+    float reach = d->range * MAGNET_REACH, best = reach * reach;
+    int t = -1;
+    for (int j = 0; j < c->n; j++) {
+        const Actor *b = &c->a[j];
+        if (!enemy_of(a, b)) continue;
+        float dd = dist2(a, b);
+        if (dd <= best && off_angle(a, b) <= d->arc / 2) { best = dd; t = j; }
+    }
+    if (t < 0) return;
+    const Actor *b = &c->a[t];
+    float have = atan2f(a->face_y, a->face_x), want = atan2f(b->y - a->y, b->x - a->x);
+    float diff = want - have;
+    while (diff > 3.14159265f) diff -= 2 * 3.14159265f;
+    while (diff < -3.14159265f) diff += 2 * 3.14159265f;
+    if (diff > MAGNET_TURN * DEG) diff = MAGNET_TURN * DEG;
+    if (diff < -MAGNET_TURN * DEG) diff = -MAGNET_TURN * DEG;
+    a->face_x = cosf(have + diff);
+    a->face_y = sinf(have + diff);
+}
+
 
 int combat_count(const Combat *c, CombatEventType t) { return c->ev_total[t]; }
 
@@ -175,6 +247,7 @@ uint32_t combat_hash(const Combat *c) {
 
 static int finisher_target(const Combat *c, int i) {
     const Actor *a = &c->a[i];
+    if (!a->is_player) return -1;     /* 5.5: the finisher is the player's move */
     for (int j = 0; j < c->n; j++) {
         const Actor *b = &c->a[j];
         if (j == i || !b->alive || b->team == a->team || b->act != ACT_STAGGER) continue;
@@ -224,7 +297,7 @@ static void decide(Combat *c, int i) {
     /* priority: guard > dash > finisher > heavy > light (3.2) */
     if (ok.defend && buffered(a, B_GUARD)) {
         consume(a, B_GUARD);
-        face_move(a);
+        if (a->lock >= 0) face_to(a, &c->a[a->lock]); else face_move(a);
         start(a, ACT_GUARD, 0);
         return;
     }
@@ -248,13 +321,13 @@ static void decide(Combat *c, int i) {
     }
     if (ok.heavy && buffered(a, B_HEAVY) && exists(def_of(a, ok.next_heavy))) {
         consume(a, B_HEAVY);
-        face_move(a);
+        aim_attack(c, i, ok.next_heavy);
         start(a, ok.next_heavy, 0);
         return;
     }
     if (ok.light && buffered(a, B_LIGHT) && exists(def_of(a, ok.next_light))) {
         consume(a, B_LIGHT);
-        face_move(a);
+        aim_attack(c, i, ok.next_light);
         start(a, ok.next_light, 0);
     }
 }
@@ -286,6 +359,7 @@ static int frame_logic(Combat *c, int i, Hit *hits, int *nhits) {
             a->x += a->mx * s; a->y += a->my * s;
             face_move(a);
         }
+        if (a->lock >= 0) face_to(a, &c->a[a->lock]);
         return 0;
     }
     case ACT_GUARD: {
@@ -469,6 +543,7 @@ void combat_step(Combat *c, const Intent *in) {
                 emit(c, EV_OVERDRIVE_OFF, i, i, 0);
             } else if (a->od >= OD_MIN && a->od_cooldown <= 0 && a->act != ACT_STAGGER) {
                 a->od_active = 1; a->od_invuln = OD_ACTIVATION * FX_ONE;
+                if (a->act == ACT_GUARD && a->t < OD_GUARD_CANCEL * FX_ONE) start(a, ACT_IDLE, 0);
                 emit(c, EV_OVERDRIVE_ON, i, i, 0);
             }
         }
@@ -546,6 +621,31 @@ void combat_step(Combat *c, const Intent *in) {
                 }
             }
         }
+    }
+    /* bodies push each other apart; a dashing body passes through (prototype rule) */
+    for (int i = 0; i < c->n; i++) {
+        Actor *a = &c->a[i];
+        if (!a->alive || a->act == ACT_DASH) continue;
+        for (int j = i + 1; j < c->n; j++) {
+            Actor *b = &c->a[j];
+            if (!b->alive || b->act == ACT_DASH) continue;
+            float dx = b->x - a->x, dy = b->y - a->y, d2 = dx * dx + dy * dy, min = 2 * CB_BODY_RADIUS;
+            if (d2 >= min * min) continue;
+            float d = sqrtf(d2), ux, uy;
+            if (d < 0.001f) { ux = (i & 1) ? -1.0f : 1.0f; uy = 0; d = 0; }   /* same spot: fixed side */
+            else { ux = dx / d; uy = dy / d; }
+            float push = (min - d) * 0.5f;
+            a->x -= ux * push; a->y -= uy * push;
+            b->x += ux * push; b->y += uy * push;
+        }
+    }
+
+    /* locks end on death or distance (4.5) */
+    for (int i = 0; i < c->n; i++) {
+        Actor *a = &c->a[i];
+        if (a->lock < 0) continue;
+        const Actor *b = &c->a[a->lock];
+        if (!a->alive || !b->alive || dist2(a, b) > LOCK_BREAK * LOCK_BREAK) a->lock = -1;
     }
     c->frame++;
 }

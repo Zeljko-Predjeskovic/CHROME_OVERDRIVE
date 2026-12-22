@@ -1,0 +1,338 @@
+/* Draws the graybox arena. Rules never live here: everything comes from the Game state.
+ * Order: static arena, shadows, bodies (opaque, depth tested), then translucent effects,
+ * then the 2D HUD. Enemy signals (COMBAT_SPEC 9) are drawn after other effects so nothing
+ * covers them. */
+#include <pspkernel.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include "gfx.h"
+#include "game/draw.h"
+
+#define ZOOM       1.45f
+#define PITCH_DEG  30.0f
+#define BODY_W     12.0f
+#define BODY_TALL  28.0f
+#define HEAD       8.0f
+
+#define C_BG        RGBA(8, 9, 20, 255)
+#define C_FLOOR_A   RGBA(30, 32, 48, 255)
+#define C_FLOOR_B   RGBA(36, 38, 58, 255)
+#define C_GRID      RGBA(52, 44, 96, 255)
+#define C_WALL      RGBA(48, 50, 78, 255)
+#define C_NEON_PINK RGBA(255, 60, 200, 255)
+#define C_NEON_CYAN RGBA(40, 230, 255, 255)
+#define C_TOWER     RGBA(26, 28, 46, 255)
+#define C_PLAYER    RGBA(70, 210, 255, 255)
+#define C_PUNK      RGBA(255, 128, 48, 255)
+#define C_WHITE     RGBA(255, 255, 255, 255)
+#define C_RED       RGBA(255, 50, 60, 255)
+#define C_YELLOW    RGBA(255, 220, 60, 255)
+#define C_HP        RGBA(255, 70, 110, 255)
+#define C_RAM       RGBA(80, 140, 255, 255)
+#define C_OD        RGBA(40, 230, 255, 255)
+
+/* ------------------------------------------------------------------ static arena */
+
+#define ST_MAX 4096
+static Vtx3 __attribute__((aligned(16))) s_arena[ST_MAX];
+static int s_nArena;
+
+static void st_quad(const float a[3], const float b[3], const float c[3], const float d[3], uint32_t col) {
+    if (s_nArena + 6 > ST_MAX) return;
+    const float *p[6] = { a, b, c, a, c, d };
+    for (int i = 0; i < 6; i++) s_arena[s_nArena++] = (Vtx3){ col, p[i][0], p[i][2], p[i][1] };
+}
+static void st_flat(float x0, float y0, float x1, float y1, float h, uint32_t c) {
+    float A[3] = { x0, y0, h }, B[3] = { x1, y0, h }, C[3] = { x1, y1, h }, D[3] = { x0, y1, h };
+    st_quad(A, B, C, D, c);
+}
+static void st_box(float x0, float y0, float x1, float y1, float h0, float h1, uint32_t c) {
+    float p[8][3] = {
+        { x0, y0, h0 }, { x1, y0, h0 }, { x1, y1, h0 }, { x0, y1, h0 },
+        { x0, y0, h1 }, { x1, y0, h1 }, { x1, y1, h1 }, { x0, y1, h1 },
+    };
+    uint32_t lit = col_scale(c, 0.78f), dark = col_scale(c, 0.56f);
+    st_quad(p[4], p[5], p[6], p[7], c);
+    st_quad(p[0], p[1], p[5], p[4], lit);
+    st_quad(p[3], p[2], p[6], p[7], lit);
+    st_quad(p[0], p[3], p[7], p[4], dark);
+    st_quad(p[1], p[2], p[6], p[5], dark);
+}
+
+void draw_init(void) {
+    const float H = ARENA_HALF + 10, T = 40;
+    /* floor: checker tiles, then grid lines slightly above */
+    for (float y = -H - 2 * T; y < H + 2 * T; y += T)
+        for (float x = -H - 2 * T; x < H + 2 * T; x += T) {
+            int ix = (int)floorf(x / T), iy = (int)floorf(y / T);
+            int inside = x >= -H && x + T <= H + 1 && y >= -H && y + T <= H + 1;
+            uint32_t c = ((ix + iy) & 1) ? C_FLOOR_A : C_FLOOR_B;
+            st_flat(x, y, x + T, y + T, 0, inside ? c : col_scale(c, 0.6f));
+        }
+    for (float v = -H; v <= H + 0.5f; v += T) {
+        st_flat(v - 0.6f, -H, v + 0.6f, H, 0.2f, C_GRID);
+        st_flat(-H, v - 0.6f, H, v + 0.6f, 0.2f, C_GRID);
+    }
+    /* low walls with a neon strip on top */
+    const float W = 8, WH = 16;
+    st_box(-H - W, -H - W, H + W, -H, 0, WH, C_WALL);
+    st_box(-H - W, H, H + W, H + W, 0, WH, C_WALL);
+    st_box(-H - W, -H, -H, H, 0, WH, C_WALL);
+    st_box(H, -H, H + W, H, 0, WH, C_WALL);
+    st_flat(-H - W, -H - W, H + W, -H - W + 2, WH + 0.3f, C_NEON_PINK);
+    st_flat(-H - W, H + W - 2, H + W, H + W, WH + 0.3f, C_NEON_PINK);
+    st_flat(-H - W, -H - W, -H - W + 2, H + W, WH + 0.3f, C_NEON_CYAN);
+    st_flat(H + W - 2, -H - W, H + W, H + W, WH + 0.3f, C_NEON_CYAN);
+    /* city blocks behind the far walls (the camera looks toward -x/-y) */
+    static const float k_towers[][5] = {
+        { -330, -330, -270, -270, 170 }, { -260, -340, -170, -275, 120 }, { -150, -330, -70, -272, 150 },
+        { -50, -335, 40, -275, 105 }, { 60, -330, 150, -272, 140 }, { 170, -335, 260, -276, 95 },
+        { -340, -250, -275, -160, 130 }, { -335, -140, -276, -40, 160 }, { -340, -20, -274, 80, 110 },
+        { -335, 100, -276, 200, 145 }, { -340, 215, -275, 300, 100 },
+    };
+    for (unsigned i = 0; i < sizeof(k_towers) / sizeof(k_towers[0]); i++) {
+        const float *t = k_towers[i];
+        st_box(t[0], t[1], t[2], t[3], 0, t[4], C_TOWER);
+        uint32_t neon = (i & 1) ? C_NEON_PINK : C_NEON_CYAN;
+        for (float h = 30; h < t[4] - 10; h += 28) {         /* lit window bands on the arena side */
+            float A[3] = { t[0] + 4, t[3] + 0.4f, h }, B[3] = { t[2] - 4, t[3] + 0.4f, h };
+            float C[3] = { t[2] - 4, t[3] + 0.4f, h + 3 }, D[3] = { t[0] + 4, t[3] + 0.4f, h + 3 };
+            st_quad(A, B, C, D, col_scale(neon, 0.7f));
+            float E[3] = { t[2] + 0.4f, t[1] + 4, h }, F[3] = { t[2] + 0.4f, t[3] - 4, h };
+            float G[3] = { t[2] + 0.4f, t[3] - 4, h + 3 }, I[3] = { t[2] + 0.4f, t[1] + 4, h + 3 };
+            st_quad(E, F, G, I, col_scale(neon, 0.5f));
+        }
+    }
+    sceKernelDcacheWritebackRange(s_arena, sizeof(Vtx3) * (unsigned)s_nArena);
+}
+
+/* ------------------------------------------------------------------ actors */
+
+static int is_attack(ActionId a) { return a >= ACT_LIGHT1 && a <= ACT_DASH_ATTACK; }
+
+static void draw_shadow(const Actor *a) { gfx3d_disc(a->x, a->y, 0.5f, 10, RGBA(0, 0, 0, 110)); }
+
+static uint32_t body_color(const Game *g, int i) {
+    const Actor *a = &g->cb.a[i];
+    uint32_t c = a->is_player ? C_PLAYER : C_PUNK;
+    if (a->act == ACT_STAGGER) c = col_mix(c, RGBA(120, 120, 130, 255), 0.55f);
+    if (g->flash[i] > 0) c = C_WHITE;
+    if (a->is_player && g->red_edge > 0 && (g->red_edge / 3) % 2) c = col_mix(c, C_RED, 0.6f);
+    return c;
+}
+
+static void draw_body(const Game *g, int i) {
+    const Actor *a = &g->cb.a[i];
+    float wob = a->act == ACT_STAGGER ? sinf((float)g->frame * 0.5f) * 2.0f : 0;
+    float bx = a->x + wob, by = a->y;
+    uint32_t c = body_color(g, i);
+    float tall = a->is_player ? BODY_TALL + 2 : BODY_TALL;
+    gfx3d_box(bx, by, 0, BODY_W, BODY_W * 0.8f, tall, c);
+    gfx3d_box(bx, by, tall, HEAD, HEAD, HEAD, col_mix(c, C_WHITE, 0.25f));
+    /* visor on the facing side */
+    gfx3d_box(bx + a->face_x * 4.5f, by + a->face_y * 4.5f, tall + 3, 3.5f, 3.5f, 2.5f,
+              a->is_player ? C_NEON_CYAN : RGBA(255, 40, 40, 255));
+}
+
+static void draw_ghosts(const Game *g, int i) {
+    const Actor *a = &g->cb.a[i];
+    uint32_t base = a->is_player ? C_PLAYER : C_PUNK;
+    for (int k = TRAIL_LEN - 1; k >= 0; k--) {
+        const Ghost *t = &g->trail[i][k];
+        if (t->age <= 0 || t->age > 12) continue;
+        int alpha = 110 - t->age * 8;
+        gfx3d_box(t->x, t->y, 0, BODY_W, BODY_W * 0.8f, BODY_TALL, col_a(col_mix(base, C_NEON_CYAN, 0.5f), alpha));
+    }
+}
+
+/* weapon arc while active, signal flash while in startup (9), guard shield */
+static void draw_action(const Game *g, int i) {
+    const Actor *a = &g->cb.a[i];
+    float ang = atan2f(a->face_y, a->face_x);
+    if (is_attack(a->act)) {
+        const ActionDef *d = &a->moves->act[a->act];
+        int ph = combat_phase(a);
+        float half = d->arc * 0.5f * 3.14159265f / 180.0f;
+        if (ph == 0) {
+            uint32_t sig = (d->flags & AF_UNPARRYABLE) ? C_RED : C_WHITE;
+            int pulse = 140 + (int)(100 * sinf((float)a->frame * 0.8f));
+            gfx3d_line(a->x, a->y, a->x + a->face_x * 16, a->y + a->face_y * 16, 16, 2.5f, col_a(sig, pulse));
+            gfx3d_box(a->x - a->face_x * 2, a->y - a->face_y * 2, 15, 3, 3, 3, col_a(sig, pulse));
+        } else if (ph == 1) {
+            float t = (float)(a->frame - d->startup) / (float)(d->active > 0 ? d->active : 1);
+            float a0 = ang - half, a1 = ang - half + 2 * half * t;
+            uint32_t col = a->is_player ? C_NEON_CYAN : RGBA(255, 170, 80, 255);
+            gfx3d_fan(a->x, a->y, 1.0f, 8, d->range, a0, a1, col_a(col, 150));
+            gfx3d_fan(a->x, a->y, 1.2f, d->range - 3, d->range, a0, a1, col_a(C_WHITE, 220));
+        }
+    } else if (a->act == ACT_GUARD) {
+        int perfect = a->frame <= 4, parry = a->frame <= 10;
+        uint32_t col = perfect ? C_WHITE : parry ? C_NEON_CYAN : RGBA(80, 120, 255, 255);
+        gfx3d_fan(a->x, a->y, 1.0f, 15, 20, ang - 1.5708f, ang + 1.5708f, col_a(col, perfect ? 230 : 160));
+    }
+}
+
+/* ------------------------------------------------------------------ HUD */
+
+static void bar(float x, float y, float w, float h, float frac, uint32_t c) {
+    if (frac < 0) frac = 0;
+    if (frac > 1) frac = 1;
+    gfx_rect(x - 1, y - 1, w + 2, h + 2, RGBA(0, 0, 0, 170));
+    gfx_rect(x, y, w, h, col_a(c, 50));
+    gfx_hgrad(x, y, w * frac, h, col_scale(c, 0.7f), c);
+}
+
+static void draw_world_hud(const Game *g) {
+    const Actor *p = &g->cb.a[g->player];
+    for (int i = 0; i < g->cb.n; i++) {
+        const Actor *a = &g->cb.a[i];
+        if (!a->alive || i == g->player) continue;
+        float sx, sy;
+        gfx_project(a->x, a->y, BODY_TALL + HEAD + 8, &sx, &sy);
+        bar(sx - 12, sy - 4, 24, 2, (float)a->hp / (float)a->hp_max, C_HP);
+        bar(sx - 12, sy, 24, 1, (float)a->poise / (float)a->poise_max, C_YELLOW);
+        if (a->act == ACT_STAGGER) {
+            for (int k = 0; k < 3; k++) {
+                float t = (float)g->frame * 0.15f + (float)k * 2.094f;
+                gfx_glow(sx + cosf(t) * 9, sy - 8 + sinf(t) * 3, 3, col_a(C_YELLOW, 220));
+            }
+            float dx = a->x - p->x, dy = a->y - p->y;
+            if (p->alive && dx * dx + dy * dy < 40 * 40) gfx_text_c(sx, sy - 22, "[] FINISH", C_WHITE, 1);
+        }
+        if (a->od_active) gfx_glow(sx, sy + 20, 26, col_a(C_NEON_CYAN, 90));
+    }
+    if (p->lock >= 0 && p->alive) {
+        const Actor *t = &g->cb.a[p->lock];
+        float sx, sy;
+        gfx_project(t->x, t->y, BODY_TALL / 2, &sx, &sy);
+        float r = 16 + sinf((float)g->frame * 0.2f) * 1.5f;
+        uint32_t c = col_a(C_RED, 230);
+        gfx_line(sx - r, sy - r, sx - r + 6, sy - r, 2, c); gfx_line(sx - r, sy - r, sx - r, sy - r + 6, 2, c);
+        gfx_line(sx + r, sy - r, sx + r - 6, sy - r, 2, c); gfx_line(sx + r, sy - r, sx + r, sy - r + 6, 2, c);
+        gfx_line(sx - r, sy + r, sx - r + 6, sy + r, 2, c); gfx_line(sx - r, sy + r, sx - r, sy + r - 6, 2, c);
+        gfx_line(sx + r, sy + r, sx + r - 6, sy + r, 2, c); gfx_line(sx + r, sy + r, sx + r, sy + r - 6, 2, c);
+    }
+}
+
+static void draw_hud(const Game *g, const DrawStats *st) {
+    const Actor *p = &g->cb.a[g->player];
+    char s[64];
+    /* top left panel, after the concept art: HP, RAM, OVERDRIVE */
+    gfx_grad(4, 4, 150, 50, RGBA(10, 12, 30, 200), RGBA(10, 12, 30, 120));
+    gfx_rect(4, 4, 2, 50, C_NEON_PINK);
+    gfx_text(10, 8, "HP", C_HP, 1);
+    bar(32, 8, 116, 7, (float)p->hp / (float)p->hp_max, C_HP);
+    gfx_text(10, 20, "RAM", C_RAM, 1);
+    for (int k = 0; k < 10; k++) gfx_rect(32 + (float)k * 11.6f, 20, 9, 7, k < p->ram ? C_RAM : col_a(C_RAM, 50));
+    gfx_text(10, 32, "OD", C_OD, 1);
+    float od = (float)p->od / (100.0f * FX_ONE);
+    bar(32, 32, 116, 7, od, p->od_active ? C_WHITE : C_OD);
+    gfx_rect(32 + 116 * 0.3f, 31, 1, 9, RGBA(255, 255, 255, 160));
+    if (od >= 0.3f && !p->od_active && (g->frame / 20) % 2) gfx_text(112, 43, "L+R", C_OD, 1);
+    for (int k = 0; k < 2; k++) gfx_rect(32 + (float)k * 12, 44, 9, 5, k < p->dash_charges ? C_WHITE : RGBA(255, 255, 255, 50));
+
+    snprintf(s, sizeof(s), "WAVE %d", g->wave);
+    gfx_text(SCR_W - 6 - (float)gfx_text_w(s, 1), 8, s, C_NEON_PINK, 1);
+    snprintf(s, sizeof(s), "KILLS %d", g->kills);
+    gfx_text(SCR_W - 6 - (float)gfx_text_w(s, 1), 20, s, C_WHITE, 1);
+
+    if (g->banner_frames > 0 && g->banner) {
+        int a = g->banner_frames > 10 ? 255 : g->banner_frames * 25;
+        uint32_t c = strstr(g->banner, "ENEMY") || strstr(g->banner, "BROKEN") ? C_RED : C_NEON_CYAN;
+        gfx_text_c(SCR_W / 2 + 1, 37, g->banner, col_a(RGBA(0, 0, 0, 255), a), 2);
+        gfx_text_c(SCR_W / 2, 36, g->banner, col_a(c, a), 2);
+    }
+    if (g->frame < 360 && g->state == GS_FIGHT)
+        gfx_text_c(SCR_W / 2, SCR_H - 16, "[] LIGHT  /\\ HEAVY  X DASH  L GUARD  R LOCK  L+R OVERDRIVE", RGBA(200, 200, 220, 200), 1);
+
+    if (g->red_edge > 0) {
+        int a = g->red_edge * 6;
+        gfx_rect(0, 0, SCR_W, 4, col_a(C_RED, a)); gfx_rect(0, SCR_H - 4, SCR_W, 4, col_a(C_RED, a));
+        gfx_rect(0, 0, 4, SCR_H, col_a(C_RED, a)); gfx_rect(SCR_W - 4, 0, 4, SCR_H, col_a(C_RED, a));
+    }
+    if (g->state == GS_DEAD) {
+        gfx_rect(0, 0, SCR_W, SCR_H, RGBA(40, 0, 10, 140));
+        gfx_text_c(SCR_W / 2, 110, "FLATLINED", C_RED, 3);
+        snprintf(s, sizeof(s), "REBOOT IN %d", (int)(g->timer / 60) + 1);
+        gfx_text_c(SCR_W / 2, 146, s, C_WHITE, 1);
+    }
+    if (g->paused) {
+        gfx_rect(0, 0, SCR_W, SCR_H, RGBA(0, 0, 10, 160));
+        gfx_text_c(SCR_W / 2, 70, "PAUSE", C_NEON_CYAN, 3);
+        gfx_text_c(SCR_W / 2, 110, "[] LIGHT ATTACK   /\\ HEAVY (HOLD TO CHARGE)", C_WHITE, 1);
+        gfx_text_c(SCR_W / 2, 124, "X DASH   O SHOOT (LATER)   L GUARD / PARRY", C_WHITE, 1);
+        gfx_text_c(SCR_W / 2, 138, "R LOCK-ON   L+R OVERDRIVE", C_WHITE, 1);
+        gfx_text_c(SCR_W / 2, 152, "[] ON A STAGGERED ENEMY: FINISHER", C_WHITE, 1);
+        gfx_text_c(SCR_W / 2, 180, "START: CONTINUE", C_NEON_PINK, 1);
+    }
+    snprintf(s, sizeof(s), "B%d  UPD %d.%02d  DRAW %d.%02d  GE %d.%02d MS", st->build,
+             st->update_us / 1000, (st->update_us / 10) % 100, st->draw_us / 1000, (st->draw_us / 10) % 100,
+             st->ge_wait_us / 1000, (st->ge_wait_us / 10) % 100);
+    gfx_text(4, SCR_H - 9, s, RGBA(120, 120, 150, 200), 1);
+}
+
+/* enemy attack signals (COMBAT_SPEC 9): a pulsing flash at the blade during the whole startup,
+ * white = parryable, red = unparryable; drawn after everything else */
+static void draw_signals(const Game *g) {
+    gfx_additive(1);
+    for (int i = 0; i < g->cb.n; i++) {
+        const Actor *a = &g->cb.a[i];
+        if (!a->alive || a->is_player || !is_attack(a->act) || combat_phase(a) != 0) continue;
+        const ActionDef *d = &a->moves->act[a->act];
+        uint32_t c = (d->flags & AF_UNPARRYABLE) ? C_RED : C_WHITE;
+        float sx, sy;
+        gfx_project(a->x + a->face_x * 9, a->y + a->face_y * 9, 18, &sx, &sy);
+        float grow = (float)a->frame / (float)(d->startup > 0 ? d->startup : 1);   /* builds up to the hit */
+        float pulse = 0.75f + 0.25f * sinf((float)a->frame * 0.9f);
+        gfx_glow(sx, sy, (8 + 8 * grow) * pulse, col_a(c, 230));
+        gfx_glow(sx, sy, 4, c);
+    }
+    gfx_additive(0);
+}
+
+/* ------------------------------------------------------------------ frame */
+
+void draw_frame(const Game *g, const DrawStats *st) {
+    const Actor *p = &g->cb.a[g->player];
+    int any_od = 0;
+    for (int i = 0; i < g->cb.n; i++) any_od |= g->cb.a[i].alive && g->cb.a[i].od_active;
+
+    gfx_begin(any_od ? RGBA(4, 14, 24, 255) : C_BG);
+    float sx = 0, sy = 0;
+    if (g->shake_frames > 0) {
+        uint32_t r = g->frame * 2654435761u;
+        sx = ((float)((r >> 8) & 255) / 127.5f - 1) * g->shake_px / ZOOM;
+        sy = ((float)((r >> 16) & 255) / 127.5f - 1) * g->shake_px / ZOOM;
+    }
+    gfx_camera(g->cam_x + sx, g->cam_y + sy, ZOOM, CAM_YAW_DEG, PITCH_DEG);
+    gfx_begin3d();
+    gfx_static(s_arena, s_nArena);
+    for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive) draw_shadow(&g->cb.a[i]);
+    for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive) draw_body(g, i);
+    for (int i = 0; i < g->cb.n; i++) draw_ghosts(g, i);
+    for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive && g->cb.a[i].is_player) draw_action(g, i);
+    for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive && !g->cb.a[i].is_player) draw_action(g, i);   /* signals last */
+    gfx_end3d();
+
+    if (any_od) {   /* 8.3 / 12: colour shift and noise while any Overdrive runs */
+        gfx_additive(1);
+        gfx_rect(0, 0, SCR_W, SCR_H, RGBA(0, 60, 90, 40));
+        uint32_t r = g->frame * 747796405u;
+        for (int k = 0; k < 6; k++) {
+            r = r * 1664525u + 1013904223u;
+            gfx_rect(0, (float)((r >> 16) % SCR_H), SCR_W, 1, RGBA(60, 200, 255, 40));
+        }
+        gfx_additive(0);
+    }
+    if (p->alive && p->od_active) {
+        float px, py;
+        gfx_project(p->x, p->y, BODY_TALL / 2, &px, &py);
+        gfx_additive(1);
+        gfx_glow(px, py, 30, col_a(C_NEON_CYAN, 120));
+        gfx_additive(0);
+    }
+    draw_world_hud(g);
+    draw_hud(g, st);
+    draw_signals(g);   /* COMBAT_SPEC 9: signals last, nothing may cover them */
+}

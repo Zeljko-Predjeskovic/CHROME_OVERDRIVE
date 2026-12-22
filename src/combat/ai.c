@@ -1,0 +1,157 @@
+/* Street Punk (COMBAT_SPEC 11): comes in groups, knife 2-hit combo, dash back, reaction 20.
+ * Rules from section 10: decides every 10 frames of its own time, sees the player with a
+ * delay, attacks only with one of the 2 melee tokens; the others circle at a distance. */
+#include <math.h>
+#include <string.h>
+#include "combat/ai.h"
+
+#define PUNK_REACT        20
+#define PUNK_ATTACK_DIST  26.0f     /* knife reach is 28 E */
+#define PUNK_STOP_DIST    20.0f
+#define WAIT_NEAR         55.0f     /* waiting punks keep 55-85 E */
+#define WAIT_FAR          85.0f
+#define SEPARATION        22.0f     /* push away from other enemies closer than this */
+#define COOLDOWN_MIN      60
+#define COOLDOWN_SPREAD   60
+#define STAGGER_COOLDOWN  90
+
+static uint32_t rnd(AiBrain *b) {
+    uint32_t x = b->rng ? b->rng : 1u;
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    return b->rng = x;
+}
+
+void ai_init(Ai *ai, int player) { memset(ai, 0, sizeof(*ai)); ai->player = player; }
+
+void ai_add(Ai *ai, int actor, AiKind kind, uint32_t seed) {
+    AiBrain *b = &ai->b[actor];
+    memset(b, 0, sizeof(*b));
+    b->kind = kind;
+    b->react = PUNK_REACT;
+    b->rng = seed * 2654435761u + 1u;
+    b->circle = (rnd(b) & 1) ? 1 : -1;
+    b->think = (int32_t)(rnd(b) % AI_THINK) * FX_ONE;   /* spread the decisions over the frames */
+}
+
+int ai_tokens_in_use(const Ai *ai) {
+    int n = 0;
+    for (int i = 0; i < CB_MAX_ACTORS; i++) n += ai->b[i].kind != AI_NONE && ai->b[i].token;
+    return n;
+}
+
+static int is_attack(ActionId a) { return a >= ACT_LIGHT1 && a <= ACT_DASH_ATTACK; }
+
+static void give_back(AiBrain *b, int cooldown) {
+    b->token = 0;
+    b->phase = 0;
+    b->think = 0;                  /* decide at once where to go after the attack */
+    b->cooldown = cooldown * FX_ONE;
+}
+
+/* unit vector of (x, y), or zero */
+static void norm(float *x, float *y) {
+    float l = sqrtf(*x * *x + *y * *y);
+    if (l > 0.001f) { *x /= l; *y /= l; } else { *x = *y = 0; }
+}
+
+static void think_punk(Ai *ai, const Combat *c, int i, float sx, float sy, Intent *out) {
+    AiBrain *b = &ai->b[i];
+    const Actor *a = &c->a[i];
+    float dx = sx - a->x, dy = sy - a->y, d = sqrtf(dx * dx + dy * dy);
+    float tx = dx, ty = dy;
+    norm(&tx, &ty);
+
+    if (!b->token && b->cooldown <= 0 && ai_tokens_in_use(ai) < AI_MELEE_TOKENS) b->token = 1;
+
+    float mx = 0, my = 0;
+    if (b->token) {
+        if (d <= PUNK_ATTACK_DIST && a->act == ACT_IDLE && b->phase == 0) {
+            out->pressed |= IN_LIGHT;
+            out->held |= IN_LIGHT;
+            b->phase = 1;
+            mx = tx * 0.5f; my = ty * 0.5f;            /* aims the attack (stick sets facing) */
+        } else if (d > PUNK_STOP_DIST) {
+            mx = tx; my = ty;
+        }
+    } else {
+        if (d < WAIT_NEAR) { mx = -tx; my = -ty; }
+        else if (d > WAIT_FAR) { mx = tx; my = ty; }
+        else { mx = -ty * (float)b->circle * 0.6f; my = tx * (float)b->circle * 0.6f; }
+    }
+
+    /* keep apart from the other enemies */
+    float px = 0, py = 0;
+    for (int j = 0; j < c->n; j++) {
+        const Actor *o = &c->a[j];
+        if (j == i || !o->alive || o->team != a->team) continue;
+        float ox = a->x - o->x, oy = a->y - o->y, od = sqrtf(ox * ox + oy * oy);
+        if (od < SEPARATION && od > 0.001f) { px += ox / od * (1 - od / SEPARATION); py += oy / od * (1 - od / SEPARATION); }
+    }
+    float want = sqrtf(mx * mx + my * my);         /* how fast it meant to go */
+    mx += px * 1.5f; my += py * 1.5f;
+    float l = sqrtf(mx * mx + my * my);
+    if (l > 0.001f) {                               /* separation steers, it does not slow down */
+        float k = (want > 0.001f ? want : (l > 1 ? 1 : l)) / l;
+        mx *= k; my *= k;
+    }
+    b->mx = mx; b->my = my;
+}
+
+void ai_step(Ai *ai, const Combat *c, Intent *out) {
+    const Actor *p = &c->a[ai->player];
+    ai->hx[ai->frames % AI_HISTORY] = p->x;
+    ai->hy[ai->frames % AI_HISTORY] = p->y;
+    ai->frames++;
+
+    for (int i = 0; i < c->n; i++) {
+        AiBrain *b = &ai->b[i];
+        const Actor *a = &c->a[i];
+        if (b->kind == AI_NONE) continue;
+        if (!a->alive) { if (b->token) give_back(b, 0); continue; }
+
+        if (a->act == ACT_STAGGER || a->act == ACT_RECOIL) {
+            if (b->token) give_back(b, STAGGER_COOLDOWN);
+            b->mx = b->my = 0;
+            out[i].mx = out[i].my = 0;
+            continue;
+        }
+        if (b->cooldown > 0) b->cooldown -= a->time;
+
+        /* the running combo: chain light 2 from light 1's recovery, then give the token back */
+        if (b->phase >= 1 && is_attack(a->act)) {
+            b->phase = 2;
+            const ActionDef *d = &a->moves->act[ACT_LIGHT1];
+            if (a->act == ACT_LIGHT1 && a->frame >= d->startup + d->active) {
+                out[i].pressed |= IN_LIGHT;
+                out[i].held |= IN_LIGHT;
+            }
+        } else if (b->phase == 2) {
+            give_back(b, COOLDOWN_MIN + (int)(rnd(b) % COOLDOWN_SPREAD));
+            if (rnd(b) & 1) {                                  /* dash back */
+                float bx = a->x - p->x, by = a->y - p->y;
+                norm(&bx, &by);
+                out[i].pressed |= IN_DASH;
+                out[i].held |= IN_DASH;
+                b->mx = bx; b->my = by;
+            }
+        }
+
+        if (b->phase != 0 || a->act == ACT_DASH) {    /* busy: the clock waits, no catch-up later */
+            out[i].mx = b->mx;
+            out[i].my = b->my;
+            continue;
+        }
+        b->think -= a->time;
+        if (b->think <= 0) {
+            b->think += AI_THINK * FX_ONE;
+            if (ai->frames > (uint32_t)b->react) {
+                uint32_t k = (ai->frames - 1 - (uint32_t)b->react) % AI_HISTORY;
+                think_punk(ai, c, i, ai->hx[k], ai->hy[k], &out[i]);
+            } else {
+                b->mx = b->my = 0;
+            }
+        }
+        out[i].mx = b->mx;
+        out[i].my = b->my;
+    }
+}

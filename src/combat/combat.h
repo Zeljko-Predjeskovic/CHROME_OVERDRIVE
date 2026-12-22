@@ -12,7 +12,8 @@
 #define FX(f) ((int32_t)((f) * FX_ONE))
 #define CB_MAX_ACTORS 16
 #define CB_MAX_EVENTS 64
-#define CB_BUFFER_FRAMES 8         /* spec 3.2: a press waits this many frames */
+#define CB_BUFFER_FRAMES 8
+#define CB_BODY_RADIUS 8.0f   /* bodies keep 16 E apart; a dash passes through (prototype rule) */         /* spec 3.2: a press waits this many frames */
 
 /* ---- intents: what an actor wants this frame (pressed = new this frame) */
 enum {
@@ -80,6 +81,7 @@ typedef struct {
     int dash_perfect;                    /* perfect dodge already counted this dash */
     int finisher_target;
 
+    int lock;                    /* lock-on target, -1 = none (4.5) */
     int32_t hitstop;                     /* real frames left, fixed */
     int32_t time;                        /* this frame's time factor, fixed (spec 8.1) */
     uint8_t buf_age[8];                  /* per intent bit: frames since press, 0 = none */
@@ -110,6 +112,8 @@ int  combat_add(Combat *c, const Moveset *m, int team, int hp, int poise, float 
 void combat_step(Combat *c, const Intent *in);     /* in[i] for actor i */
 int  combat_count(const Combat *c, CombatEventType t);   /* events of a type since combat_init */
 int  combat_phase(const Actor *a);                 /* 0 startup, 1 active, 2 recovery, -1 not an attack */
+/* R: lock the nearest enemy (4.5) or release the lock; returns the target or -1 */
+int combat_lock(Combat *c, int i);
 uint32_t combat_hash(const Combat *c);
 
 #endif

@@ -21,6 +21,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build EBOOT (warnings are errors)
         run: make CFLAGS_EXTRA=-Werror
+      - name: Build autotest variant
+        run: make clean && make AUTOTEST=1 CFLAGS_EXTRA=-Werror && make clean && make CFLAGS_EXTRA=-Werror
       - uses: actions/upload-artifact@v4
         with:
           name: EBOOT
