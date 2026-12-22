@@ -1,15 +1,24 @@
-/* Phase 2 gate proxy (B15, R55): the bot plays whole runs headless (game_update with bot input,
- * no PSP) over many seeds. Every run must end at the exit or in death without stalling, and the
- * progression must show up: XP, level-ups, the shop, credits. Prints the average run length. */
+/* Phase 2 gate proxy (B15 R55, B17 R56/R69): the bot plays whole runs headless (game_update with
+ * bot input, no PSP) over many seeds, once with the melee build policy and once with the gun build
+ * policy (R68). Every run must end at the exit or in death without stalling; the won runs must last
+ * long enough that the human estimate (R56) lands in 15-20 minutes; level-ups, credits and
+ * purchases must fit the pacing targets; and the two policies must end with clearly different
+ * builds. Prints the numbers per policy. */
 #include <math.h>
 #include <string.h>
 #include "test.h"
 #include "game/game.h"
 #include "game/bot.h"
 
-#define GATE_SEEDS      16
+#define GATE_SEEDS      32                /* per policy */
 #define GATE_MAX_FRAMES (60 * 60 * 25)    /* 25 minutes: a run that long counts as stalled */
 #define GATE_STALL      (60 * 20)         /* 20 s in which nothing changes */
+
+/* R56: human time = HUMAN_FACTOR x bot time + time on the screens the bot clicks through at once */
+#define HUMAN_FACTOR_X10   17             /* bot 3.5 s per punk kill vs tester 1 (B5 log) 6.1 s */
+#define HUMAN_OFFER_S      5              /* reading three cards and picking one */
+#define HUMAN_SHOP_S       30             /* one merchant visit */
+#define BASIS_FRAMES       (60 * 243)     /* tester 1 played 4:03 */
 
 static Game s_g;
 
@@ -26,9 +35,21 @@ static uint32_t signature(const Game *g) {
     return h;
 }
 
-typedef struct { int frames, won, died, stalled, levelups, xp, credits, shop, offers, pickups, bought, rooms; } RunResult;
+typedef struct {
+    int frames, won, died, stalled, levelups, xp, credits, shop, offers, pickups, bought, rooms, kills;
+    PlayerMods mods;
+    int8_t installed[SLOT_COUNT];
+    int hammer, shotgun;           /* in hand at the end */
+    int melee_stacks, gun_stacks;  /* upgrades of each build's signature set */
+} RunResult;
 
-static RunResult play_run(uint32_t seed) {
+/* signature upgrades of the two builds (R68) */
+static int melee_sig(const Progress *p) {
+    return p->stacks[UP_SHARP_EDGE] + p->stacks[UP_POISE_BREAKER] + p->stacks[UP_HEAVY_WAVE] + p->stacks[UP_PARRY_HEAL];
+}
+static int gun_sig(const Progress *p) { return p->stacks[UP_EXT_MAG] + p->stacks[UP_BULLET_REFLECT]; }
+
+static RunResult play_run(uint32_t seed, int policy) {
     RunResult r;
     memset(&r, 0, sizeof(r));
     combat_tuning_reset();
@@ -37,6 +58,7 @@ static RunResult play_run(uint32_t seed) {
     Bot b;
     memset(&b, 0, sizeof(b));
     b.target = -1;
+    b.policy = policy;
     unsigned prev = 0;
     uint32_t sig = 0;
     int same = 0;
@@ -57,6 +79,7 @@ static RunResult play_run(uint32_t seed) {
         if (same > GATE_STALL) { r.stalled = 1; r.frames = f + 1; break; }
     }
     if (!r.won && !r.died && !r.stalled) { r.stalled = 1; r.frames = GATE_MAX_FRAMES; }
+    const Actor *p = &s_g.cb.a[s_g.player];
     r.levelups = s_g.pf.levelups;
     r.xp = s_g.pf.p.xp;
     r.credits = s_g.pf.credits_earned;
@@ -64,21 +87,33 @@ static RunResult play_run(uint32_t seed) {
     r.offers = s_g.pf.offers_taken;
     r.pickups = s_g.pf.pickups_taken;
     r.bought = s_g.pf.bought;
+    r.kills = s_g.kills;
+    r.mods = s_g.pf.mods;
+    memcpy(r.installed, s_g.pf.p.installed, sizeof(r.installed));
+    r.hammer = p->moves == &g_mono_hammer;
+    r.shotgun = p->gun == &g_shotgun;
+    r.melee_stacks = melee_sig(&s_g.pf.p);
+    r.gun_stacks = gun_sig(&s_g.pf.p);
     for (int i = 0; i < s_g.run.map.nrooms; i++) r.rooms += s_g.run.visited[i];
     return r;
+}
+
+/* the human estimate of one run in seconds (R56) */
+static double human_s(const RunResult *r) {
+    return (double)r->frames / 60.0 * HUMAN_FACTOR_X10 / 10.0 + HUMAN_OFFER_S * r->offers + HUMAN_SHOP_S * r->shop;
 }
 
 TEST(gate_bot_takes_the_first_card_and_leaves_the_shop) {
     combat_tuning_reset();
     game_init(&s_g);
     run_start(&s_g, 3);
-    for (int i = 0; i < s_g.cb.n; i++) if (i != s_g.player) s_g.cb.a[i].alive = 0;
     progress_add_xp(&s_g.pf.p, progress_level_threshold(2));
     Bot b;
     memset(&b, 0, sizeof(b));
     unsigned prev = 0;
     int offered = 0, first = -1;
-    for (int f = 0; f < 200 && !s_g.pf.offers_taken; f++) {
+    for (int f = 0; f < 2000 && !s_g.pf.offers_taken; f++) {
+        for (int i = 0; i < s_g.cb.n; i++) if (i != s_g.player) s_g.cb.a[i].alive = 0;   /* B17: every wave of the start room */
         if (s_g.pf.screen == PF_OFFER && !offered) { offered = 1; first = s_g.pf.p.offer[0]; }
         int lx, ly;
         unsigned h = bot_play(&b, &s_g, &lx, &ly);
@@ -91,30 +126,115 @@ TEST(gate_bot_takes_the_first_card_and_leaves_the_shop) {
     EXPECT_EQ(s_g.pf.screen, PF_NONE);
 }
 
-TEST(gate_bot_plays_whole_runs_without_stalling) {
-    RunResult sum;
-    memset(&sum, 0, sizeof(sum));
-    long long frames = 0;
-    int with_levelup = 0, with_shop = 0;
-    for (int k = 0; k < GATE_SEEDS; k++) {
-        RunResult r = play_run(1000u + 7919u * (uint32_t)k);
-        frames += r.frames;
-        sum.won += r.won; sum.died += r.died; sum.stalled += r.stalled;
-        sum.levelups += r.levelups; sum.xp += r.xp; sum.credits += r.credits; sum.shop += r.shop;
-        sum.offers += r.offers; sum.pickups += r.pickups; sum.bought += r.bought; sum.rooms += r.rooms;
-        with_levelup += r.levelups > 0;
-        with_shop += r.shop > 0;
-        if (r.stalled) printf("  gate: seed %u stalled after %d frames in room %d\n", 1000u + 7919u * (unsigned)k, r.frames, s_g.run.room);
+/* R56: the basis of the human estimate. The bot plays the waves tester 1 played on the PSP in B5
+ * (punks only, 3, 4, 5, 6, 6 ... per wave) for 4:03. Tester 1: 40 kills, 5 deaths = 6.1 s per kill.
+ * If the bot's pace leaves this band, HUMAN_FACTOR_X10 must be measured again. */
+TEST(gate_human_factor_basis_bot_pace_on_the_b5_waves) {
+    double sum = 0;
+    for (int policy = BOT_MELEE; policy <= BOT_GUN; policy++) {
+        int kills = 0;
+        for (int seed = 0; seed < 4; seed++) {
+            combat_tuning_reset();
+            game_init(&s_g);
+            Bot b;
+            memset(&b, 0, sizeof(b));
+            b.target = -1;
+            b.tick = (unsigned)seed * 7u;
+            b.policy = policy;
+            unsigned prev = 0;
+            int lastwave = -1, lastk = 0;
+            for (int f = 0; f < BASIS_FRAMES; f++) {
+                if (s_g.wave != lastwave) {           /* B5 had punks only: swap the others for punks */
+                    lastwave = s_g.wave;
+                    int n = s_g.cb.n;
+                    for (int i = 0; i < n; i++) {
+                        Actor *a = &s_g.cb.a[i];
+                        if (i == s_g.player || !a->alive || s_g.ai.b[i].kind == AI_STREET_PUNK) continue;
+                        a->alive = 0;
+                        game_spawn(&s_g, AI_STREET_PUNK, a->x, a->y, (uint32_t)i * 7u + (uint32_t)s_g.wave);
+                    }
+                }
+                int lx, ly;
+                unsigned h = bot_play(&b, &s_g, &lx, &ly);
+                game_update(&s_g, h, h & ~prev, lx, ly);
+                prev = h;
+                if (s_g.kills > lastk) kills += s_g.kills - lastk;
+                lastk = s_g.kills;
+                if (s_g.state == GS_DEAD) lastwave = -1;   /* a death restarts at wave 1 */
+            }
+        }
+        double s_per_kill = (double)BASIS_FRAMES / 60.0 * 4 / (kills ? kills : 1);
+        printf("  gate basis: policy %d %.2f s per punk kill (tester 1: 6.08)\n", policy, s_per_kill);
+        sum += s_per_kill;
     }
-    printf("  gate: %d runs, %d won, %d died, %d stalled; avg %.1f min, %.1f rooms, %.1f level-ups, %.0f XP, %.0f CR earned, %d shop visits, %d bought, %d pickups\n",
-           GATE_SEEDS, sum.won, sum.died, sum.stalled, (double)frames / GATE_SEEDS / 3600.0, (double)sum.rooms / GATE_SEEDS,
-           (double)sum.levelups / GATE_SEEDS, (double)sum.xp / GATE_SEEDS, (double)sum.credits / GATE_SEEDS, sum.shop, sum.bought, sum.pickups);
-    EXPECT_EQ(sum.stalled, 0);
-    EXPECT_EQ(sum.won + sum.died, GATE_SEEDS);
-    EXPECT(sum.won > 0);
-    EXPECT(with_levelup >= GATE_SEEDS / 2);
-    EXPECT(sum.offers > 0);
-    EXPECT(with_shop > 0);
-    EXPECT(sum.credits > 0);
-    EXPECT(sum.pickups > 0);
+    double bot = sum / 2;
+    EXPECT(bot >= 3.0 && bot <= 4.0);
+    double factor = 243.0 / 40.0 / bot;            /* the measured factor */
+    EXPECT(fabs(factor - HUMAN_FACTOR_X10 / 10.0) < 0.25);
+}
+
+TEST(gate_two_build_policies_play_whole_runs_at_a_human_pace) {
+    RunResult res[2][GATE_SEEDS];
+    for (int k = 0; k < 2; k++)
+        for (int s = 0; s < GATE_SEEDS; s++) res[k][s] = play_run(1000u + 7919u * (uint32_t)s, BOT_MELEE + k);
+
+    for (int k = 0; k < 2; k++) {
+        int won = 0, died = 0, stalled = 0, buys = 0, levelups = 0, credits = 0, kills = 0, rooms = 0;
+        double bot_min = 0, human_min = 0, all_min = 0;
+        for (int s = 0; s < GATE_SEEDS; s++) {
+            const RunResult *r = &res[k][s];
+            died += r->died; stalled += r->stalled;
+            all_min += r->frames / 3600.0;
+            if (r->stalled) printf("  gate: policy %d seed %u stalled after %d frames\n", BOT_MELEE + k, 1000u + 7919u * (unsigned)s, r->frames);
+            if (!r->won) continue;
+            won++;
+            bot_min += r->frames / 3600.0;
+            human_min += human_s(r) / 60.0;
+            buys += r->bought; levelups += r->levelups; credits += r->credits; kills += r->kills; rooms += r->rooms;
+        }
+        int w = won ? won : 1;
+        printf("  gate: %s build: %d won, %d died, %d stalled; all runs avg %.1f min; won runs: bot %.1f min, human est. %.1f min, "
+               "%.1f level-ups, %.0f CR, %.1f bought, %.0f kills, %.1f rooms\n",
+               k ? "gun" : "melee", won, died, stalled, all_min / GATE_SEEDS, bot_min / w, human_min / w,
+               (double)levelups / w, (double)credits / w, (double)buys / w, (double)kills / w, (double)rooms / w);
+        EXPECT_EQ(stalled, 0);
+        EXPECT_EQ(won + died, GATE_SEEDS);
+        EXPECT(won * 100 >= GATE_SEEDS * 20);           /* both builds can finish runs: 20-90 % */
+        EXPECT(won * 100 <= GATE_SEEDS * 90);
+        EXPECT(bot_min / w >= 7.0 && bot_min / w <= 11.0);     /* R56 bot band */
+        EXPECT(human_min / w >= 15.0 && human_min / w <= 20.0);
+        EXPECT((double)levelups / w >= 6.0 && (double)levelups / w <= 10.0);
+        EXPECT((double)buys / w >= 2.0);                /* enough credits for 2-3 purchases */
+        EXPECT((double)kills / w >= 80.0);
+    }
+
+    /* R69: two clearly different builds at the end of the runs */
+    int sig[2][2] = { { 0, 0 }, { 0, 0 } }, hammer[2] = { 0, 0 }, shotgun[2] = { 0, 0 };
+    int arm[2] = { 0, 0 }, data[2] = { 0, 0 }, wave_or_heal[2] = { 0, 0 }, reflect_or_mag[2] = { 0, 0 };
+    for (int k = 0; k < 2; k++)
+        for (int s = 0; s < GATE_SEEDS; s++) {
+            const RunResult *r = &res[k][s];
+            sig[k][0] += r->melee_stacks;
+            sig[k][1] += r->gun_stacks;
+            hammer[k] += r->hammer;
+            shotgun[k] += r->shotgun;
+            arm[k] += (r->mods.flags & PMF_ARM_BLADE) != 0;
+            data[k] += r->installed[SLOT_OPTIK] == IMP_DATA_OPTIK;
+            wave_or_heal[k] += (r->mods.flags & (PMF_HEAVY_WAVE | PMF_PARRY_HEAL)) != 0;
+            reflect_or_mag[k] += (r->mods.flags & PMF_BULLET_REFLECT) || r->mods.pistol_mag_bonus > 0;
+        }
+    printf("  gate builds: melee sig upgrades %.1f vs %.1f, gun sig %.1f vs %.1f; hammer %d/%d, shotgun %d/%d, arm blade %d/%d, "
+           "Daten-Optik %d/%d, heavy wave or parry heal %d/%d, reflect or magazine %d/%d (melee/gun policy)\n",
+           (double)sig[0][0] / GATE_SEEDS, (double)sig[1][0] / GATE_SEEDS, (double)sig[0][1] / GATE_SEEDS, (double)sig[1][1] / GATE_SEEDS,
+           hammer[0], hammer[1], shotgun[0], shotgun[1], arm[0], arm[1], data[0], data[1], wave_or_heal[0], wave_or_heal[1],
+           reflect_or_mag[0], reflect_or_mag[1]);
+    EXPECT(sig[0][0] >= 3 * sig[1][0] + GATE_SEEDS);      /* melee upgrades: the melee build has far more */
+    EXPECT(sig[1][1] >= 3 * sig[0][1] + GATE_SEEDS);      /* gun upgrades: the gun build has far more */
+    EXPECT(wave_or_heal[0] >= GATE_SEEDS / 2 && wave_or_heal[0] > 2 * wave_or_heal[1]);
+    EXPECT(reflect_or_mag[1] >= GATE_SEEDS / 2 && reflect_or_mag[1] > 2 * reflect_or_mag[0]);
+    EXPECT_EQ(arm[1], 0);                                 /* the gun build never runs Scythe-Arme */
+    EXPECT_EQ(data[0], 0);                                /* the melee build never runs Daten-Optik */
+    EXPECT_EQ(hammer[1], 0);                              /* never the hammer in the gun build's hand */
+    EXPECT(hammer[0] + arm[0] > 0);
+    EXPECT(shotgun[1] + data[1] > 0);
 }

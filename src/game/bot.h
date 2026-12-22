@@ -4,6 +4,7 @@
 #ifndef BOT_H
 #define BOT_H
 #include "game/game.h"
+#include "game/bot_build.h"
 
 typedef struct {
     unsigned tick; int target;
@@ -11,13 +12,17 @@ typedef struct {
     uint32_t shop_key;             /* run seed and room of the shop already visited, 0 = none */
     int shop_bought;               /* shop tab done in this visit: on to the CYBERWARE tab */
     int room_key, room_t;          /* frames since this room went quiet */
+    /* B17 (R67, R68): build policy (BotPolicy, 0 = BOT_FIRST) and route state */
+    int policy;
+    uint32_t final_shop;           /* run seed + 1 once the last shop visit before the exit is over */
+    int heavy;                     /* holding a heavy to full charge */
 } Bot;
 
 /* returns the buttons to hold this frame and sets the stick (0..255) */
 unsigned bot_play(Bot *b, const Game *g, int *lx, int *ly);
 /* index of a living enemy within dist of the player (staggered ones only if need_stagger), or -1 */
 int bot_enemy_near(const Game *g, float dist, int need_stagger);
-/* run mode: the door of the current room the bot heads for (towards an unseen shop, else deeper), or -1 */
-int bot_next_door(const Game *g);
+/* run mode: the door of the current room the bot heads for (R67 route), or -1 */
+int bot_next_door(const Bot *b, const Game *g);
 
 #endif

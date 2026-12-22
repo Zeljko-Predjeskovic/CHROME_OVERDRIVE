@@ -13,8 +13,9 @@
 #define RUN_ROOMS_MAX    6
 #define RUN_DOORS_MAX    4          /* doors per room */
 #define RUN_PILLARS_MAX  2
-#define RUN_WAVES_MAX    2          /* waves per room */
-#define RUN_WAVE_ENEMIES 6          /* enemies per wave at most (= WAVE_MAX of the arena mode) */
+#define RUN_WAVES_MAX    6          /* waves per room (B17, R58) */
+#define RUN_TIER_MAX     4          /* difficulty tier of the exit (B17, R57) */
+#define RUN_WAVE_ENEMIES 6          /* enemies per wave at most (= WAVE_MAX of the arena mode); B17: runmap_wave_bodies */
 #define RUN_DOOR_HALF    24         /* door opening: 48 E wide */
 #define RUN_PILLAR_HALF  16         /* pillar: 32 x 32 E */
 #define RUN_ROOM_HALF_MIN 150       /* arena half sizes, E (the wave arena is 230) */
@@ -40,6 +41,7 @@ typedef struct { uint8_t n[AI_RAZOR + 1]; } RoomWave;
 typedef struct {
     uint8_t type;                  /* RoomType */
     uint8_t depth;                 /* 0 = start; the exit is the deepest */
+    uint8_t tier;                  /* B17, R57: difficulty 0 (start) .. RUN_TIER_MAX (exit) */
     uint8_t layer, slot;           /* position in the layer drawing (minimap) */
     int16_t hw, hh;                /* arena half width (x) and half depth (y), E */
     uint8_t ndoors, npillars, nwaves;
@@ -60,8 +62,17 @@ void runmap_generate(RunMap *m, uint32_t seed);
 int  runmap_exit(const RunMap *m);                          /* index of the exit room */
 int  runmap_connected(const RunMap *m, int a, int b);       /* a door from a to b */
 int  runmap_door_to(const Room *r, int to);                 /* door index, or -1 */
-/* enemy points a room of this type and depth spends (R30); 0 for start-less rooms like the shop */
-int  runmap_budget(RoomType type, int depth);
+/* B17 pacing (R56-R70 in docs/RUN_SPEC.md 12): every area holds several waves with rising
+ * budgets; the difficulty follows the relative depth (tier), so 4- and 6-room maps both end at
+ * tier 4. */
+int  runmap_tier(int depth, int exit_depth);                /* R57: 0 .. RUN_TIER_MAX */
+int  runmap_waves_for(RoomType type, int ncombat);          /* R58: waves of a room; ncombat = combat rooms of the map */
+int  runmap_wave_razors(RoomType type, int w, int nwaves);  /* R61, R62: Razors in wave w */
+int  runmap_wave_budget(RoomType type, int tier, int w, int nwaves);   /* R59: points of wave w, Razors included */
+int  runmap_room_budget(const Room *r);                     /* all its waves (what runmap_room_cost must equal) */
+int  runmap_tier_hp_pct(int tier);                          /* R63: enemy HP in percent of the spec value */
+int  runmap_wave_bodies(int tier);                          /* R60: enemies in one wave at most (Razors included) */
+int  runmap_wave_shooters(int tier, int razors);            /* R60: gunslingers + drones in one wave at most */
 int  runmap_kind_cost(AiKind kind);
 int  runmap_wave_cost(const RoomWave *w);
 int  runmap_wave_count(const RoomWave *w);

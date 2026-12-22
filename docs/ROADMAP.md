@@ -75,6 +75,11 @@ Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Zie
 - [x] Tod → Rückkehr zum Start, eine permanente Freischaltung (B14; Vorschläge R21–R40 warten auf Freigabe)
 - **Gate:** Ein Run von 15–20 Minuten mit zwei deutlich verschiedenen Builds ist spielbar.
   (B15: Ersatz-Test `tests/test_run_gate.c` läuft ohne Stillstand; ein Bot-Run dauert heute erst etwa 0,7 Minuten.)
+  (B17: Bot-Test mit zwei Builds, je 32 Runs: Nahkampf 18 gewonnen, Fernkampf 12 gewonnen, kein Stillstand.
+  Gewonnene Runs dauern 9,2 bzw. 9,3 Minuten Bot-Zeit, geschätzt 16,9 bzw. 17,2 Minuten für einen Menschen
+  (R56), mit 8,8 bzw. 9,2 Aufstiegen und 4–5 Käufen; die Builds enden deutlich verschieden. Vorschläge
+  R56–R70 warten auf Freigabe. **Offen:** das echte Gate, ein Mensch spielt 15–20 Minuten auf der PSP –
+  ein Hardware-Testspiel.)
 
 ## Phase 3 – Vertical Slice "Undercity" (3–4 Monate)
 

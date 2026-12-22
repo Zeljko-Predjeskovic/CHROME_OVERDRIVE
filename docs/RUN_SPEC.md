@@ -56,6 +56,8 @@ COMBAT_SPEC bleiben unverändert.
 - Elite-Raum: eine Welle, Razor plus Begleiter. Ausgang (Platzhalter für den Boss): 2 Wellen, der Razor
   kommt in der zweiten (R29).
 - Gegner erscheinen in der Raumhälfte, die vom Spieler weg liegt (R32).
+- **Ab Build 17 (Vorschlag):** Wellen, Budgets und Gegnerarten folgen dem Tempo-Plan in Abschnitt 12
+  (R57–R63). Die Punktkosten bleiben.
 
 ## 5. Ablauf eines Runs
 
@@ -72,6 +74,8 @@ COMBAT_SPEC bleiben unverändert.
 7. Wer den Ausgang räumt, gewinnt: Ergebnisbild mit Zeit, Kills und gewonnenen Runs; X startet nach
    frühestens 60 Frames einen neuen Run (R36).
 8. Erscheint ein Gegner über das Debug-Menü in einem offenen Raum, gehen die Türen wieder zu, bis er tot ist.
+9. **Ab Build 17 (Vorschlag):** 90 Frames zwischen zwei Wellen (R65); wer einen Bereich räumt, bekommt die
+   Hälfte der maximalen HP zurück (R64). Der Startraum hat dann 5 Wellen statt 2 Punks.
 
 ## 6. Tod und Meta-Fortschritt
 
@@ -119,6 +123,10 @@ steht beim Überblenden, geräumte Räume bleiben geräumt, Wellen nacheinander,
 Run mit neuem Seed, Freischaltung nach 40 Kills, Speicherformat (Rundreise, jedes gekippte Bit, fremde
 Version, Länge).
 
+Ab Build 17: `tests/test_pacing.c` (Stufen, Wellen pro Bereich, Razors, Budgets und Obergrenzen, HP pro
+Stufe, Heilung beim Räumen, Gegner pro Run, Bot-Builds und Bot-Route) und `tests/test_run_gate.c`
+(ganze Runs mit zwei Builds, siehe 12.3).
+
 ## 11. Vorschläge aus B14-run, noch nicht freigegeben
 
 | ID | Frage | Vorschlag |
@@ -143,3 +151,102 @@ Version, Länge).
 | R38 | Speicherformat und Fehler? | 32 Bytes: `CODM`, Version 1, 5 Zahlen, FNV-1a-Prüfsumme. Jede Abweichung gibt einen frischen Meta-Stand; neue Versionen fangen vorerst neu an (keine Umwandlung). |
 | R39 | Welcher Modus läuft? | Auf der PSP der Run-Modus; Debug-Menü MODE schaltet auf die endlosen Wellen um und zurück. `game_init` bleibt im Wellen-Modus für Tests und Autotest. |
 | R40 | Was macht der Shop-Raum heute? | Keine Gegner, Türen sofort offen, Platzhalter-Händler in der Mitte. `run_on_enter_shop()` ist der Haken für das Shop-Modul. |
+
+## 12. Vorschläge aus Build 17 (Tempo des Runs), noch nicht freigegeben
+
+Bis Build 16 war ein Run viel zu kurz: Der Bot brauchte im Mittel 0,7 Minuten für 3,4 Räume und stieg
+2,1-mal auf. Das Phase-2-Gate verlangt aber einen Run von 15–20 Minuten mit zwei deutlich verschiedenen
+Builds. Build 17 macht jeden Bereich größer und lässt zwei Bot-Builds ganze Runs spielen.
+
+### 12.1 Aufbau eines Runs
+
+- 4–6 Bereiche wie bisher. Jeder Bereich hat eine **Stufe** von 0 (Start) bis 4 (Ausgang), gerechnet aus
+  der Tiefe im Verhältnis zur Tiefe des Ausgangs. Eine Karte mit 4 Räumen ist also nicht leichter als eine
+  mit 6, nur kürzer.
+- Ein Kampfbereich hat 5 Wellen, der Start 5, der Elite-Raum 5, der Ausgang 6. Eine Karte ohne Kampfraum
+  (4 Räume) gibt Start und Elite je eine Welle mehr. Ein Run hat so 18–26 Wellen und im Mittel etwa
+  100 Gegner (über 2000 Seeds: 87–130).
+- Budget einer Welle w (0, 1, …): Begleiter `3 + 2 × Stufe + w` Punkte, gedeckelt durch das, was die
+  Körper der Welle tragen. Dazu 5 Punkte je Razor. Das Budget steigt also in jedem Bereich von Welle zu
+  Welle und mit jeder Stufe.
+- Körper pro Welle (Razors mitgezählt): 4 auf Stufe 0–1, 5 auf Stufe 2–3, 6 auf Stufe 4. Schützen
+  (Gunslinger und Drohnen) pro Welle: keine auf Stufe 0, sonst 2 je Stufe, nie mehr als die freien Körper.
+  Gunslinger ab Stufe 1, Drohnen ab Stufe 2.
+- Elite: der Razor kommt mit der letzten Welle, mit Begleitern. Ausgang als Boss-Kampf: je ein Razor in
+  den letzten beiden Wellen, davor Wellen mit den stärksten Begleitern.
+- Gegner werden mit der Stufe zäher: +45 % HP je Stufe (Stufe 4: 2,8-fach). Schaden und Haltung bleiben.
+- 90 Frames Pause zwischen zwei Wellen. Wer einen Bereich räumt, bekommt die Hälfte der maximalen HP
+  zurück (einmal pro Bereich).
+- Levelkurve: von Stufe L zur nächsten `70 + 40 × (L − 1)` XP (ersetzt R3). Ein gewonnener Run bringt
+  so 8–10 Aufstiege und etwa 1800 Credits, genug für 4–5 Käufe.
+
+### 12.2 Bot-Zeit und Menschen-Zeit
+
+Der Bot spielt ohne Pausen, reagiert in einem Frame und liest keine Karten. Seine Zeit ist darum kürzer
+als die eines Menschen. Die Umrechnung stützt sich auf die einzige echte Messung:
+
+- **Grundlage:** Tester 1 hat in Build 5 auf der PSP in 4:03 Minuten 40 Punks besiegt
+  (`docs/hw/b5_playtest_t1_log.txt`): 6,1 Sekunden pro Kill. Der Bot spielt dieselben Wellen
+  (nur Punks) in 3,5 Sekunden pro Kill. Faktor also etwa **1,7**.
+- **Menschen-Zeit = 1,7 × Bot-Zeit + 5 s pro Upgrade-Angebot + 30 s pro Händler-Besuch.** Die Bildschirme
+  klickt der Bot sofort weg, ein Mensch liest dort.
+- **Band:** Ein gewonnener Run hat etwa 9 Angebote und 2 Händler-Besuche, zusammen knapp 2 Minuten.
+  15–20 Minuten Menschen-Zeit heißen dann **7,8–10,7 Minuten Bot-Zeit**. Der Test erlaubt 7–11 Minuten im
+  Mittel der gewonnenen Runs und prüft zusätzlich, dass die Schätzung bei 15–20 Minuten liegt.
+- **Ehrlich gesagt:** Das ist eine grobe Schätzung. Sie stützt sich auf eine Person beim ersten Spiel,
+  nur auf Punks, mit Debug-Menü und Pausen dazwischen. Fernkämpfer und Razors kosten einen Menschen
+  vermutlich mehr Zeit als den Bot, der Kugeln im ersten Frame pariert; die Schätzung ist also eher zu
+  kurz als zu lang. Der Faktor muss neu gemessen werden, sobald jemand einen ganzen Run auf der PSP spielt.
+
+### 12.3 Zwei Builds und der Gate-Test
+
+- Der Bot hat drei Wahl-Regeln: **ERSTE** (alte Regel: erste Karte, kauft alles), **NAHKAMPF** und
+  **FERNKAMPF**. Nahkampf nimmt Schaden, Haltungsschaden, Schockwelle und Parade heilt, kauft den
+  Mono-Hammer, baut Scythe-Arme und Reflex-Tuner ein. Fernkampf nimmt Magazin, Bullet Reflection,
+  Krit und Dash, kauft die Schrotflinte, baut Daten-Optik und Schwachstellen-Analyse ein.
+- Der Bot spielt seinen Build auch: Nahkampf nimmt den Hammer in die Hand, nutzt die Armklinge und
+  geladene schwere Schläge; Fernkampf schießt auf Gunslinger und Drohnen auf Abstand.
+- Route: erst alle Kampfbereiche (der nächste zuerst), dann ein letzter Händler-Besuch, wenn Geld da ist,
+  dann der Ausgang.
+- `tests/test_run_gate.c` spielt 32 Runs je Build ohne PSP und prüft: kein Stillstand, jeder Build gewinnt
+  20–90 % der Runs, gewonnene Runs liegen im Bot-Band und in 15–20 Minuten Menschen-Zeit, 6–10 Aufstiege,
+  mindestens 2 Käufe, mindestens 80 Kills, und die Builds enden deutlich verschieden (eigene Upgrades,
+  Waffe, Implantate).
+
+**Gemessen (Build 17, 32 Runs je Build):**
+
+| | vorher (B16, alter Bot) | Nahkampf | Fernkampf |
+|---|---|---|---|
+| gewonnen / tot / Stillstand | 6 / 10 / 0 (16 Runs) | 18 / 14 / 0 | 12 / 20 / 0 |
+| Bot-Zeit gewonnener Runs | 0,7 min (alle Runs) | 9,2 min | 9,3 min |
+| Menschen-Schätzung | – | 16,9 min | 17,2 min |
+| Aufstiege | 2,1 | 8,8 | 9,2 |
+| Credits / Käufe | 149 CR | 1773 CR / 4,3 | 1817 CR / 5,1 |
+| Kills / Bereiche | – / 3,4 | 104 / 5,0 | 105 / 5,0 |
+
+Builds am Ende: Nahkampf hat im Mittel 4,6 seiner eigenen Upgrades (Fernkampf davon 0,9), Fernkampf 1,9
+seiner eigenen (Nahkampf 0,0). Hammer 20 / 0, Armklinge 12 / 0, Daten-Optik 0 / 12, Reflect oder Magazin
+0 / 26 Runs (Nahkampf / Fernkampf).
+
+**Offen:** Das echte Gate (ein Mensch spielt auf der PSP 15–20 Minuten mit zwei Builds) ist ein
+Hardware-Testspiel und steht noch aus.
+
+### 12.4 Vorschläge
+
+| ID | Frage | Vorschlag |
+|---|---|---|
+| R56 | Wie lang ist ein Run, und wie wird Bot-Zeit zu Menschen-Zeit? | Ziel 15–20 min Menschen-Zeit. Menschen-Zeit = 1,7 × Bot-Zeit + 5 s pro Angebot + 30 s pro Händler (Faktor aus dem B5-Testspiel, 6,1 s gegen 3,5 s pro Punk). Bot-Band 7–11 min im Mittel gewonnener Runs. Neu messen nach dem ersten ganzen Run auf der PSP. |
+| R57 | Wie steigt die Schwierigkeit? | Stufe 0–4 aus der relativen Tiefe: `(4 × Tiefe + Ausgangstiefe / 2) / Ausgangstiefe`. Ersetzt die Tiefe als Maß in R30. |
+| R58 | Wie viele Wellen hat ein Bereich? | Start 5, Kampf 5, Elite 5, Ausgang 6; ohne Kampfraum Start und Elite je 6. Höchstens 6 Wellen pro Raum. Ersetzt R28 (Wellen), R29 (Wellenzahl) und R33 (2 Punks im Start). |
+| R59 | Wie groß ist eine Welle? | Begleiter `3 + 2 × Stufe + Welle` Punkte, gedeckelt durch Körper und Schützen (R60), plus 5 je Razor. Ersetzt die Raum-Budgets von R30; die Punktkosten von R30 bleiben. |
+| R60 | Wie viele Gegner und Schützen in einer Welle? | Körper `4 + Stufe / 2` (höchstens 6), Schützen `2 × Stufe`, höchstens die freien Körper. Gunslinger ab Stufe 1, Drohnen ab Stufe 2. Ersetzt "höchstens 6 Gegner, Arten ab Tiefe" in R30. |
+| R61 | Was ist im Elite-Raum? | Der Razor kommt mit der letzten Welle, mit Begleitern; die Wellen davor sind nur Begleiter. Ersetzt den Elite-Teil von R29. |
+| R62 | Wie sieht der Boss-Kampf am Ausgang aus? | 6 Wellen auf Stufe 4, je ein Razor in den letzten beiden. Ersetzt den Ausgang-Teil von R29. |
+| R63 | Werden tiefe Gegner zäher? | +45 % HP je Stufe (Stufe 4: 2,8-fach), beim Erscheinen in der Welle; Schaden und Haltung bleiben. |
+| R64 | Gibt es eine Atempause? | Wer einen Bereich räumt, bekommt 50 % der maximalen HP zurück, höchstens bis voll, einmal pro Bereich. |
+| R65 | Wie lang ist die Pause zwischen zwei Wellen? | 90 Frames (1,5 s). Ersetzt die 45 Frames aus R28. |
+| R66 | Wie steigt die Levelkurve? | Von Stufe L zur nächsten `70 + 40 × (L − 1)` XP (Stufe 10 bei 2070 XP). Ein Run mit etwa 100 Gegnern bringt 8–10 Aufstiege. Ersetzt R3 (PROGRESSION_SPEC). |
+| R67 | Welchen Weg nimmt der Test-Bot? | Erst der nächste ungeräumte Kampfbereich (Weg über alle Türen), dann ein letzter Händler-Besuch ab 100 Credits, dann der Ausgang. |
+| R68 | Wie spielt der Bot zwei Builds? | Wahl-Regeln NAHKAMPF und FERNKAMPF mit Punkten für Upgrades, Waffen und Implantate (12.3); ERSTE bleibt die alte Regel. Beim Händler: Medkit bei Bedarf, RAM-Chip, Upgrade-Chip, eigene Waffe und Implantate, höchstens 2 Rerolls. Schlechtere Implantate werden für bessere ausgebaut. |
+| R69 | Was prüft der Gate-Test? | 32 Runs je Build: kein Stillstand, 20–90 % gewonnen, Bot-Band und Menschen-Schätzung (R56), 6–10 Aufstiege, mindestens 2 Käufe, mindestens 80 Kills, deutlich verschiedene Builds. Ersetzt die Laufprüfung von R55 (PROGRESSION_SPEC); der kurze Test mit der Regel ERSTE bleibt. |
+| R70 | Wann ist das Phase-2-Gate wirklich erfüllt? | Erst wenn ein Mensch auf der PSP einen Run von 15–20 Minuten mit zwei verschiedenen Builds spielt. Der Bot-Test ist nur der Nachweis, dass der Inhalt dafür reicht. |
