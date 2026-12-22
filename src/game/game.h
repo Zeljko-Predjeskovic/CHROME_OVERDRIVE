@@ -19,6 +19,7 @@
 
 typedef enum { GS_FIGHT, GS_WAVE_CLEAR, GS_DEAD } GameState;
 
+#define GAME_SFX_MAX 16
 typedef struct { float x, y; int age; } Ghost;
 
 /* debug tools (ROADMAP 1a): Select opens the menu and freezes the fight; D-pad picks and changes
@@ -53,6 +54,10 @@ typedef struct {
     int banner_frames;
     Ghost trail[CB_MAX_ACTORS][TRAIL_LEN];
     DebugState dbg;
+    /* sounds of the last game_update (COMBAT_SPEC 12), each id at most once; main.c plays them */
+    int sfx[GAME_SFX_MAX], nsfx;
+    int sfx_pitch;                     /* 100, or 50 while the player's Overdrive runs */
+    ActionId last_act[CB_MAX_ACTORS];  /* to hear the start of an unparryable attack */
 } Game;
 
 void game_init(Game *g);

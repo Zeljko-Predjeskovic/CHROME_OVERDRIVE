@@ -30,7 +30,7 @@ Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Zie
 - [x] Bewegung (analog), isometrische Kamera, Dash mit Unverwundbarkeit (B2)
 - [x] Katana: leichte 3er-Combo, schwerer Angriff, Abbruchfenster in Dash und Guard (B1)
 - [x] Guard: Blocken und Parieren, Haltung und Stagger, Finisher (B1, sichtbar in B2)
-- [~] Trefferfeedback: Hitstop, Kamerashake, Treffer-Blitz, Rückstoß (B2); Sound-Platzhalter fehlen
+- [x] Trefferfeedback: Hitstop, Kamerashake, Treffer-Blitz, Rückstoß (B2); Sound-Platzhalter aus dem Synthesizer nach Spec 12 (B4)
 - [x] Street Punk mit KI (Reaktionszeit, 2 Angriffs-Tokens), derselbe Kampf-Kern wie der Spieler (B2)
 - [x] HP für beide, Tod und Neustart (automatisch nach 150 Frames), Wellen (B2)
 - [x] Lock-on, Treffer-Magnetismus, Overdrive auf L+R (B2)
@@ -38,7 +38,7 @@ Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Zie
 - [x] Debug-Werkzeuge auf der PSP (B3): Select-Menü mit Hitboxen, Aktion und Frame über jeder Figur,
       Zeitlupe 1/2–1/8, Einzelschritt (R), 10 Kampfwerte live änderbar, Reset auf die Spec-Werte
 - [x] Messung auf der PSP-3000 (B2): unter 1,5 ms von 16,7 ms pro Frame mit 3–5 Gegnern
-- [ ] B3 auf der PSP: Taktmessung (Schleife kalibriert auf 30,3 ms = 333 MHz) und echte Bildrate aus dem VBlank-Zähler im Log bestätigen
+- [ ] B3/B4 auf der PSP: Ton hörbar und ohne Aussetzer, fps bleibt 59,9 mit dem Audio-Thread; Taktmessung (Schleife kalibriert auf 30,3 ms = 333 MHz) und echte Bildrate aus dem VBlank-Zähler im Log bestätigen
 - **Gate:** Testspiel auf der PSP mit 3 Personen. 2 von 3 wollen weiterspielen, ohne dass man sie
   fragt. Parieren ist nach 5 Minuten lernbar. 60 fps mit 3 Gegnern auf der PSP-3000.
 

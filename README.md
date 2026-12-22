@@ -55,6 +55,15 @@ The bottom line shows the real frame rate from the display's vblank counter. `lo
 frame rate, missed vblanks and the longest frame every 600 frames, and at boot the time of a fixed
 loop: 30300 us is 333 MHz on the PSP-3000.
 
+## Build 4: placeholder sound
+
+A synthesizer in code (as in ECHO; samples later) plays the sound column of COMBAT_SPEC 12: light and
+heavy hits, block, parry and perfect parry, dodges, stagger, finisher, Overdrive on and off, player
+hurt, death, the tone of an unparryable attack (section 9) and wave clear. While the player's
+Overdrive runs, every effect plays an octave lower. `log.txt` counts effects played and dropped.
+
+Listen on the Mac without a PSP: `make sounds` writes every effect to `build/sfx/*.wav`.
+
 ## Test in PPSSPP
 
 ```bash

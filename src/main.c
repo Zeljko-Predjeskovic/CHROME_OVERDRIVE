@@ -7,6 +7,7 @@
 #include <pspctrl.h>
 #include <pspdisplay.h>
 #include "core/framerate.h"
+#include "audio/audio_psp.h"
 #include <pspdebug.h>
 #include <psppower.h>
 #include <string.h>
@@ -24,7 +25,7 @@
 #include "autotest.h"
 #endif
 
-#define BUILD_NUMBER 3
+#define BUILD_NUMBER 4
 
 PSP_MODULE_INFO("CHROME", 0, 1, 0);
 PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER | THREAD_ATTR_VFPU);
@@ -186,6 +187,9 @@ int main(int argc, char **argv) {
 #ifdef AUTOTEST
     autotest_init(&g_game);
 #endif
+    int ar = audio_start();
+    if (ar < 0) LOG_I("audio: start failed %08x, the game runs without sound", (unsigned)ar);
+    else LOG_I("audio: synth on channel 0, %d voices", SYNTH_VOICES);
     log_save_file();
 
     DrawStats st = { 0, 0, 0, BUILD_NUMBER, 0 };
@@ -212,6 +216,7 @@ int main(int argc, char **argv) {
         draw_frame(&g_game, &st);
         unsigned t2 = sceKernelGetSystemTimeLow();
         int ge = gfx_submit();
+        audio_frame(g_game.sfx, g_game.nsfx, g_game.sfx_pitch);
 #ifdef AUTOTEST
         autotest_after_draw();
 #endif
@@ -232,6 +237,7 @@ int main(int argc, char **argv) {
                   fps / 10, fps % 10, fr_log.missed, fr_log.longest, sumU / 600, worstU, sumD / 600, worstD, sumG / 600,
                   gfx_list_peak() / 1024, gfx_dropped_batches(), g_game.wave,
                   g_game.paused ? ", paused" : g_game.dbg.open ? ", debug menu" : "");
+            LOG_I("  sound: %u effects played, %u dropped (queue full)", audio_played(), audio_dropped());
             fr_reset_window(&fr_log);
             frames = sumU = sumD = sumG = worstU = worstD = 0;
         }
@@ -241,6 +247,7 @@ int main(int argc, char **argv) {
             save_request_ack(&g_sleepSave);
         }
     }
+    audio_stop();
     LOG_I("exit");
     log_save_file();
     sceKernelExitGame();

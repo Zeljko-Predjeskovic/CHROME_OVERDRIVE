@@ -1,6 +1,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include "audio/synth.h"
 #include "game/game.h"
 
 #define PLAYER_HP      100
@@ -82,7 +83,36 @@ int game_enemies_alive(const Game *g) {
     return n;
 }
 
+static void sfx(Game *g, int id) {
+    for (int i = 0; i < g->nsfx; i++) if (g->sfx[i] == id) return;
+    if (g->nsfx < GAME_SFX_MAX) g->sfx[g->nsfx++] = id;
+}
+
+/* the sound column of COMBAT_SPEC 12 */
+static void feedback_sound(Game *g, const CombatEvent *e) {
+    switch (e->type) {
+    case EV_HIT:
+        if (e->dst == g->player) sfx(g, SFX_PLAYER_HURT);
+        else if (e->amount >= 20) { sfx(g, SFX_HIT_HEAVY); sfx(g, SFX_HIT_HEAVY_LOW); }
+        else sfx(g, SFX_HIT_LIGHT);
+        break;
+    case EV_BLOCK:          sfx(g, SFX_BLOCK); break;
+    case EV_PARRY:          sfx(g, SFX_PARRY); break;
+    case EV_PERFECT_PARRY:  sfx(g, SFX_PERFECT_PARRY); sfx(g, SFX_PERFECT_RING); break;
+    case EV_DODGE:          sfx(g, SFX_DODGE); break;
+    case EV_PERFECT_DODGE:  sfx(g, SFX_PERFECT_DODGE); break;
+    case EV_STAGGER:
+    case EV_GUARD_BREAK:    sfx(g, SFX_STAGGER); break;
+    case EV_FINISHER:       sfx(g, SFX_FINISHER); sfx(g, SFX_FINISHER_LOW); break;
+    case EV_OVERDRIVE_ON:   sfx(g, SFX_OD_ON); break;
+    case EV_OVERDRIVE_OFF:  if (e->src == g->player) sfx(g, SFX_OD_OFF); break;
+    case EV_DEATH:          if (e->dst == g->player) sfx(g, SFX_DEATH); break;   /* an enemy dying: its hit already sounded */
+    default: break;
+    }
+}
+
 void game_feedback(Game *g, const CombatEvent *e) {
+    feedback_sound(g, e);
     switch (e->type) {
     case EV_HIT:
         if (e->dst >= 0 && e->dst < CB_MAX_ACTORS) g->flash[e->dst] = e->amount >= 20 ? 3 : 2;
@@ -174,6 +204,7 @@ static void menu(Game *g, unsigned pressed) {
 static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly);
 
 void game_update(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
+    g->nsfx = 0;   /* one list per update: a paused or frozen game asks for nothing */
     if (!g->paused && (pressed & PAD_SELECT)) {
         g->dbg.open = !g->dbg.open;
         return;
@@ -211,6 +242,14 @@ static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
     ai_step(&g->ai, &g->cb, in);
     combat_step(&g->cb, in);
     for (int k = 0; k < g->cb.nev; k++) game_feedback(g, &g->cb.ev[k]);
+    for (int i = 0; i < g->cb.n; i++) {   /* COMBAT_SPEC 9: the red flash of an unparryable attack has a tone */
+        const Actor *a = &g->cb.a[i];
+        if (i != g->player && a->alive && a->act != g->last_act[i] && a->act >= ACT_LIGHT1 && a->act <= ACT_DASH_ATTACK &&
+            (a->moves->act[a->act].flags & AF_UNPARRYABLE))
+            sfx(g, SFX_DANGER);
+        g->last_act[i] = a->act;
+    }
+    g->sfx_pitch = p->od_active ? 50 : 100;
 
     for (int i = 0; i < g->cb.n; i++) {
         Actor *a = &g->cb.a[i];
@@ -224,7 +263,7 @@ static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
     switch (g->state) {
     case GS_FIGHT:
         if (!p->alive) { g->state = GS_DEAD; g->timer = RESTART_FRAMES; }
-        else if (game_enemies_alive(g) == 0) { g->state = GS_WAVE_CLEAR; g->timer = WAVE_PAUSE; banner(g, "WAVE CLEAR"); }
+        else if (game_enemies_alive(g) == 0) { g->state = GS_WAVE_CLEAR; g->timer = WAVE_PAUSE; banner(g, "WAVE CLEAR"); sfx(g, SFX_WAVE_CLEAR); }
         break;
     case GS_WAVE_CLEAR:
         if (!p->alive) { g->state = GS_DEAD; g->timer = RESTART_FRAMES; }
