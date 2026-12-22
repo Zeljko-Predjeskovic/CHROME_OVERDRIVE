@@ -434,3 +434,19 @@ assets/src/<gruppe>/<name>.png                    Einzelbild oder Referenz
 | A12 | Reihenfolge? | Stilprobe, Spieler, Gegner, Effekte und HUD, Welt, Bosse, XMB |
 | A13 | Ablage? | `assets/src`, `assets/fix`, `assets/build` wie in Abschnitt 7 |
 | A14 | Rechte? | keine echten Marken und fremden Figuren |
+
+## 10. Vorschläge aus Build 18 (Konverter und Engine), noch nicht freigegeben
+
+| ID | Frage | Vorschlag |
+|---|---|---|
+| A15 | Archivformat? | Eine Datei `chrome.pak` neben der EBOOT, Version 1, Kopf 64 Byte, Adler-32 über den Rest, Seiten/Sprites/Frames als Tabellen (je 16 Byte ausgerichtet); beim Start einmal öffnen, lesen, schließen |
+| A16 | Wie viele Farben je Figur? | Höchstens 15 Farben + transparent je T4-Seite (eine CLUT mit 16 Einträgen). 68 Streifen der Grafik haben 16 Farben: der Konverter legt die seltenste Farbe (1–3 % der Pixel) auf die nächste und warnt. Besser: die Grafik-Generatoren begrenzen auf 15 |
+| A17 | Seitenformat? | Figuren, Effekte, Icons T4 (eine CLUT je Seite, Seiten nach Familie), Welt-Texturen T8 mit gemeinsamer 256er-CLUT (A7-Palette), jede Textur auf eigener Seite (GU_REPEAT) |
+| A18 | Nicht ganz nahtlose Texturen aus `assets/src`? | Der Konverter blendet an einer sichtbaren Kante 8 Pixel weich über (Asphalt: Naht 1,70 → 0,80) und meldet die Naht je Achse. Gemeldet, noch nicht kachelbar: `tex_floor_concrete_b` (x 1,9 / y 1,8), `tex_wall_brick_a/b`, `tex_wall_concrete_a` (beide Achsen); nur waagerecht gedachte (Rolladen, Dachkante, Skyline, Tür) sind in y absichtlich nicht kachelbar |
+| A19 | Figurenhöhe bei ChatGPT-Quellen? | Eine Figur aus `assets/src` wird auf 46 px Höhe (64er-Zelle), 104 px (128er) bzw. 34 px (Drohne 48er) skaliert, mit einem Maßstab für alle Frames |
+| A20 | Waffen-Griffpunkt? | (16, 8) in der 32 × 16-Zelle, wie die Spieler-Grafik ihn festlegt; die Hand je Frame kommt aus `player_anchors.json` ins Archiv |
+| A21 | Tiefe der Figuren? | Billboards stehen 3 E zur Kamera hin vor ihrem Fußpunkt, damit Füße und Schatten nicht im Boden flimmern |
+| A22 | Parier-Animation? | 15 Frames nach `EV_PARRY` / `EV_PERFECT_PARRY` beim Parierenden |
+| A23 | Was liegt im VRAM? | 1168 KB frei: Seiten in der Reihenfolge Spieler, Punk, Gunslinger, Drohne, Razor, Schild, Waffen, Effekte, Welt; der Rest (Boss, UI, Requisiten, Schilder, 2,6 MB) wird aus dem RAM gelesen |
+| A24 | Bodenkacheln? | 64 × 64 Texel auf 44 × 44 E (A10), meist `tex_floor_asphalt_a`, b–d gestreut; außerhalb der Arena 60 % dunkler wie bisher |
+| A25 | Wie lange liegen Leichen? | 120 Frames (2 s): Todesanimation, dann das letzte Frame gehalten, bis der Platz neu vergeben wird |

@@ -21,6 +21,7 @@
 #define SPAWN_RING      170.0f
 #define TRAIL_LEN       6          /* afterimages (8.3) */
 #define CAM_YAW_DEG     45.0f
+#define GAME_PARRY_ANIM 15         /* B18: frames of the parry animation (anim.c) */
 
 typedef enum { GS_FIGHT, GS_WAVE_CLEAR, GS_DEAD } GameState;
 
@@ -59,6 +60,7 @@ typedef struct Game {
     int shake_frames;
     float shake_px;
     int flash[CB_MAX_ACTORS];      /* frames the body is drawn white */
+    int parry_t[CB_MAX_ACTORS];    /* B18: frames left of the parry animation of this actor */
     int red_edge;                  /* frames of the red screen edge (player hit) */
     const char *banner;
     int banner_frames;

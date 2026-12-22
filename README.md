@@ -310,3 +310,27 @@ on column 32. `player_anchors.json` lists both hand pixels per frame (`gun` = wh
 `weapon_*` sprite goes; that grip is pixel (16, 8) of each 32x16 weapon cell). Shared animations
 (idle, run, dash, guard, parry, hit, ...) hold the katana in the right hand; `player_shoot` aims with
 the left arm, `player_armblade` uses the right forearm with the katana put away.
+
+## Build 18: sprite pipeline
+
+`make assets` runs `python3 -m tools.sprite_pack`: every PNG in `assets/fix/**` (finished pixel art;
+it wins over a file of the same name in `assets/src/**`) and `assets/src/**` (ChatGPT sources: magenta
+or transparent background cut away, scaled to the cell, quantised, textures made tileable) is packed
+into **one archive `assets/build/chrome.pak`** (swizzled power-of-two pages: T4 for characters, effects
+and icons, T8 for world textures; 32-bit ABGR CLUTs, index 0 transparent; Adler-32 checked; format in
+`tools/sprite_pack/pak.py`). It also writes `assets/build/xmb/ICON0.PNG`, `PIC0.PNG`, `PIC1.PNG`,
+which the EBOOT packs when they exist. `python3 -m tools.sprite_pack --testdata` builds from the
+placeholder set in `tools/sprite_pack/testdata` instead.
+
+`make` (PSP) copies the pak to **`dist/PSP/GAME/CHROME/chrome.pak`**. On the Memory Stick it goes
+next to the EBOOT: `ms0:/PSP/GAME/CHROME/EBOOT.PBP` and `ms0:/PSP/GAME/CHROME/chrome.pak`. The game
+reads it once at boot (one open, read, close); without it, or for any sprite it lacks (boss phases 2
+and 3, shield enemy, ...), the graybox shapes are drawn as before. The boot log lists the pak size,
+pages and the VRAM split; the 600-frame log line adds sprites drawn and texture binds.
+
+Runtime: `src/core/pak.c` (parser, host-tested), `src/core/pak_file.c` (PSP file layer),
+`src/game/anim.c` (which strip and frame for an actor; data table, 8 direction sectors with
+sw/w/nw mirrored, frames spread over each action's startup/active/recovery; host-tested),
+`src/game/draw_sprites.c` (feet-anchored camera-facing billboards, 1 texel = 1 pixel, depth-tested,
+hit flash, Overdrive afterimages, slash effects tinted by code, gun overlay at the hand anchor,
+corpses, textured floor; draws sorted by page). Tests: `make test`, `make test-tools`.

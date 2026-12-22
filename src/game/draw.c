@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "gfx.h"
+#include "game/draw_sprites.h"
 #include "game/draw.h"
 #include "combat/weapons.h"
 #include "game/draw_run.h"
@@ -58,6 +59,7 @@ static void progress_ring(float x, float y, float r, int pct, uint32_t c) {
 #define ST_MAX 4096
 static Vtx3 __attribute__((aligned(16))) s_arena[ST_MAX];
 static int s_nArena;
+static int s_nGround;   /* B18: the first s_nGround vertices are the graybox floor */
 
 static void st_quad(const float a[3], const float b[3], const float c[3], const float d[3], uint32_t col) {
     if (s_nArena + 6 > ST_MAX) return;
@@ -95,6 +97,7 @@ void draw_init(void) {
         st_flat(v - 0.6f, -H, v + 0.6f, H, 0.2f, C_GRID);
         st_flat(-H, v - 0.6f, H, v + 0.6f, 0.2f, C_GRID);
     }
+    s_nGround = s_nArena;
     /* low walls with a neon strip on top */
     const float W = 8, WH = 16;
     st_box(-H - W, -H - W, H + W, -H, 0, WH, C_WALL);
@@ -648,11 +651,15 @@ void draw_frame(const Game *g, const DrawStats *st) {
     }
     gfx_camera(g->cam_x + sx, g->cam_y + sy, ZOOM, CAM_YAW_DEG, PITCH_DEG);
     gfx_begin3d();
-    gfx_static(s_arena, s_nArena);
+    int ground = draw_sprites_floor() ? s_nGround : 0;   /* B18: textured floor replaces the checker */
+    gfx_static(s_arena + ground, s_nArena - ground);
     if (g->mode == GAME_MODE_RUN) { draw_run_world(g); ui_progress_world(g); }   /* B14 rooms, B15 pickups */
-    for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive) draw_shadow(&g->cb.a[i]);
-    for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive) draw_body(g, i);
-    for (int i = 0; i < g->cb.n; i++) draw_ghosts(g, i);
+    int spr[CB_MAX_ACTORS];   /* B18: 1 = drawn as a pak sprite (drone strips carry their own shadow) */
+    for (int i = 0; i < g->cb.n; i++) spr[i] = draw_sprites_actor(g, i);
+    for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive && !(spr[i] && g->cb.a[i].hover)) draw_shadow(&g->cb.a[i]);
+    for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive && !spr[i]) draw_body(g, i);
+    for (int i = 0; i < g->cb.n; i++) if (!draw_sprites_ghosts(g, i)) draw_ghosts(g, i);
+    draw_sprites_flush(g);
     draw_rules_world(g);   /* B16: trail, wave, arm blade, weak spots */
     for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive && g->cb.a[i].is_player) draw_action(g, i);
     draw_projectiles(g);

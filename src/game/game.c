@@ -57,6 +57,7 @@ static int spawn_enemy(Game *g, AiKind kind, float x, float y, uint32_t seed) {
     ai_add(&g->ai, id, kind, seed);
     memset(g->trail[id], 0, sizeof(g->trail[id]));
     g->flash[id] = 0;
+    g->parry_t[id] = 0;
     return id;
 }
 
@@ -190,6 +191,8 @@ static void feedback_sound(Game *g, const CombatEvent *e) {
     }
 }
 
+static void parry_anim(Game *g, int who) { if (who >= 0 && who < CB_MAX_ACTORS) g->parry_t[who] = GAME_PARRY_ANIM; }
+
 void game_feedback(Game *g, const CombatEvent *e) {
     feedback_sound(g, e);
     switch (e->type) {
@@ -198,8 +201,8 @@ void game_feedback(Game *g, const CombatEvent *e) {
         if (e->dst == g->player) { g->red_edge = 30; shake(g, 3, 8); }
         else if (e->amount >= 20) shake(g, 3, 8);
         break;
-    case EV_PARRY:          shake(g, 2, 6);   banner(g, "PARRY"); break;
-    case EV_PERFECT_PARRY:  shake(g, 4, 10);  banner(g, "PERFECT PARRY"); break;
+    case EV_PARRY:          shake(g, 2, 6);   banner(g, "PARRY"); parry_anim(g, e->src); break;
+    case EV_PERFECT_PARRY:  shake(g, 4, 10);  banner(g, "PERFECT PARRY"); parry_anim(g, e->src); break;
     case EV_PERFECT_DODGE:  banner(g, "PERFECT DODGE"); break;
     case EV_FINISHER:       shake(g, 5, 15);  banner(g, "FINISHER"); break;
     case EV_GUARD_BREAK:    banner(g, e->dst == g->player ? "GUARD BROKEN" : "GUARD BREAK"); break;
@@ -229,6 +232,7 @@ static void tick_feedback(Game *g) {
     if (g->red_edge > 0) g->red_edge--;
     if (g->banner_frames > 0) g->banner_frames--;
     for (int i = 0; i < CB_MAX_ACTORS; i++) if (g->flash[i] > 0) g->flash[i]--;
+    for (int i = 0; i < CB_MAX_ACTORS; i++) if (g->parry_t[i] > 0) g->parry_t[i]--;
 
     /* afterimages while dashing or in Overdrive, one every 2 frames */
     for (int i = 0; i < g->cb.n; i++) {

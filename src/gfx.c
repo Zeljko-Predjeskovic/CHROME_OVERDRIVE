@@ -45,6 +45,20 @@ typedef struct { uint16_t u, v; uint32_t c; float x, y, z; } TV;
 #define STAGE_MAX 4095
 static TV g_stage[STAGE_MAX] __attribute__((aligned(16)));
 static int g_n, g_prim, g_tex, g_add, g_wantAdd, g_3d;
+/* B18 batch state: texture function (0 modulate, 1 add = white flash) and depth write off */
+static int g_tfx, g_zoff, g_wantTfx, g_wantZoff;
+
+/* B18 texture pages from chrome.pak; tex ids: 0 none, 1 built-in atlas nearest, 2 built-in linear,
+ * TEX_PAGE0 + k = page k */
+#define TEX_PAGE0 3
+#define VRAM_BYTES (2u * 1024 * 1024)
+typedef struct { const void *tex; const uint32_t *clut; uint16_t w, h; uint8_t psm, clut_blocks, repeat, vram; uint32_t bytes; } GfxPage;
+static GfxPage g_pages[GFX_PAGES_MAX];
+static int g_npages;
+static uint32_t g_vramNext = ATLAS_VRAM + ATLAS_W * ATLAS_H * 4;
+static void *g_vatlas;
+static int g_bound = -2, g_binds, g_bindsLast;
+static const uint32_t *g_boundClut;
 
 static const uint8_t k_font[64][5] = {
 {0x00,0x00,0x00,0x00,0x00},{0x00,0x00,0x5F,0x00,0x00},{0x00,0x07,0x00,0x07,0x00},{0x14,0x7F,0x14,0x7F,0x14},
@@ -87,8 +101,33 @@ static void flush(void) {
     g_n = 0;
 }
 
-static TV *want(int prim, int tex, int count) {
-    if (prim != g_prim || tex != g_tex || g_add != g_wantAdd || g_n + count > STAGE_MAX) {
+/* bind the built-in atlas or a pak page; skipped when it is already bound (a bind ~6.5 us of GE) */
+static void bind(int tex) {
+    int page = tex >= TEX_PAGE0 ? tex - TEX_PAGE0 : -1;
+    if (page == g_bound) return;
+    if (page < 0) {
+        sceGuTexMode(GU_PSM_8888, 0, 0, 1);
+        sceGuTexImage(0, ATLAS_W, ATLAS_H, ATLAS_W, g_vatlas);
+        sceGuTexWrap(GU_CLAMP, GU_CLAMP);
+    } else {
+        const GfxPage *p = &g_pages[page];
+        if (p->clut != g_boundClut) {
+            sceGuClutMode(GU_PSM_8888, 0, 0xFF, 0);
+            sceGuClutLoad(p->clut_blocks, p->clut);
+            g_boundClut = p->clut;
+        }
+        sceGuTexMode(p->psm, 0, 0, 1);
+        sceGuTexImage(0, p->w, p->h, p->w, p->tex);
+        sceGuTexWrap(p->repeat ? GU_REPEAT : GU_CLAMP, p->repeat ? GU_REPEAT : GU_CLAMP);
+    }
+    g_bound = page;
+    g_binds++;
+}
+
+/* switch batch state (flushes the staged vertices first when anything differs) */
+static void state(int prim, int tex, int count) {
+    if (prim != g_prim || tex != g_tex || g_add != g_wantAdd || g_tfx != g_wantTfx || g_zoff != g_wantZoff ||
+        g_n + count > STAGE_MAX) {
         flush();
         if (tex != g_tex) {
             if (!tex) sceGuDisable(GU_TEXTURE_2D);
@@ -96,10 +135,17 @@ static TV *want(int prim, int tex, int count) {
                 if (!g_tex) sceGuEnable(GU_TEXTURE_2D);
                 sceGuTexFilter(tex == 2 ? GU_LINEAR : GU_NEAREST, tex == 2 ? GU_LINEAR : GU_NEAREST);
             }
+            if (tex) bind(tex);
         }
         if (g_add != g_wantAdd) apply_blend(g_wantAdd);
-        g_prim = prim; g_tex = tex; g_add = g_wantAdd;
+        if (g_tfx != g_wantTfx) sceGuTexFunc(g_wantTfx ? GU_TFX_ADD : GU_TFX_MODULATE, GU_TCC_RGBA);
+        if (g_zoff != g_wantZoff) sceGuDepthMask(g_wantZoff || !g_3d ? GU_TRUE : GU_FALSE);
+        g_prim = prim; g_tex = tex; g_add = g_wantAdd; g_tfx = g_wantTfx; g_zoff = g_wantZoff;
     }
+}
+
+static TV *want(int prim, int tex, int count) {
+    state(prim, tex, count);
     TV *v = &g_stage[g_n];
     g_n += count;
     return v;
@@ -113,6 +159,7 @@ static inline void wv(TV *v, float x, float y, float h, uint32_t c) { v->u = 0; 
 
 static ScePspFMatrix4 g_view, g_proj;
 static float g_m[3][4];   /* rows of the view transform for gfx_project: eye = M * (x, h, y, 1) */
+static float g_zoom = 1;
 
 void gfx_camera(float cx, float cy, float zoom, float yaw_deg, float pitch_deg) {
     float ya = yaw_deg * 3.14159265f / 180.0f, pa = pitch_deg * 3.14159265f / 180.0f;
@@ -124,6 +171,7 @@ void gfx_camera(float cx, float cy, float zoom, float yaw_deg, float pitch_deg) 
         { -zoom * sp * syw, zoom * cp, -zoom * sp * cyw },
         { cp * syw,         sp,        cp * cyw },
     };
+    g_zoom = zoom;
     for (int r = 0; r < 3; r++) {
         g_m[r][0] = m[r][0]; g_m[r][1] = m[r][1]; g_m[r][2] = m[r][2];
         g_m[r][3] = -(m[r][0] * cx + m[r][2] * cy);
@@ -151,6 +199,7 @@ void gfx_project(float x, float y, float h, float *sx, float *sy) {
 void gfx_begin3d(void) {
     flush();
     g_3d = 1;
+    g_zoff = g_wantZoff = 0;
     sceGuSetMatrix(GU_PROJECTION, &g_proj);
     sceGuSetMatrix(GU_VIEW, &g_view);
     ScePspFMatrix4 id;
@@ -164,6 +213,8 @@ void gfx_begin3d(void) {
 void gfx_end3d(void) {
     flush();
     g_3d = 0;
+    g_zoff = g_wantZoff = 0;
+    if (g_tfx) { sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA); g_tfx = g_wantTfx = 0; }
     sceGuDisable(GU_DEPTH_TEST);
     sceGuDepthMask(GU_TRUE);
 }
@@ -171,6 +222,76 @@ void gfx_end3d(void) {
 void gfx_static(const Vtx3 *v, int n) {
     flush();
     sceGuDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, n, 0, v);
+}
+
+/* ------------------------------------------------------------------ B18 textures */
+
+int gfx_page_add(int fmt, int w, int h, const void *pixels, uint32_t bytes, const uint32_t *clut, int clut_entries, int repeat) {
+    if (g_npages >= GFX_PAGES_MAX || (fmt != 4 && fmt != 8) || ((uintptr_t)pixels & 15) || ((uintptr_t)clut & 15)) return -1;
+    GfxPage *p = &g_pages[g_npages];
+    p->psm = fmt == 4 ? GU_PSM_T4 : GU_PSM_T8;
+    p->w = (uint16_t)w; p->h = (uint16_t)h; p->bytes = bytes;
+    p->clut = clut; p->clut_blocks = (uint8_t)(clut_entries / 8); p->repeat = (uint8_t)(repeat != 0);
+    p->tex = pixels; p->vram = 0;
+    if (g_vramNext + bytes <= VRAM_BYTES) {   /* at boot, the GE is idle: copy into VRAM */
+        uint8_t *v = (uint8_t *)((uintptr_t)sceGeEdramGetAddr() + g_vramNext);
+        memcpy((void *)((uintptr_t)v | 0x40000000u), pixels, bytes);
+        p->tex = v; p->vram = 1;
+        g_vramNext += (bytes + 15) & ~15u;
+    }
+    return g_npages++;
+}
+
+void gfx_tex_stats(GfxTexStats *s) {
+    memset(s, 0, sizeof(*s));
+    s->pages = g_npages;
+    s->vram_fixed = ATLAS_VRAM + ATLAS_W * ATLAS_H * 4;
+    for (int i = 0; i < g_npages; i++) {
+        if (g_pages[i].vram) { s->vram_pages++; s->vram_pages_bytes += g_pages[i].bytes; }
+        else s->ram_bytes += g_pages[i].bytes;
+    }
+    s->vram_free = VRAM_BYTES - g_vramNext;
+}
+
+int gfx_binds_last(void) { return g_bindsLast; }
+
+void gfx_billboard(int page, float x, float y, float h, float px, float py, float w, float hh,
+                   int u0, int v0, int u1, int v1, uint32_t c, int mode) {
+    if (page < 0 || page >= g_npages || w <= 0 || hh <= 0 || !g_3d) return;
+    const GfxPage *pg = &g_pages[page];
+    /* eye position of the point, snapped to a whole pixel; eye offsets go back to world through the
+     * camera's right/up rows (orthonormal after dividing by the zoom), so the corners keep the
+     * point's eye depth: the rectangle faces the camera and is depth-tested at the point. */
+    float ex = g_m[0][0] * x + g_m[0][1] * h + g_m[0][2] * y + g_m[0][3];
+    float ey = g_m[1][0] * x + g_m[1][1] * h + g_m[1][2] * y + g_m[1][3];
+    float dx0 = floorf(ex + 0.5f) - ex + px, dy0 = floorf(ey + 0.5f) - ey - py;   /* eye y is up */
+    float k = 1.0f / (g_zoom * g_zoom);
+    const float bias = 3.0f;   /* E toward the camera: the feet win against the floor and their shadow */
+    float wx[2], wh[2], wy[2];
+    for (int i = 0; i < 2; i++) {
+        float ox = dx0 + (i ? w : 0), oy = dy0 - (i ? hh : 0);
+        wx[i] = x + (g_m[0][0] * ox + g_m[1][0] * oy) * k + g_m[2][0] * bias;
+        wh[i] = h + (g_m[0][1] * ox + g_m[1][1] * oy) * k + g_m[2][1] * bias;
+        wy[i] = y + (g_m[0][2] * ox + g_m[1][2] * oy) * k + g_m[2][2] * bias;
+    }
+    g_wantTfx = mode == GFX_SPR_FLASH;
+    g_wantZoff = mode != GFX_SPR_OPAQUE;
+    int add = g_wantAdd;
+    if (mode == GFX_SPR_ADD) g_wantAdd = 1;
+    TV *v = want(GU_SPRITES, TEX_PAGE0 + page, 2);
+    /* 3D transform mode: u16 UVs are normalised, 32768 = the page width */
+    v[0].u = (uint16_t)(u0 * 32768 / pg->w); v[0].v = (uint16_t)(v0 * 32768 / pg->h); v[0].c = c;
+    v[0].x = wx[0]; v[0].y = wh[0]; v[0].z = wy[0];
+    v[1].u = (uint16_t)(u1 * 32768 / pg->w); v[1].v = (uint16_t)(v1 * 32768 / pg->h); v[1].c = c;
+    v[1].x = wx[1]; v[1].y = wh[1]; v[1].z = wy[1];
+    g_wantTfx = 0; g_wantZoff = 0; g_wantAdd = add;
+}
+
+void gfx_static_tex(int page, const TVtx3 *v, int n) {
+    if (page < 0 || page >= g_npages || n <= 0) return;
+    state(GU_TRIANGLES, TEX_PAGE0 + page, 0);
+    flush();
+    sceGuDrawArray(GU_TRIANGLES, GU_TEXTURE_16BIT | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, n, 0, v);
 }
 
 void gfx3d_tri(float x0, float y0, float h0, float x1, float y1, float h1, float x2, float y2, float h2, uint32_t c) {
@@ -270,6 +391,7 @@ static void build_atlas(void) {
 void gfx_init(void) {
     build_atlas();
     uint8_t *vatlas = (uint8_t *)((uintptr_t)sceGeEdramGetAddr() + ATLAS_VRAM);
+    g_vatlas = vatlas;
     swizzle_to((uint8_t *)((uintptr_t)vatlas | 0x40000000u), (const uint8_t *)g_atlas, ATLAS_W * 4, ATLAS_H);
     sceKernelDcacheWritebackAll();
 
@@ -301,6 +423,10 @@ void gfx_init(void) {
     sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
     sceGuTexFilter(GU_NEAREST, GU_NEAREST);
     sceGuTexWrap(GU_CLAMP, GU_CLAMP);
+    sceGuTexScale(1.0f, 1.0f);      /* B18: 3D u16 UVs, 32768 = one texture */
+    sceGuTexOffset(0.0f, 0.0f);
+    sceGuAlphaFunc(GU_GREATER, 0, 0xFF);   /* B18: transparent texels write neither colour nor depth */
+    sceGuEnable(GU_ALPHA_TEST);
     sceGuFinish();
     sceGuSync(0, 0);
     sceDisplayWaitVblankStart();
@@ -316,7 +442,11 @@ void gfx_begin(uint32_t clear) {
     sceGuDisable(GU_TEXTURE_2D);
     sceGuDisable(GU_DEPTH_TEST);
     apply_blend(0);
+    sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
     g_n = 0; g_prim = GU_SPRITES; g_tex = 0; g_add = 0; g_wantAdd = 0; g_3d = 0;
+    g_tfx = g_wantTfx = g_zoff = g_wantZoff = 0;
+    g_bindsLast = g_binds; g_binds = 0;
+    g_bound = -2; g_boundClut = 0;   /* bind again in every list */
 }
 
 static void show_framebuffer(int i) {
