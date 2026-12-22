@@ -155,7 +155,7 @@ TEST(camera_follows_the_player) {
 /* balance smoke test: a strong player (the bot sees every signal) clears the first waves */
 TEST(strong_player_clears_wave_1_and_2_in_two_minutes) {
     game_init(&s_g);
-    Bot b = { 0, -1 };
+    Bot b = { .tick = 0, .target = -1 };
     unsigned prev = 0;
     for (int f = 0; f < 7200 && s_g.wave < 3; f++) {
         int lx, ly;
@@ -181,7 +181,7 @@ TEST(strong_player_clears_waves_after_locking_on) {
     for (int i = 0; i < 8; i++) game_update(&s_g, PAD_R, 0, 128, 128);
     game_update(&s_g, 0, 0, 128, 128);
     EXPECT(s_g.cb.a[s_g.player].lock >= 0);
-    Bot b = { 0, -1 };
+    Bot b = { .tick = 0, .target = -1 };
     unsigned prev = 0;
     for (int f = 0; f < 7200 && s_g.wave < 3; f++) {
         int lx, ly;
@@ -196,7 +196,7 @@ TEST(strong_player_clears_waves_after_locking_on) {
 /* the bot plays defence first, as the spec intends a good player to: parry, then punish */
 TEST(strong_player_wins_by_parrying) {
     game_init(&s_g);
-    Bot b = { 0, -1 };
+    Bot b = { .tick = 0, .target = -1 };
     unsigned prev = 0;
     int parries = 0;
     for (int f = 0; f < 3600; f++) {

@@ -74,8 +74,9 @@ typedef struct {
 } ImplantDef;
 extern const ImplantDef g_implants[IMP_COUNT];
 
-/* ---- weapons (ids only; the weapon data lives with whoever builds weapon switching) */
-typedef enum { WPN_KATANA, WPN_PISTOL, WPN_MELEE2, WPN_RANGED2, WPN_COUNT } WeaponId;
+/* ---- weapons (ids only; game/progress_flow.c maps them to the WeaponId of combat/weapons.h;
+ * the PW_ prefix keeps both headers usable in one file) */
+typedef enum { PW_KATANA, PW_PISTOL, PW_MELEE2, PW_RANGED2, PW_COUNT } ProgWeapon;
 
 /* ---- loot (R8-R10) */
 typedef enum { ITEM_NONE, ITEM_MEDKIT, ITEM_RAMCHIP, ITEM_IMPLANT, ITEM_WEAPON, ITEM_UPCHIP } ItemType;
@@ -156,7 +157,7 @@ typedef struct {
     uint8_t offer_n;              /* 0 = no offer on screen */
     uint8_t implants_owned;       /* bit per ImplantId */
     int8_t installed[SLOT_COUNT]; /* ImplantId or IMP_NONE */
-    uint8_t weapons_owned;        /* bit per WeaponId */
+    uint8_t weapons_owned;        /* bit per ProgWeapon */
     uint32_t rng_offer, rng_loot, rng_shop;   /* separate streams: loot never shifts offers */
     Shop shop;
 } Progress;

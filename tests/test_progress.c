@@ -241,7 +241,7 @@ TEST(prog_rare_drops_are_new_items_or_credits) {
     for (int i = 0; i < 400; i++) {
         Drop d = progress_roll_drop(&s_p, AI_RAZOR);
         if (d.item.type == ITEM_WEAPON) {
-            EXPECT(d.item.id == WPN_MELEE2 || d.item.id == WPN_RANGED2);
+            EXPECT(d.item.id == PW_MELEE2 || d.item.id == PW_RANGED2);
             EXPECT(!(s_p.weapons_owned & (1u << d.item.id)));
             got_w++;
         }
@@ -253,7 +253,7 @@ TEST(prog_rare_drops_are_new_items_or_credits) {
         progress_collect(&s_p, &d);
     }
     EXPECT(got_w == 2 && got_i == IMP_COUNT);
-    EXPECT_EQ(s_p.weapons_owned, (1u << WPN_KATANA) | (1u << WPN_PISTOL) | (1u << WPN_MELEE2) | (1u << WPN_RANGED2));
+    EXPECT_EQ(s_p.weapons_owned, (1u << PW_KATANA) | (1u << PW_PISTOL) | (1u << PW_MELEE2) | (1u << PW_RANGED2));
     EXPECT_EQ(s_p.implants_owned, (1u << IMP_COUNT) - 1);
     /* everything owned: a rare roll pays credits instead */
     int big = 0;
@@ -273,9 +273,9 @@ TEST(prog_collect_adds_credits_and_items_once) {
     EXPECT(s_p.implants_owned & (1u << IMP_SUBDERMAL));
     progress_collect(&s_p, &d);   /* the same implant again: worth credits */
     EXPECT_EQ(s_p.credits, 12 + 12 + 50);
-    Drop w = {0, 0, 0, {ITEM_WEAPON, WPN_MELEE2}};
+    Drop w = {0, 0, 0, {ITEM_WEAPON, PW_MELEE2}};
     progress_collect(&s_p, &w);
-    EXPECT(s_p.weapons_owned & (1u << WPN_MELEE2));
+    EXPECT(s_p.weapons_owned & (1u << PW_MELEE2));
     progress_collect(&s_p, &w);
     EXPECT_EQ(s_p.credits, 12 + 12 + 50 + 25);
 }
@@ -658,7 +658,7 @@ TEST(prog_rare_roll_for_owned_items_pays_fixed_credits) {
     Progress fresh, full;
     progress_init(&fresh, 4242); progress_init(&full, 4242);
     full.implants_owned = (1u << IMP_COUNT) - 1;
-    full.weapons_owned = (1u << WPN_COUNT) - 1;
+    full.weapons_owned = (1u << PW_COUNT) - 1;
     int nw = 0, ni = 0;
     for (int i = 0; i < 300; i++) {
         Drop a = progress_roll_drop(&fresh, AI_RAZOR), b = progress_roll_drop(&full, AI_RAZOR);

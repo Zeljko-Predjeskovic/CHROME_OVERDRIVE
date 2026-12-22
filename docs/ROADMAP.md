@@ -68,12 +68,13 @@ Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Zie
 
 - [x] Waffenwechsel, 2. Nahkampf- und 2. Fernkampfwaffe (andere Spielweise, nicht nur andere Werte) (B12; Vorschläge V34–V45 warten auf Freigabe)
 - [x] Gemeinsames Fähigkeitssystem vollständig datengetrieben (Waffe, Fähigkeit, Statuseffekt als Daten) (B12; Vorschläge V34–V45 warten auf Freigabe)
-- [x] Erfahrungspunkte, Levelaufstieg mit 3 zufälligen Upgrades (8–12 Upgrades im Pool) (B13: Modul und Regeln; Einbau ins Spiel folgt; Vorschläge R1–R20 warten auf Freigabe)
-- [x] Loot, Credits, ein einfacher Händler (B13: Modul und Regeln; Einbau ins Spiel folgt; Vorschläge R1–R20 warten auf Freigabe)
-- [x] Cyberware: 3 Slots, Kapazität, 6 Implantate (B13: Modul und Regeln; Einbau ins Spiel folgt; Vorschläge R1–R20 warten auf Freigabe)
+- [x] Erfahrungspunkte, Levelaufstieg mit 3 zufälligen Upgrades (8–12 Upgrades im Pool) (B13: Modul und Regeln; im Spiel ab B15; Vorschläge R1–R20 und R41–R55 warten auf Freigabe)
+- [x] Loot, Credits, ein einfacher Händler (B13: Modul und Regeln; im Spiel ab B15; Vorschläge R1–R20 und R41–R55 warten auf Freigabe)
+- [x] Cyberware: 3 Slots, Kapazität, 6 Implantate (B13: Modul und Regeln; im Spiel ab B15; Vorschläge R1–R20 und R41–R55 warten auf Freigabe)
 - [x] 4–6 verbundene Bereiche, zufällig verbunden (B14; Vorschläge R21–R40 warten auf Freigabe)
 - [x] Tod → Rückkehr zum Start, eine permanente Freischaltung (B14; Vorschläge R21–R40 warten auf Freigabe)
 - **Gate:** Ein Run von 15–20 Minuten mit zwei deutlich verschiedenen Builds ist spielbar.
+  (B15: Ersatz-Test `tests/test_run_gate.c` läuft ohne Stillstand; ein Bot-Run dauert heute erst etwa 0,7 Minuten.)
 
 ## Phase 3 – Vertical Slice "Undercity" (3–4 Monate)
 

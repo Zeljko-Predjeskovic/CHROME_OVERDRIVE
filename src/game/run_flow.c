@@ -32,11 +32,11 @@ int run_frozen(const Game *g) {
     return p == RP_FADE_OUT || p == RP_FADE_IN || p == RP_DEAD || p == RP_WON;
 }
 
-/* the shop module (another feature) takes over here; today the room only shows a merchant marker */
+/* B15: the stock is rolled in pf_enter_room; X at the merchant opens the shop screen (progress_flow.c) */
 void run_on_enter_shop(Game *g, int r) {
     (void)r;
     g->run.shop_visits++;
-    say(g, "SHOP");
+    say(g, "SHOP: X AT THE MERCHANT");
 }
 
 /* R32: enemies of a wave stand in the half of the room away from the player */
@@ -62,6 +62,7 @@ static void spawn_wave(Game *g) {
 static void enter_room(Game *g, int to, int from) {
     Combat *c = &g->cb;
     RunState *rs = &g->run;
+    pf_enter_room(g, from, to);                  /* B15: leftover items, shop stock */
     for (int i = 0; i < c->n; i++) if (i != g->player) c->a[i].alive = 0;
     if (g->player == 0) c->n = 1;
     for (int i = 0; i < CB_MAX_PROJ; i++) c->p[i].alive = 0;
@@ -108,6 +109,7 @@ void run_begin(Game *g) {
     runmap_generate(&rs->map, seed);
     Actor *p = &g->cb.a[g->player];
     if (meta_has(&rs->meta, META_UNLOCK_OD_START)) p->od = META_PERK_OD * FX_ONE;   /* R34 */
+    pf_run_start(g);                             /* B15: fresh Progress with this run's seed */
     enter_room(g, 0, -1);
     rs->phase = RP_FIGHT;
     g->state = GS_FIGHT;

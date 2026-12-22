@@ -24,8 +24,8 @@ static int pick_new_implant(const Progress *p, uint32_t *s) {
     return n ? c[r] : -1;
 }
 static int pick_new_weapon(const Progress *p, uint32_t *s) {
-    int c[WPN_COUNT], n = 0;
-    for (int i = WPN_MELEE2; i < WPN_COUNT; i++) if (!(p->weapons_owned & (1u << i))) c[n++] = i;
+    int c[PW_COUNT], n = 0;
+    for (int i = PW_MELEE2; i < PW_COUNT; i++) if (!(p->weapons_owned & (1u << i))) c[n++] = i;
     int r = roll(s, n ? n : 1);
     return n ? c[r] : -1;
 }
@@ -58,7 +58,7 @@ void progress_collect(Progress *p, const Drop *d) {
     if (d->item.type == ITEM_IMPLANT && d->item.id >= 0 && d->item.id < IMP_COUNT) {
         if (p->implants_owned & (1u << d->item.id)) p->credits += DUP_IMPLANT_CREDITS;
         else p->implants_owned |= (uint8_t)(1u << d->item.id);
-    } else if (d->item.type == ITEM_WEAPON && d->item.id >= 0 && d->item.id < WPN_COUNT) {
+    } else if (d->item.type == ITEM_WEAPON && d->item.id >= 0 && d->item.id < PW_COUNT) {
         if (p->weapons_owned & (1u << d->item.id)) p->credits += DUP_WEAPON_CREDITS;
         else p->weapons_owned |= (uint8_t)(1u << d->item.id);
     }
