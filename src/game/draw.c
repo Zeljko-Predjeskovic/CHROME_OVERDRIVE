@@ -9,6 +9,7 @@
 #include "gfx.h"
 #include "game/draw.h"
 #include "combat/weapons.h"
+#include "game/draw_run.h"
 
 #define ZOOM       1.45f
 #define PITCH_DEG  30.0f
@@ -508,8 +509,10 @@ static void draw_hud(const Game *g, const DrawStats *st) {
         sx0 += (float)gfx_text_w(s, 1) + 8;
     }
 
-    snprintf(s, sizeof(s), "WAVE %d", g->wave);
-    gfx_text(SCR_W - 6 - (float)gfx_text_w(s, 1), 8, s, C_NEON_PINK, 1);
+    if (g->mode != GAME_MODE_RUN) {   /* run mode: room label and minimap instead (draw_run.c) */
+        snprintf(s, sizeof(s), "WAVE %d", g->wave);
+        gfx_text(SCR_W - 6 - (float)gfx_text_w(s, 1), 8, s, C_NEON_PINK, 1);
+    }
     snprintf(s, sizeof(s), "KILLS %d", g->kills);
     gfx_text(SCR_W - 6 - (float)gfx_text_w(s, 1), 20, s, C_WHITE, 1);
 
@@ -642,6 +645,7 @@ void draw_frame(const Game *g, const DrawStats *st) {
     gfx_camera(g->cam_x + sx, g->cam_y + sy, ZOOM, CAM_YAW_DEG, PITCH_DEG);
     gfx_begin3d();
     gfx_static(s_arena, s_nArena);
+    if (g->mode == GAME_MODE_RUN) draw_run_world(g);   /* B14: room walls, doors, pillars */
     for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive) draw_shadow(&g->cb.a[i]);
     for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive) draw_body(g, i);
     for (int i = 0; i < g->cb.n; i++) draw_ghosts(g, i);
@@ -680,6 +684,7 @@ void draw_frame(const Game *g, const DrawStats *st) {
     draw_world_hud(g);
     if (g->dbg.info) draw_info(g);
     draw_hud(g, st);
+    if (g->mode == GAME_MODE_RUN) draw_run_hud(g);     /* B14: minimap, fade, run screens */
     if (g->dbg.slow > 0 && !g->dbg.open) {
         char t[16];
         snprintf(t, sizeof(t), "SLOW 1/%d", 1 << g->dbg.slow);

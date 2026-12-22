@@ -176,6 +176,24 @@ never from startup or active frames. Circle stays the gun.
 The player starts with katana + pistol. Debug menu (Select): 2ND MELEE and GUN change the loadout
 (kept for the next run), STATUS ON LOCK + X puts a status on the lock target (or on you). The HUD
 shows the melee weapons, the gun and running statuses. Proposals V34–V45 in COMBAT_SPEC 21.
+## Run mode (Phase 2)
+
+Build 14 (`B14-run`) turns the arena into a run through 4-6 connected rooms (spec and proposals R21-R40 in
+`docs/RUN_SPEC.md`).
+
+- `src/run/runmap.c`: a seed gives a layered graph (start, combat rooms, one shop, one elite room with Razor,
+  exit), 2-3 routes to the exit, rectangular rooms with pillars, doors and an enemy budget that rises with depth.
+- `src/game/run_flow.c`: doors open when a room's last wave is cleared; walk into an open door to fade to the
+  next room (HP, RAM, Overdrive and ammo carry over); cleared rooms stay cleared; clearing the exit wins.
+  Death shows FLATLINED, then a new run with a new seed starts in the start room.
+- `src/run/meta.c` + `src/core/meta_file.c`: meta progression in `meta.sav` next to the EBOOT (32 bytes, version
+  and checksum; missing or corrupt = fresh). 40 total kills unlock "OVERCLOCKED START": runs begin with 50 Overdrive.
+- `src/game/draw_run.c`: room walls, red (locked) / cyan (open) doors, minimap top right, room label, run screens.
+
+Controls: as in the arena. Walk into a cyan door to change rooms. X skips the death screen (after 1 s) and starts
+a new run from the results screen. The PSP boots into run mode; Select -> MODE switches between RUN and WAVES
+(the endless waves of 1a). The shop room only shows a placeholder merchant; the shop module hooks into
+`run_on_enter_shop()`.
 
 ## Test in PPSSPP
 
