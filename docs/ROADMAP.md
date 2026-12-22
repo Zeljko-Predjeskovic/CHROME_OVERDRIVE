@@ -58,7 +58,7 @@ Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Zie
 - [ ] Overdrive mit Energie, Nachbilder, gegnerisches Overdrive mit Ankündigung
 - [ ] Ein Quickhack (Waffe blockieren) mit RAM und Upload-Zeit
 - [x] Fernkampfgegner Gunslinger (B7; V12–V15 in COMBAT_SPEC 17 freigegeben)
-- [x] einfacher Roboter: Wachdrohne (B8; Vorschläge V16–V19 in COMBAT_SPEC 18 warten auf Freigabe)
+- [x] einfacher Roboter: Wachdrohne (B8; V16–V19 in COMBAT_SPEC 18 freigegeben)
 - [ ] Elitegegner mit Overdrive (Razor)
 - [ ] Einfaches HUD: HP, RAM, Overdrive, Waffe, Munition, Gegner-Lebensbalken
 - **Gate:** Die Beispiel-Combo aus dem Master-Prompt (Hack → Overdrive → Dash → Katana → Wechsel →
