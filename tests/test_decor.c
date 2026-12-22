@@ -64,7 +64,7 @@ TEST(decor_inside_the_arena_only_pillar_stacks_and_the_merchant) {
     }
 }
 
-TEST(decor_shop_has_the_merchant_behind_his_stand) {
+TEST(decor_shop_has_the_merchant_beside_his_stand) {
     Room r;
     room(&r, ROOM_SHOP, 180, 160);
     DecorItem d[DECOR_MAX];
@@ -75,7 +75,12 @@ TEST(decor_shop_has_the_merchant_behind_his_stand) {
         if (strcmp(d[k].name, "prop_merchant_stand") == 0) stand = k;
     }
     EXPECT(npc >= 0 && stand >= 0);
-    if (npc >= 0 && stand >= 0) EXPECT(d[npc].y < d[stand].y);   /* behind it, seen from the camera */
+    /* B19: beside the stand (behind it the stand's picture hid him), on the floor */
+    if (npc >= 0 && stand >= 0) {
+        float dx = fabsf(d[npc].x - d[stand].x);
+        EXPECT(dx >= 24 && dx <= 48);
+        EXPECT(d[npc].h == 0);
+    }
     Room c;
     room(&c, ROOM_COMBAT, 180, 160);
     n = decor_layout(&c, d, DECOR_MAX);
@@ -110,4 +115,19 @@ TEST(decor_respects_max) {
     EXPECT(decor_layout(&r, d, 5) <= 5);
     EXPECT(strcmp(d[5].name, "sentinel") == 0);
     EXPECT(decor_layout(&r, d, DECOR_MAX) <= DECOR_MAX);
+}
+
+TEST(decor_lanterns_hang_never_stand_on_the_floor) {
+    RunMap m;
+    int lanterns = 0;
+    for (uint32_t seed = 1; seed < 40; seed++) {
+        runmap_generate(&m, seed);
+        for (int i = 0; i < m.nrooms; i++) {
+            DecorItem d[DECOR_MAX];
+            int n = decor_layout(&m.room[i], d, DECOR_MAX);
+            for (int k = 0; k < n; k++)
+                if (strcmp(d[k].name, "prop_lantern") == 0) { lanterns++; EXPECT(d[k].h > 8); }
+        }
+    }
+    EXPECT(lanterns > 10);
 }

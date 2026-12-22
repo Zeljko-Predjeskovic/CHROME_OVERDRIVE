@@ -51,5 +51,9 @@ void run_constrain(struct Game *g);
 void run_on_enter_shop(struct Game *g, int room);
 int  run_doors_open(const struct Game *g);
 uint32_t run_next_seed(uint32_t seed);
+/* debug and picture tests (B19): jump straight into room `to` as if entering the run there */
+void run_debug_enter(struct Game *g, int to);
+/* first room of this type in the current map, -1 if none */
+int  run_find_room(const struct Game *g, int type, int need_pillars);
 
 #endif

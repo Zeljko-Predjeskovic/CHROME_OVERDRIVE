@@ -147,6 +147,14 @@ class AsphaltTest(unittest.TestCase):
     def test_tiles_without_a_visible_seam(self):
         self.assertLessEqual(image.seam_ratio(self.out), 1.5)
 
+    def test_floor_texture_has_no_neon_speckle(self):
+        """B19: the source's tiny pink reflections become bright dots at 64 px that repeat every
+        tile (a grid of confetti on the PSP); floor sources keep only the asphalt tones."""
+        neon = {tuple(c) for g in ("pink", "blue", "accent") for c in
+                [P[g + str(i)] for i in range(5) if (g + str(i)) in P]}
+        cols = [tuple(int(v) for v in c[:3]) for c in self.out.reshape(-1, 4)]
+        self.assertEqual(sum(c in neon for c in cols), 0)
+
     def test_seam_ratio_catches_a_seam(self):
         bad = self.out.copy(); bad[:, 32:, :3] = 0       # right half black: the wrap edge is a step
         self.assertGreater(image.seam_ratio(bad), 1.5)

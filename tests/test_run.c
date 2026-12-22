@@ -582,3 +582,18 @@ TEST(run_debug_menu_switches_mode) {
     EXPECT_EQ(s_g.wave, 1);
     EXPECT_EQ(game_enemies_alive(&s_g), WAVE_FIRST);
 }
+
+TEST(run_debug_enter_jumps_into_a_room_of_a_type) {
+    static Game g;
+    game_init(&g);
+    run_start(&g, 4242u);
+    int shop = run_find_room(&g, ROOM_SHOP, 0);
+    EXPECT(shop > 0);
+    run_debug_enter(&g, shop);
+    EXPECT_EQ(g.run.room, shop);
+    const Room *r = &g.run.map.room[shop];
+    const Actor *p = &g.cb.a[g.player];
+    EXPECT(p->alive);
+    EXPECT(p->x > -r->hw && p->x < r->hw && p->y > -r->hh && p->y < r->hh);
+    EXPECT_EQ(run_find_room(&g, ROOM_TYPE_COUNT, 0), -1);
+}

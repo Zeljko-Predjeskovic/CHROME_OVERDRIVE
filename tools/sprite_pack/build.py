@@ -5,7 +5,10 @@ Run from the repo root:  python3 -m tools.sprite_pack [--testdata] [--out PATH] 
 import os, sys
 import numpy as np
 from ..pixgen.png import read_png, write_png
-from ..pixgen.palette import PALETTE, quantize
+from ..pixgen.palette import PALETTE, GROUPS, quantize
+
+# floor sources keep only the asphalt tones: neon dots repeat every tile on the PSP (B19)
+CALM = [tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) for g in ("night", "metal") for h in GROUPS[g]]
 from . import spec, image, atlas, gpu, pak
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -112,6 +115,8 @@ def convert_src(img, name, dir):
         out[..., 3] = 255
         if n == 1:
             out = image.make_tileable(out)   # ChatGPT "seamless" textures are often not quite (A18)
+        if name.startswith("tex_floor_"):    # B19: no neon specks on a repeating floor tile
+            return quantize(out, CALM)
         return quantize(out)
     cw, ch = sp.cell or (64, 64)
     box = image.content_box(img)

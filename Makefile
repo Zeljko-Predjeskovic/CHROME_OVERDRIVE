@@ -12,6 +12,10 @@ ASFLAGS  = $(CFLAGS)
 LIBS     = -lpspgu -lpsppower -lpspaudiolib -lpspaudio -lm
 
 # test build: scripted play with frame dumps (make clean first when switching)
+ifeq ($(SHOTS),1)
+AUTOTEST = 1
+CFLAGS += -DSHOTS
+endif
 ifeq ($(AUTOTEST),1)
 CFLAGS += -DAUTOTEST
 OBJS   += src/autotest.o

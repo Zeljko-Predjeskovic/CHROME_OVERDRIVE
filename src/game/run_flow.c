@@ -223,3 +223,17 @@ void run_update(Game *g, unsigned pressed) {
     rs->phase = RP_OPEN;
     say(g, "ROOM CLEAR");
 }
+
+void run_debug_enter(Game *g, int to) {
+    if (to < 0 || to >= g->run.map.nrooms) return;
+    g->run.phase = RP_FIGHT;
+    enter_room(g, to, -1);
+}
+
+int run_find_room(const Game *g, int type, int need_pillars) {
+    for (int i = 0; i < g->run.map.nrooms; i++) {
+        const Room *r = &g->run.map.room[i];
+        if (r->type == type && (!need_pillars || r->npillars > 0)) return i;
+    }
+    return -1;
+}

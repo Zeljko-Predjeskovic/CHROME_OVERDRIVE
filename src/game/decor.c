@@ -9,7 +9,7 @@ typedef struct { const char *name; float half; uint8_t anim; } Kind;   /* half: 
 static const Kind k_street[] = {
     { "prop_crate_a", 11, 0 }, { "prop_crate_b", 11, 0 }, { "prop_barrel", 9, 0 }, { "prop_dumpster", 22, 0 },
     { "prop_vending", 11, 0 }, { "prop_ac_unit", 11, 0 }, { "prop_streetlamp", 6, 0 },
-    { "prop_blackmarket_crate", 22, 0 }, { "prop_lantern", 6, 1 },
+    { "prop_blackmarket_crate", 22, 0 },
 };
 #define NSTREET ((int)(sizeof(k_street) / sizeof(k_street[0])))
 static const char *const k_neon[] = { "neon_sign_a", "neon_sign_b", "neon_sign_c", "neon_sign_d", "neon_sign_e", "neon_sign_f" };
@@ -48,11 +48,10 @@ int decor_layout(const Room *r, DecorItem *out, int max) {
     }
 
     /* the shop: the merchant behind his stand, a lantern either side */
+    /* the shop: the stand, the merchant beside it (behind it the stand's picture hid him) */
     if (r->type == ROOM_SHOP) {
-        add(&o, "npc_merchant", 0, -48, 0, 1, 0);
         add(&o, "prop_merchant_stand", 0, -30, 0, 0, 0);
-        add(&o, "prop_lantern", -36, -34, 0, 0, 1);
-        add(&o, "prop_lantern", 36, -34, 0, 0, 1);
+        add(&o, "npc_merchant", 32, -30, 0, 1, 0);
     }
 
     /* the street behind the far wall (-y): props between the doors, one ramen stall at most */
@@ -74,6 +73,15 @@ int decor_layout(const Room *r, DecorItem *out, int max) {
     for (float y = -hh + 30 + (float)(next(&s) % 16); y < hh - 20; y += STEP) {
         const Kind *k = &k_street[next(&s) % NSTREET];
         add(&o, k->name, xb, y, 0, 0, k->anim);
+    }
+
+    /* paper lanterns hang in pairs on a wire above the far wall (below its top the wall hides them), never on the floor */
+    for (int t = 0, pairs = 2; t < 12 && pairs > 0; t++) {
+        float x = -hw + 30 + (float)(next(&s) % (uint32_t)(2 * hw - 80 > 1 ? 2 * hw - 80 : 1));
+        if (in_door(r, x, 20) || in_door(r, x + 18, 6)) continue;
+        add(&o, "prop_lantern", x, -hh - DECOR_WALL_T - 1, WALL_FAR_H + 6, 0, 1);
+        add(&o, "prop_lantern", x + 18, -hh - DECOR_WALL_T - 1, WALL_FAR_H + 6, 0, 1);
+        pairs--;
     }
 
     /* neon signs on top of the far wall, clear of the doors */

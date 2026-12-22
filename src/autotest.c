@@ -8,8 +8,10 @@
 #include "audio/audio_psp.h"
 #include "input.h"
 #include "game/bot.h"
+#include "game/run_flow.h"
 
-enum { OP_WAIT, OP_PRESS, OP_HOLD, OP_STICK, OP_BOT, OP_SHOT, OP_UNTIL, OP_SET, OP_CHECK, OP_END };
+enum { OP_WAIT, OP_PRESS, OP_HOLD, OP_STICK, OP_BOT, OP_SHOT, OP_UNTIL, OP_SET, OP_CHECK, OP_END,
+       OP_RUN, OP_ROOM, OP_PLACE, OP_CLEAR };   /* the last four: picture test (SHOTS, B19) */
 /* conditions for OP_UNTIL / OP_CHECK */
 enum { C_LOCKED, C_PLAYER_ACTIVE, C_ENEMY_SIGNAL, C_PARRY_BANNER, C_OD_ACTIVE, C_STAGGER_NEAR,
        C_FINISHERS, C_KILLS, C_WAVE, C_DEAD, C_WAVE1_FRESH, C_PAUSED, C_NOT_PAUSED, C_PARRIES,
@@ -21,6 +23,22 @@ typedef struct { int op, a, b; const char *name; } Step;
 
 #define SQ PAD_SQUARE
 #define TAP(b) { OP_PRESS, (b), 0, 0 }, { OP_WAIT, 1, 0, 0 }
+#ifdef SHOTS
+/* Picture test (B19): fixed scenes for checking the art in PPSSPP's software renderer; numbers
+ * (time, memory) still come from the PSP. OP_ROOM a = RoomType, b = 1 needs pillars;
+ * OP_PLACE a, b = player position in percent of the room's half sizes. */
+static const Step k_script[] = {
+    { OP_WAIT, 30, 0, 0 }, { OP_RUN, 4242, 0, 0 }, { OP_SET, S_PLAYER_TOUGH, 0, 0 }, { OP_WAIT, 40, 0, 0 },
+    { OP_CLEAR, 0, 0, 0 }, { OP_WAIT, 20, 0, 0 }, { OP_SHOT, 0, 0, "s01_start" },
+    { OP_ROOM, ROOM_SHOP, 0, 0 }, { OP_PLACE, 30, 20, 0 }, { OP_WAIT, 40, 0, 0 }, { OP_SHOT, 0, 0, "s02_shop" },
+    { OP_PLACE, -70, -70, 0 }, { OP_WAIT, 30, 0, 0 }, { OP_SHOT, 0, 0, "s03_far_corner" },
+    { OP_ROOM, ROOM_COMBAT, 1, 0 }, { OP_SET, S_PLAYER_TOUGH, 0, 0 }, { OP_CLEAR, 0, 0, 0 }, { OP_PLACE, 0, 0, 0 },
+    { OP_WAIT, 30, 0, 0 }, { OP_SHOT, 0, 0, "s04_pillars" },
+    { OP_ROOM, ROOM_ELITE, 0, 0 }, { OP_SET, S_PLAYER_TOUGH, 0, 0 }, { OP_PLACE, 0, 30, 0 }, { OP_WAIT, 70, 0, 0 },
+    { OP_SHOT, 0, 0, "s05_fight" }, { OP_BOT, 0, 90, 0 }, { OP_SHOT, 0, 0, "s06_fight_later" },
+    { OP_END, 0, 0, 0 },
+};
+#else
 static const Step k_script[] = {
     { OP_WAIT, 40, 0, 0 }, { OP_SHOT, 0, 0, "01_arena" },
     TAP(PAD_CIRCLE), { OP_WAIT, 9, 0, 0 }, { OP_SHOT, 0, 0, "20_bullet_flight" },
@@ -68,6 +86,7 @@ static const Step k_script[] = {
     { OP_CHECK, C_SOUND_PLAYED, 50, "sound_effects_played" }, { OP_CHECK, C_SOUND_NONE_DROPPED, 0, "sound_none_dropped" },
     { OP_END, 0, 0, 0 },
 };
+#endif
 
 static Game *g_g;
 static int g_pc, g_left, g_lx = 128, g_ly = 128, g_pass, g_fail, g_frame, g_parries, g_bestWave, g_bestKills;
@@ -226,6 +245,28 @@ int autotest_input(unsigned *held, unsigned *pressed, int *lx, int *ly) {
         break;
     }
     case OP_SHOT: g_pc++; break;   /* taken after this frame is drawn */
+    case OP_RUN: run_start(g_g, (uint32_t)s->a); g_pc++; break;
+    case OP_ROOM: {
+        int r = run_find_room(g_g, s->a, s->b);
+        if (r < 0 && s->b) r = run_find_room(g_g, s->a, 0);
+        logf_("%d room %s %d %d\n", "type", s->a, r);
+        if (r >= 0) run_debug_enter(g_g, r);
+        g_pc++;
+        break;
+    }
+    case OP_PLACE: {
+        const Room *r = &g_g->run.map.room[g_g->run.room];
+        Actor *p = &g_g->cb.a[g_g->player];
+        p->x = (float)r->hw * (float)s->a / 100.0f; p->y = (float)r->hh * (float)s->b / 100.0f;
+        g_g->cam_x = p->x; g_g->cam_y = p->y;
+        g_pc++;
+        break;
+    }
+    case OP_CLEAR:
+        for (int i = 0; i < g_g->cb.n; i++)
+            if (i != g_g->player && g_g->cb.a[i].alive) g_g->cb.a[i].hp = 0, g_g->cb.a[i].alive = 0;
+        g_pc++;
+        break;
     case OP_END: {
         char tail[160];
         int n = snprintf(tail, sizeof(tail), "TESTS pass=%d fail=%d\nEND frame=%d best wave=%d best kills=%d parries=%d\n",

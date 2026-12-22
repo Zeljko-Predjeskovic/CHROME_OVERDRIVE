@@ -71,8 +71,11 @@ static void build_floor(void) {
             for (int ix = 0; ix < FLOOR_N; ix++) {
                 uint32_t hsh = (uint32_t)(ix * 73856093) ^ (uint32_t)(iy * 19349663);
                 hsh = (hsh ^ (hsh >> 13)) * 0x5bd1e995u;
-                int pickv = (hsh >> 24) % 8 < 5 ? 0 : 1 + (int)((hsh >> 16) % (uint32_t)(nv > 1 ? nv - 1 : 1));
-                if (pickv >= nv) pickv = 0;            /* variant a most of the time, the others mixed in */
+                /* B19: calm a and cracked b carry the floor; oil (c) and puddle (d) are rare accents,
+                 * so their marks do not repeat as a grid */
+                uint32_t roll = (hsh >> 24) % 32;
+                int pickv = roll < 18 ? 0 : roll < 29 ? 1 : roll < 31 ? 2 : 3;
+                if (pickv >= nv) pickv = 0;
                 if (pickv != v) continue;
                 float x0 = -FLOOR_HALF + (float)ix * FLOOR_TILE, y0 = -FLOOR_HALF + (float)iy * FLOOR_TILE;
                 float x1 = x0 + FLOOR_TILE, y1 = y0 + FLOOR_TILE;
