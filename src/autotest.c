@@ -13,9 +13,9 @@ enum { OP_WAIT, OP_PRESS, OP_HOLD, OP_STICK, OP_BOT, OP_SHOT, OP_UNTIL, OP_SET, 
 /* conditions for OP_UNTIL / OP_CHECK */
 enum { C_LOCKED, C_PLAYER_ACTIVE, C_ENEMY_SIGNAL, C_PARRY_BANNER, C_OD_ACTIVE, C_STAGGER_NEAR,
        C_FINISHERS, C_KILLS, C_WAVE, C_DEAD, C_WAVE1_FRESH, C_PAUSED, C_NOT_PAUSED, C_PARRIES,
-       C_MENU_OPEN, C_MENU_FROZEN, C_DEBUG_VIEW, C_SLOW, C_DEBUG_OFF, C_SOUND_PLAYED, C_SOUND_NONE_DROPPED, C_TESTER, C_SHOTS, C_AMMO, C_LASER, C_DRONE_LOW };
+       C_MENU_OPEN, C_MENU_FROZEN, C_DEBUG_VIEW, C_SLOW, C_DEBUG_OFF, C_SOUND_PLAYED, C_SOUND_NONE_DROPPED, C_TESTER, C_SHOTS, C_AMMO, C_LASER, C_DRONE_LOW, C_RAZOR_ALIVE, C_OD_WARNING, C_RAZOR_OD, C_RAZOR_READING };
 /* setters for OP_SET */
-enum { S_OD_FULL, S_PLAYER_FRAIL, S_PLAYER_TOUGH, S_CLEAR_BELOW_4 };
+enum { S_OD_FULL, S_PLAYER_FRAIL, S_PLAYER_TOUGH, S_CLEAR_BELOW_4, S_MENU_ON_RAZOR, S_RAZOR_TOUGH };
 
 typedef struct { int op, a, b; const char *name; } Step;
 
@@ -55,6 +55,11 @@ static const Step k_script[] = {
     { OP_SET, S_CLEAR_BELOW_4, 0, 0 }, { OP_WAIT, 100, 0, 0 }, { OP_SET, S_CLEAR_BELOW_4, 0, 0 }, { OP_WAIT, 100, 0, 0 },
     { OP_SET, S_CLEAR_BELOW_4, 0, 0 }, { OP_WAIT, 100, 0, 0 }, { OP_CHECK, C_WAVE, 4, "reached_wave_4" },
     { OP_UNTIL, C_DRONE_LOW, 2400, "drone_flies_low" }, { OP_SHOT, 0, 0, "22_drone_low" },
+    TAP(PAD_SELECT), { OP_SET, S_MENU_ON_RAZOR, 0, 0 }, TAP(PAD_CROSS), TAP(PAD_SELECT),
+    { OP_CHECK, C_RAZOR_ALIVE, 1, "debug_spawns_razor" }, { OP_SET, S_RAZOR_TOUGH, 0, 0 },
+    { OP_UNTIL, C_OD_WARNING, 2400, "razor_od_warning" }, { OP_SHOT, 0, 0, "23_razor_od_warning" },
+    { OP_UNTIL, C_RAZOR_OD, 120, "razor_overdrive" }, { OP_WAIT, 20, 0, 0 }, { OP_SHOT, 0, 0, "24_razor_overdrive" },
+    { OP_UNTIL, C_RAZOR_READING, 3600, "razor_blade_glows" }, { OP_SHOT, 0, 0, "25_razor_reading" },
     { OP_PRESS, PAD_START, 0, 0 }, { OP_WAIT, 4, 0, 0 }, { OP_CHECK, C_PAUSED, 1, "start_pauses" }, { OP_SHOT, 0, 0, "11_pause" },
     TAP(PAD_SELECT), { OP_CHECK, C_TESTER, 2, "select_in_pause_next_tester" }, { OP_SHOT, 0, 0, "17_tester_2" },
     { OP_PRESS, PAD_START, 0, 0 }, { OP_WAIT, 4, 0, 0 }, { OP_CHECK, C_NOT_PAUSED, 1, "start_resumes" },
@@ -133,6 +138,15 @@ static int cond(int c, int arg) {
     case C_TESTER: return g_g->stats.tester == arg && g_g->paused && !g_g->dbg.open && g_g->wave == 1;
     case C_SHOTS: return combat_count(&g_g->cb, EV_SHOT) >= arg;
     case C_AMMO: return p->ammo == arg;
+    case C_RAZOR_ALIVE: case C_OD_WARNING: case C_RAZOR_OD: case C_RAZOR_READING:
+        for (int i = 0; i < g_g->cb.n; i++) {
+            if (!g_g->cb.a[i].alive || g_g->ai.b[i].kind != AI_RAZOR) continue;
+            if (c == C_RAZOR_ALIVE) return 1;
+            if (c == C_OD_WARNING && ai_od_warning(&g_g->ai, i)) return 1;
+            if (c == C_RAZOR_OD && g_g->cb.a[i].od_active) return 1;
+            if (c == C_RAZOR_READING && ai_razor_reading(&g_g->ai, i)) return 1;
+        }
+        return 0;
     case C_DRONE_LOW:                   /* a guard drone sank after its shot */
         for (int i = 0; i < g_g->cb.n; i++)
             if (g_g->cb.a[i].alive && g_g->cb.a[i].hover && !combat_flies_high(&g_g->cb.a[i])) {
@@ -194,6 +208,10 @@ int autotest_input(unsigned *held, unsigned *pressed, int *lx, int *ly) {
         if (s->a == S_OD_FULL) { p->od = 100 * FX_ONE; p->od_cooldown = 0; }
         if (s->a == S_PLAYER_TOUGH) { p->hp_max = p->hp = 400; }
         if (s->a == S_PLAYER_FRAIL) { p->hp = 1; }
+        if (s->a == S_RAZOR_TOUGH)   /* only so it lives long enough for the pictures */
+            for (int i = 0; i < g_g->cb.n; i++)
+                if (g_g->cb.a[i].alive && g_g->ai.b[i].kind == AI_RAZOR) g_g->cb.a[i].hp = g_g->cb.a[i].hp_max = 3000;
+        if (s->a == S_MENU_ON_RAZOR) { g_g->dbg.sel = DBG_SPAWN; g_g->dbg.spawn = 3; }   /* then X spawns it */
         if (s->a == S_CLEAR_BELOW_4 && g_g->wave < 4)   /* skip ahead to the first wave with a drone */
             for (int i = 0; i < g_g->cb.n; i++)
                 if (i != g_g->player && g_g->cb.a[i].alive) g_g->cb.a[i].hp = 0, g_g->cb.a[i].alive = 0;

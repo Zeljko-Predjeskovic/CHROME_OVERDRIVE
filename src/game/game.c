@@ -13,6 +13,9 @@
 #define GUN_POISE      25
 #define DRONE_HP       30          /* COMBAT_SPEC 11: guard drone, no poise */
 #define DRONE_PARRIES  2
+#define RAZOR_HP       120         /* COMBAT_SPEC 11: the elite */
+#define RAZOR_POISE    80
+#define SPAWN_AHEAD    100.0f      /* debug spawn: this far in front of the player */
 #define CAM_FOLLOW     0.12f
 #define BANNER_FRAMES  45
 
@@ -35,15 +38,18 @@ static int spawn_enemy(Game *g, AiKind kind, float x, float y, uint32_t seed) {
         if (i != g->player && !c->a[i].alive) { slot = i; break; }
     int keep = c->n;
     if (slot >= 0) c->n = slot;                    /* combat_add writes at index n */
-    int gun = kind == AI_GUNSLINGER, drone = kind == AI_DRONE;   /* they have the punk's legs, never its knife */
-    int id = combat_add(c, &g_punk_knife, 1, gun ? GUN_HP : drone ? DRONE_HP : PUNK_HP,
-                        gun ? GUN_POISE : drone ? 0 : PUNK_POISE, x, y);
+    int gun = kind == AI_GUNSLINGER, drone = kind == AI_DRONE, razor = kind == AI_RAZOR;
+    /* Gunslinger and drone have the punk's legs, never its knife; Razor has the player's katana */
+    int id = combat_add(c, razor ? &g_katana : &g_punk_knife, 1,
+                        gun ? GUN_HP : drone ? DRONE_HP : razor ? RAZOR_HP : PUNK_HP,
+                        gun ? GUN_POISE : drone ? 0 : razor ? RAZOR_POISE : PUNK_POISE, x, y);
     if (slot >= 0) c->n = keep;
     if (id < 0) return -1;
     float dx = c->a[g->player].x - x, dy = c->a[g->player].y - y, l = sqrtf(dx * dx + dy * dy);
     if (l > 0.001f) { c->a[id].face_x = dx / l; c->a[id].face_y = dy / l; }
     combat_give_gun(c, id, gun ? &g_jackal_pistol : drone ? &g_drone_gun : 0);
     if (drone) { c->a[id].hover = 1; c->a[id].parry_stagger = DRONE_PARRIES; }
+    if (razor) { c->a[id].elite = 1; c->a[id].od = 100 * FX_ONE; }
     ai_add(&g->ai, id, kind, seed);
     memset(g->trail[id], 0, sizeof(g->trail[id]));
     g->flash[id] = 0;
@@ -59,12 +65,14 @@ static void start_wave(Game *g, int wave) {
     if (n > WAVE_MAX) n = WAVE_MAX;
     int guns = wave >= 3 ? WAVE_GUNS_MAX : wave - 1;   /* V15: none in wave 1, one in wave 2, then two */
     int drones = wave >= 5 ? WAVE_DRONES_MAX : wave == 4 ? 1 : 0;   /* V19 */
+    int razors = wave >= 6 && wave % 3 == 0;                         /* V23: waves 6, 9, 12 ... */
     const Actor *p = &g->cb.a[g->player];
     for (int k = 0; k < n; k++) {
         float a = 6.2831853f * (float)k / (float)n + 0.4f * (float)wave;
         float x = clampf(p->x + SPAWN_RING * cosf(a), ARENA_HALF - 10);
         float y = clampf(p->y + SPAWN_RING * sinf(a), ARENA_HALF - 10);
-        AiKind kind = k < guns ? AI_GUNSLINGER : k < guns + drones ? AI_DRONE : AI_STREET_PUNK;
+        AiKind kind = k < guns ? AI_GUNSLINGER : k < guns + drones ? AI_DRONE :
+                      k < guns + drones + razors ? AI_RAZOR : AI_STREET_PUNK;
         spawn_enemy(g, kind, x, y, (uint32_t)wave * 31u + (uint32_t)k);
     }
 }
@@ -91,6 +99,17 @@ void game_init(Game *g) {
     input_init(&g->in);
     stats_new_tester(&g->stats, 1);
     new_run(g);
+}
+
+int game_debug_spawn(Game *g, AiKind kind) {
+    const Actor *p = &g->cb.a[g->player];
+    float x = clampf(p->x + p->face_x * SPAWN_AHEAD, ARENA_HALF - 10);
+    float y = clampf(p->y + p->face_y * SPAWN_AHEAD, ARENA_HALF - 10);
+    if (fabsf(x - p->x) < 30 && fabsf(y - p->y) < 30)   /* facing a wall: spawn behind instead */
+        x = clampf(p->x - p->face_x * SPAWN_AHEAD, ARENA_HALF - 10), y = clampf(p->y - p->face_y * SPAWN_AHEAD, ARENA_HALF - 10);
+    int id = spawn_enemy(g, kind, x, y, (uint32_t)g->frame * 7u + (uint32_t)kind);
+    if (id >= 0 && g->state == GS_WAVE_CLEAR) g->state = GS_FIGHT;   /* a spawn during the pause is fought now */
+    return id;
 }
 
 int game_enemies_alive(const Game *g) {
@@ -171,6 +190,9 @@ static void tick_feedback(Game *g) {
 
 typedef struct { const char *name; int *v; int min, max, step; } Item;
 
+static const AiKind k_spawn_kind[4] = { AI_STREET_PUNK, AI_GUNSLINGER, AI_DRONE, AI_RAZOR };
+static const char *const k_spawn_name[4] = { "PUNK", "GUNSLINGER", "DRONE", "RAZOR" };
+
 static Item item(Game *g, int i) {
     CombatTuning *t = &g_tune;
     switch (i) {
@@ -187,6 +209,7 @@ static Item item(Game *g, int i) {
     case DBG_OD_DRAIN:      return (Item){ "OD DRAIN /S", &t->od_drain, 10, 80, 5 };
     case DBG_REACT:         return (Item){ "PUNK REACTION", &t->punk_react, 0, 40, 2 };
     case DBG_TOKENS:        return (Item){ "MELEE TOKENS", &t->melee_tokens, 1, 4, 1 };
+    case DBG_SPAWN:         return (Item){ "SPAWN ENEMY (X)", &g->dbg.spawn, 0, 3, 1 };
     default:                return (Item){ "RESET VALUES (X)", 0, 0, 0, 0 };
     }
 }
@@ -198,6 +221,7 @@ void game_menu_line(int i, const Game *g, char *out, int n) {
     else if (i == DBG_HITBOXES || i == DBG_INFO) snprintf(v, sizeof(v), "%s", *it.v ? "ON" : "OFF");
     else if (i == DBG_SPEED) snprintf(v, sizeof(v), "1/%d", 1 << *it.v);
     else if (i == DBG_WALK) snprintf(v, sizeof(v), "%d.%d", *it.v / 10, *it.v % 10);
+    else if (i == DBG_SPAWN) snprintf(v, sizeof(v), "%s", k_spawn_name[*it.v]);
     else snprintf(v, sizeof(v), "%d", *it.v);
     snprintf(out, (size_t)n, "%-18s %s", it.name, v);
 }
@@ -217,6 +241,7 @@ static void menu(Game *g, unsigned pressed) {
     } else if (pressed & (PAD_CROSS | PAD_RIGHT)) {
         combat_tuning_reset();
     }
+    if (d->sel == DBG_SPAWN && (pressed & PAD_CROSS)) game_debug_spawn(g, k_spawn_kind[d->spawn]);
 }
 
 static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly);

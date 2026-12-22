@@ -25,9 +25,29 @@
 #define GS_SHOOT_MAX      260.0f
 #define GS_COOLDOWN_MIN   60        /* between bursts, plus up to GS_COOLDOWN_SPREAD */
 #define GS_COOLDOWN_SPREAD 60
-#define GS_WALL           28.0f
+#define GS_WALL           28.0f     /* this close to the arena edge it stops backing into it */
 #define DRONE_REACT       12        /* V19: a machine reacts faster */
-#define DRONE_PERIOD      90        /* spec 11: one shot every 90 frames, start to start */     /* this close to the arena edge it stops backing into it */
+#define DRONE_PERIOD      90        /* spec 11: one shot every 90 frames, start to start */
+
+/* Razor, the elite (spec 11; V20-V22) */
+#define RZ_REACT          12
+#define RZ_ATTACK_DIST    30.0f     /* katana reach is 34 E */
+#define RZ_NEAR           45.0f     /* without a token it circles closer than a punk */
+#define RZ_FAR            70.0f
+#define RZ_HEAVY_PCT      30
+#define RZ_COOLDOWN_MIN   40
+#define RZ_COOLDOWN_SPREAD 40
+#define RZ_READ_HITS      2         /* spec 11: after the second hit */
+#define RZ_READ_QUIET     60        /* ... in a row: a 60-frame gap forgets them */
+#define RZ_PARRY_PCT      30
+#define RZ_PARRY_REACH    50.0f
+#define RZ_GUARD_HOLD     14
+#define RZ_OD_WARN        30        /* spec 9: cyan glitch, 30 frames */
+#define RZ_OD_FRAMES      90        /* spec 11: overdrive 90 frames ... */
+#define RZ_OD_EVERY       1200      /* ... once per 20 s */
+#define RZ_OD_RANGE       150.0f
+#define RZ_OD_RETRY       120
+#define RZ_OD_FIRST       600       /* the first overdrive not before 10 s after it appears */
 
 static uint32_t rnd(AiBrain *b) {
     uint32_t x = b->rng ? b->rng : 1u;
@@ -41,10 +61,12 @@ void ai_add(Ai *ai, int actor, AiKind kind, uint32_t seed) {
     AiBrain *b = &ai->b[actor];
     memset(b, 0, sizeof(*b));
     b->kind = kind;
-    b->react = kind == AI_GUNSLINGER ? GS_REACT : kind == AI_DRONE ? DRONE_REACT : g_tune.punk_react;
+    b->react = kind == AI_GUNSLINGER ? GS_REACT : kind == AI_DRONE ? DRONE_REACT :
+               kind == AI_RAZOR ? RZ_REACT : g_tune.punk_react;
     b->rng = seed * 2654435761u + 1u;
     b->circle = (rnd(b) & 1) ? 1 : -1;
     b->think = (int32_t)(rnd(b) % AI_THINK) * FX_ONE;   /* spread the decisions over the frames */
+    if (kind == AI_RAZOR) b->od_cd = RZ_OD_FIRST * FX_ONE;
 }
 
 int ai_tokens_in_use(const Ai *ai) {
@@ -199,6 +221,128 @@ static void step_gunslinger(Ai *ai, const Combat *c, int i, Intent *out) {
     out->my = b->my;
 }
 
+int ai_razor_reading(const Ai *ai, int actor) {
+    const AiBrain *b = &ai->b[actor];
+    return b->kind == AI_RAZOR && b->hits_row >= RZ_READ_HITS;
+}
+int ai_od_warning(const Ai *ai, int actor) { return ai->b[actor].od_warn > 0; }
+
+static void press(Intent *o, unsigned bits) { o->pressed |= (uint16_t)bits; o->held |= (uint16_t)bits; }
+
+/* Razor uses exactly the player's katana, guard and overdrive: only the decisions are its own */
+static void step_razor(Ai *ai, const Combat *c, int i, Intent *out) {
+    AiBrain *b = &ai->b[i];
+    const Actor *a = &c->a[i];
+    const Actor *p = &c->a[ai->player];
+    float dx = p->x - a->x, dy = p->y - a->y, d = sqrtf(dx * dx + dy * dy);
+    float tx = dx, ty = dy;
+    norm(&tx, &ty);
+
+    /* what happened to it in the last step */
+    for (int k = 0; k < c->nev; k++) {
+        const CombatEvent *e = &c->ev[k];
+        if (e->type == EV_HIT && e->dst == i && e->src == ai->player) { b->hits_row++; b->quiet = 0; }
+        if ((e->type == EV_PARRY || e->type == EV_PERFECT_PARRY) && e->src == i) b->hits_row = 0;
+    }
+    b->quiet += a->time;
+    if (b->quiet >= RZ_READ_QUIET * FX_ONE) b->hits_row = 0;
+    if (b->cooldown > 0) b->cooldown -= a->time;
+    if (b->od_cd > 0) b->od_cd -= a->time;
+
+    if (a->act == ACT_STAGGER || a->act == ACT_RECOIL) {
+        if (b->token) give_back(b, STAGGER_COOLDOWN);
+        b->guard_left = 0;
+        if (b->od_warn > 0) { b->od_warn = 0; b->od_cd = RZ_OD_RETRY * FX_ONE; }
+        b->mx = b->my = 0;
+        out->mx = out->my = 0;
+        b->seen_act = p->act; b->seen_frame = p->frame;
+        return;
+    }
+
+    /* V22: announced overdrive, 90 own frames, once per 20 s */
+    if (a->od_active) {
+        b->od_left -= a->time;
+        if (b->od_left <= 0) press(out, IN_OVERDRIVE);
+    } else if (b->od_warn > 0) {
+        b->od_warn -= a->time;
+        if (b->od_warn <= 0) {
+            b->od_warn = 0;
+            press(out, IN_OVERDRIVE);
+            b->od_left = RZ_OD_FRAMES * FX_ONE;
+            b->od_cd = RZ_OD_EVERY * FX_ONE;
+        }
+    } else if (b->od_cd <= 0 && a->od >= 30 * FX_ONE && a->od_cooldown <= 0 && d < RZ_OD_RANGE && p->alive) {
+        b->od_warn = RZ_OD_WARN * FX_ONE;
+    }
+
+    /* V21: once reading, a newly started light of the player is parried 30 % of the time.
+     * It looks without the reaction delay here: the glowing blade is the warning. */
+    int new_act = p->act != b->seen_act || p->frame < b->seen_frame;
+    b->seen_act = p->act; b->seen_frame = p->frame;
+    if (new_act && (p->act == ACT_LIGHT1 || p->act == ACT_LIGHT2 || p->act == ACT_LIGHT3) &&
+        ai_razor_reading(ai, i) && d < RZ_PARRY_REACH && (a->act == ACT_IDLE || a->act == ACT_GUARD) &&
+        (int)(rnd(b) % 100u) < RZ_PARRY_PCT)
+        b->guard_left = RZ_GUARD_HOLD * FX_ONE;
+    if (b->guard_left > 0) {
+        b->guard_left -= a->time;
+        if (a->act != ACT_GUARD) out->pressed |= IN_GUARD;
+        out->held |= IN_GUARD;
+        out->mx = tx * 0.5f; out->my = ty * 0.5f;   /* V6: the guard faces the stick (above the 0.3 dead zone) */
+        return;
+    }
+
+    /* the running attack: chain lights up to the plan, then give the token back */
+    if (b->phase >= 1 && is_attack(a->act)) {
+        b->phase = 2;
+        const ActionDef *ad = &a->moves->act[a->act];
+        int lights = a->act == ACT_LIGHT1 ? 1 : a->act == ACT_LIGHT2 ? 2 : a->act == ACT_LIGHT3 ? 3 : 0;
+        if (lights && lights < b->plan && a->frame >= ad->startup + ad->active + a->moves->light_cancel)
+            press(&out[0], IN_LIGHT);
+        out->mx = tx * 0.4f; out->my = ty * 0.4f;
+        return;
+    } else if (b->phase == 2 || (b->phase == 1 && a->act == ACT_IDLE && b->think <= -AI_THINK * FX_ONE)) {
+        give_back(b, RZ_COOLDOWN_MIN + (int)(rnd(b) % RZ_COOLDOWN_SPREAD));
+        if ((rnd(b) % 100u) < 30) {                        /* step out after the chain */
+            press(out, IN_DASH);
+            b->mx = -tx; b->my = -ty;
+            out->mx = b->mx; out->my = b->my;
+            return;
+        }
+    }
+    if (b->phase == 1) { b->think -= a->time; out->mx = b->mx; out->my = b->my; return; }
+    if (a->act == ACT_DASH) { out->mx = b->mx; out->my = b->my; return; }
+
+    b->think -= a->time;
+    if (b->think > 0 || ai->frames <= (uint32_t)b->react) { out->mx = b->mx; out->my = b->my; return; }
+    b->think += AI_THINK * FX_ONE;
+    uint32_t k = (ai->frames - 1 - (uint32_t)b->react) % AI_HISTORY;
+    float sx = ai->hx[k] - a->x, sy = ai->hy[k] - a->y, sd = sqrtf(sx * sx + sy * sy);
+    norm(&sx, &sy);
+
+    if (!b->token && b->cooldown <= 0 && ai_tokens_in_use(ai) < g_tune.melee_tokens) b->token = 1;
+    float mx = 0, my = 0;
+    if (b->token) {
+        if (sd <= RZ_ATTACK_DIST && a->act == ACT_IDLE) {
+            int heavy = (int)(rnd(b) % 100u) < RZ_HEAVY_PCT;
+            b->plan = heavy ? -1 : 2 + (int)(rnd(b) & 1u);
+            press(out, heavy ? IN_HEAVY : IN_LIGHT);
+            if (heavy) out->held &= (uint16_t)~IN_HEAVY;   /* tap: an uncharged heavy */
+            b->phase = 1;
+            b->think = 0;
+            mx = sx * 0.5f; my = sy * 0.5f;
+        } else {
+            mx = sx; my = sy;
+        }
+    } else {
+        if (sd < RZ_NEAR) { mx = -sx; my = -sy; }
+        else if (sd > RZ_FAR) { mx = sx; my = sy; }
+        else { mx = -sy * (float)b->circle * 0.7f; my = sx * (float)b->circle * 0.7f; }
+    }
+    steer(c, i, &mx, &my);
+    b->mx = mx; b->my = my;
+    out->mx = mx; out->my = my;
+}
+
 void ai_step(Ai *ai, const Combat *c, Intent *out) {
     const Actor *p = &c->a[ai->player];
     ai->hx[ai->frames % AI_HISTORY] = p->x;
@@ -210,6 +354,7 @@ void ai_step(Ai *ai, const Combat *c, Intent *out) {
         const Actor *a = &c->a[i];
         if (b->kind == AI_NONE) continue;
         if (!a->alive) { if (b->token) give_back(b, 0); b->gun_token = 0; continue; }
+        if (b->kind == AI_RAZOR) { step_razor(ai, c, i, &out[i]); continue; }
 
         if (a->act == ACT_STAGGER || a->act == ACT_RECOIL) {
             if (b->token) give_back(b, STAGGER_COOLDOWN);

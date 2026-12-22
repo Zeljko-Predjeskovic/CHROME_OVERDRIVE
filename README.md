@@ -96,6 +96,17 @@ so slashes pass under it, but bullets hit it. Every 90 frames it aims with a red
 single shot, then sinks for 45 frames: that is the window for the katana. It has no poise. Parry
 two of its bullets (two pips under its health bar) and it staggers, drops and can be finished.
 
+## Build 9: Razor, the elite (Phase 1b)
+
+Razor (black chrome, red shoulder plates, katana) fights with exactly the player's katana, guard and
+overdrive. He attacks with 2-3 hit light chains or a heavy. Land two hits in a row and his blade
+glows: now he may parry your light attacks (30 %). Switch to heavy, dash or wait for the glow to
+fade. At most every 20 s (first after 10 s) a cyan glitch warns for 30 frames, then he goes into
+overdrive for 90 frames while you run at half speed. He appears in waves 6, 9, 12 ...
+
+Debug menu (Select): the new SPAWN ENEMY item picks Punk, Gunslinger, Drone or Razor with
+left/right; X puts it 100 E in front of you. No need to play through the waves to test an enemy.
+
 ## Test in PPSSPP
 
 ```bash

@@ -27,6 +27,7 @@
 #define C_PUNK      RGBA(255, 128, 48, 255)
 #define C_GUNSLINGER RGBA(215, 70, 70, 255)   /* same gang, redder; long coat and hat */
 #define C_DRONE     RGBA(150, 165, 190, 255)  /* Machine Division: steel */
+#define C_RAZOR     RGBA(70, 70, 100, 255)    /* the elite: black chrome */
 #define DRONE_HIGH  20.0f                     /* hover height out of blade reach, E */
 #define DRONE_LOWH  5.0f
 #define C_WHITE     RGBA(255, 255, 255, 255)
@@ -120,7 +121,7 @@ static void draw_shadow(const Actor *a) { gfx3d_disc(a->x, a->y, 0.5f, 10, RGBA(
 static uint32_t body_color(const Game *g, int i) {
     const Actor *a = &g->cb.a[i];
     uint32_t c = a->is_player ? C_PLAYER : g->ai.b[i].kind == AI_GUNSLINGER ? C_GUNSLINGER :
-                 a->hover ? C_DRONE : C_PUNK;
+                 a->hover ? C_DRONE : g->ai.b[i].kind == AI_RAZOR ? C_RAZOR : C_PUNK;
     if (a->act == ACT_STAGGER) c = col_mix(c, RGBA(120, 120, 130, 255), 0.55f);
     if (g->flash[i] > 0) c = C_WHITE;
     if (a->is_player && g->red_edge > 0 && (g->red_edge / 3) % 2) c = col_mix(c, C_RED, 0.6f);
@@ -144,10 +145,20 @@ static void draw_body(const Game *g, int i) {
         return;
     }
     int gun = !a->is_player && g->ai.b[i].kind == AI_GUNSLINGER;
-    float tall = a->is_player ? BODY_TALL + 2 : gun ? BODY_TALL + 3 : BODY_TALL;
+    int razor = !a->is_player && g->ai.b[i].kind == AI_RAZOR;
+    float tall = a->is_player ? BODY_TALL + 2 : gun || razor ? BODY_TALL + 3 : BODY_TALL;
     float w = gun ? BODY_W * 0.8f : BODY_W;   /* a slimmer, taller silhouette: readable at a glance */
     gfx3d_box(bx, by, 0, w, w * 0.8f, tall, c);
     gfx3d_box(bx, by, tall, HEAD, HEAD, HEAD, col_mix(c, C_WHITE, 0.25f));
+    if (razor) {   /* shoulder plates and a katana held low to the side */
+        gfx3d_box(bx, by, tall - 3, BODY_W + 4, BODY_W * 0.8f, 3, RGBA(200, 30, 60, 255));
+        float sx = -a->face_y, sy = a->face_x;
+        int reading = ai_razor_reading(&g->ai, i);
+        uint32_t blade = reading ? C_WHITE : RGBA(170, 180, 200, 255);
+        for (int k = 0; k < 4; k++)
+            gfx3d_box(bx + sx * 7 + a->face_x * (float)(3 + 4 * k), by + sy * 7 + a->face_y * (float)(3 + 4 * k),
+                      tall * 0.45f, 2, 2, 2, blade);
+    }
     if (gun) {
         gfx3d_box(bx, by, tall + HEAD, HEAD + 5, HEAD + 5, 1.5f, RGBA(40, 30, 40, 255));            /* hat brim */
         gfx3d_box(bx + a->face_x * 7, by + a->face_y * 7, tall * 0.6f, 3, 3, 3, RGBA(50, 50, 60, 255)); /* pistol */
@@ -160,7 +171,7 @@ static void draw_body(const Game *g, int i) {
 static void draw_ghosts(const Game *g, int i) {
     const Actor *a = &g->cb.a[i];
     uint32_t base = a->is_player ? C_PLAYER : g->ai.b[i].kind == AI_GUNSLINGER ? C_GUNSLINGER :
-                    a->hover ? C_DRONE : C_PUNK;
+                    a->hover ? C_DRONE : g->ai.b[i].kind == AI_RAZOR ? C_RAZOR : C_PUNK;
     for (int k = TRAIL_LEN - 1; k >= 0; k--) {
         const Ghost *t = &g->trail[i][k];
         if (t->age <= 0 || t->age > 12) continue;
@@ -438,6 +449,28 @@ static void draw_signals(const Game *g) {
         float pulse = 0.75f + 0.25f * sinf((float)a->frame * 0.9f);
         gfx_glow(sx, sy, (8 + 8 * grow) * pulse, col_a(c, 230));
         gfx_glow(sx, sy, 4, c);
+    }
+    /* Razor (spec 9, 11): a glowing blade while it reads light attacks; a cyan glitch before overdrive */
+    for (int i = 0; i < g->cb.n; i++) {
+        const Actor *a = &g->cb.a[i];
+        if (!a->alive || g->ai.b[i].kind != AI_RAZOR) continue;
+        float sx, sy;
+        if (ai_razor_reading(&g->ai, i)) {
+            gfx_project(a->x - a->face_y * 7 + a->face_x * 9, a->y + a->face_x * 7 + a->face_y * 9, 9, &sx, &sy);
+            float pulse = 0.7f + 0.3f * sinf((float)g->frame * 0.4f);
+            gfx_glow(sx, sy, 12 * pulse, col_a(C_YELLOW, 200));
+            gfx_glow(sx, sy, 5, C_WHITE);
+        }
+        if (ai_od_warning(&g->ai, i)) {
+            gfx_project(a->x, a->y, BODY_TALL * 0.6f, &sx, &sy);
+            uint32_t r = (uint32_t)g->frame * 2654435761u + (uint32_t)i * 40503u;
+            for (int k = 0; k < 5; k++) {   /* glitch slices jumping around the body */
+                r = r * 1664525u + 1013904223u;
+                float ox = (float)((r >> 8) % 29) - 14, oy = (float)((r >> 16) % 37) - 18;
+                gfx_rect(sx + ox - 6, sy + oy, 12 + (float)((r >> 24) % 10), 2, col_a(C_NEON_CYAN, 220));
+            }
+            gfx_glow(sx, sy, 22, col_a(C_NEON_CYAN, 90));
+        }
     }
     /* laser line of an aiming gun (9): thin while it follows, thick and blinking once frozen (V12) */
     for (int i = 0; i < g->cb.n; i++) {

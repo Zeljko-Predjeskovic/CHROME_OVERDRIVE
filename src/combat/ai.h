@@ -9,7 +9,7 @@
 #define AI_MELEE_TOKENS 2          /* spec default (10); the live value is g_tune.melee_tokens */
 #define AI_THINK       10          /* new decision every 10 frames */
 
-typedef enum { AI_NONE, AI_STREET_PUNK, AI_GUNSLINGER, AI_DRONE } AiKind;
+typedef enum { AI_NONE, AI_STREET_PUNK, AI_GUNSLINGER, AI_DRONE, AI_RAZOR } AiKind;
 #define AI_GUN_TOKENS 2           /* spec 10: at most 2 shoot at the same time */
 
 typedef struct {
@@ -19,6 +19,14 @@ typedef struct {
     int token;                     /* holds a melee token */
     int gun_token;                 /* holds one of the AI_GUN_TOKENS (Gunslinger) */
     int32_t dash_cd;               /* own time before the next evasive dash (Gunslinger) */
+    /* Razor (V20-V22) */
+    int plan;                      /* lights in this chain, or -1 for a heavy */
+    int hits_row;                  /* player hits taken without a 60-frame gap */
+    int32_t quiet;                 /* own time since the last of them */
+    int32_t guard_left;            /* own time it keeps holding a parry guard */
+    int32_t od_warn, od_left, od_cd;
+    ActionId seen_act;             /* the player's action at the last look, to notice a new one */
+    int seen_frame;
     int32_t cooldown;              /* own time before it may ask for a token again */
     int phase;                     /* 0 positioning, 1 attack pressed, 2 attack running */
     int circle;                    /* +1 / -1: which way it circles while waiting */
@@ -40,5 +48,7 @@ void ai_add(Ai *ai, int actor, AiKind kind, uint32_t seed);
 void ai_step(Ai *ai, const Combat *c, Intent *out);
 int  ai_tokens_in_use(const Ai *ai);
 int  ai_gun_tokens_in_use(const Ai *ai);
+int  ai_razor_reading(const Ai *ai, int actor);   /* Razor's blade glows: it may parry lights (V21) */
+int  ai_od_warning(const Ai *ai, int actor);      /* cyan glitch: overdrive in under 30 frames (spec 9) */
 
 #endif
