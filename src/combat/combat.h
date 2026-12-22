@@ -21,7 +21,9 @@
 enum {
     IN_LIGHT = 1 << 0, IN_HEAVY = 1 << 1, IN_DASH = 1 << 2, IN_GUARD = 1 << 3,
     IN_SHOOT = 1 << 4, IN_OVERDRIVE = 1 << 5, IN_HACK = 1 << 6, IN_SWITCH = 1 << 7,
+    IN_CYBER = 1 << 8,          /* cyberware 1, D-pad left (3.1; B16: arm blade lunge) */
 };
+#define CB_INTENT_BITS 9
 /* hack: which quickhack an IN_HACK press uploads (HackId, 0 = HACK_WEAPON_BLOCK);
  * hack_at: target actor + 1, 0 = the lock-on target (spec 6). The AI has no lock and names it. */
 typedef struct { uint16_t pressed, held; float mx, my; uint8_t hack; int8_t hack_at; } Intent;
@@ -39,6 +41,7 @@ typedef enum {
     ACT_IDLE, ACT_LIGHT1, ACT_LIGHT2, ACT_LIGHT3, ACT_HEAVY, ACT_HEAVY_COMBO, ACT_DASH_ATTACK,
     ACT_DASH, ACT_GUARD, ACT_GUARD_WHIFF, ACT_STAGGER, ACT_RECOIL, ACT_FINISHER, ACT_SHOOT,
     ACT_SWITCH,                          /* weapon switch (4.6) */
+    ACT_ARM_BLADE,                       /* B16: cyberware arm blade lunge; data g_arm_blade, not the moveset */
     ACT_COUNT
 } ActionId;
 
@@ -92,6 +95,7 @@ extern const GunDef g_shotgun;          /* B12, V38: pellets, close range, high 
 extern const Moveset g_katana;      /* player and Razor (spec 4.1) */
 extern const Moveset g_punk_knife;  /* Street Punk (spec 11) */
 extern const Moveset g_mono_hammer; /* B12, V35-V37: slow, super armor, charge levels, 360 slam */
+extern const ActionDef g_arm_blade; /* B16, V55: the Scythe arm lunge, the same for every carrier */
 
 /* ---- stat modifiers (B12, V44): the one place upgrades and cyberware change an actor's numbers.
  * Every field is a percent or a flat bonus ADDED to the base; all zero (what combat_add sets) means
@@ -104,10 +108,38 @@ extern const Moveset g_mono_hammer; /* B12, V35-V37: slow, super armor, charge l
  *   ram_max_bonus   added to the RAM maximum; read by the RAM owner (quickhack module), not by combat.c
  *   od_gain_pct     Overdrive gains from parry, dodge, kill and finisher, +% (not the passive regen)
  *   crit_pct_bonus  crit chance in percent points, added to the gun's; melee hits crit only with it */
+/* B16 (V46-V60): the rest of the upgrade and cyberware rules, again all zero = spec values:
+ *   od_drain_pct    Overdrive drain per second, +%
+ *   od_world_fx     world time factor (fixed, FX_ONE = 1.0) while THIS actor is in Overdrive;
+ *                   0 = spec 8.1's 0.25. With several actors in Overdrive the slowest world wins (V47)
+ *   ram_regen_pct   RAM regeneration speed, +% (+50 = 1 RAM per 80 instead of 120 frames)
+ *   armor_bonus     added to `armor` in the damage formula 5.3
+ *   mag_bonus       rounds added to the pistol's magazine; other guns pro rata (V48)
+ *   dash_bonus      dash charges on top of 2 (4.2)
+ *   parry_bonus     frames added to both parry windows (4.3: perfect 1..4+n, parry ..10+n)
+ *   parry_heal      HP a perfect parry heals with AMF_PARRY_HEAL (0 = CB_PARRY_HEAL)
+ *   finisher_ram    RAM on top of 5.5's +2
+ *   od_kill_bonus   Overdrive energy on top of 8.2's +10 for a kill while in Overdrive
+ *   trail_dmg       AMF_SHOCK_TRAIL damage (0 = CB_TRAIL_DMG)
+ *   flags           AMF_* rules this actor has */
+enum {
+    AMF_PARRY_HEAL     = 1u << 0,   /* perfect parry heals */
+    AMF_SHOCK_TRAIL    = 1u << 1,   /* dash leaves a damaging trail (V50) */
+    AMF_BULLET_REFLECT = 1u << 2,   /* parried projectiles fly back at the shooter (V51) */
+    AMF_HEAVY_WAVE     = 1u << 3,   /* a fully charged heavy sends a shock wave (V52) */
+    AMF_WEAKSPOTS      = 1u << 4,   /* hits on weak spots always crit (V53) */
+    AMF_ARM_BLADE      = 1u << 5,   /* IN_CYBER: arm blade lunge (V55) */
+};
+#define CB_PARRY_HEAL 5
+#define CB_TRAIL_DMG  8
 typedef struct {
     int16_t damage_pct, poise_dmg_pct, move_pct;
     int16_t max_hp_bonus, ram_max_bonus;
     int16_t od_gain_pct, crit_pct_bonus;
+    int16_t od_drain_pct, od_world_fx, ram_regen_pct;
+    int16_t armor_bonus, mag_bonus, dash_bonus, parry_bonus;
+    int16_t parry_heal, finisher_ram, od_kill_bonus, trail_dmg;
+    uint16_t flags;
 } ActorMods;
 
 /* ---- actors */
@@ -132,7 +164,7 @@ typedef struct {
     int hack_target, hack_paid;
     int32_t hack_t, hack_blind;          /* fixed: own time uploading / target out of sight */
     uint8_t hack_req, hack_req_at;       /* from the last IN_HACK press (Intent.hack, hack_at) */
-    int32_t gun_block, od_block, jammed; /* fixed own frames left: cannot shoot / no Overdrive / optics jammed */
+    /* B16: the hack effects are statuses now (ST_WEAPON_BLOCKED, ST_OD_BLOCKED, ST_OPTICS_JAMMED) */
 
     const Moveset *moves;                /* the active melee weapon: melee[melee_slot] */
     const Moveset *melee[2];             /* 4.6: two melee slots, slot 1 may be empty */
@@ -151,6 +183,12 @@ typedef struct {
     int dash_charges;
     int32_t dash_recharge;
     int dash_perfect;                    /* perfect dodge already counted this dash */
+    float trail_x0, trail_y0, trail_x1, trail_y1;   /* B16 shock trail: the last dash's path (V50) */
+    int32_t trail_left;                  /* fixed own frames the trail still burns, 0 = none */
+    uint32_t trail_hit;                  /* actors this trail already hit */
+    int32_t wave_left;                   /* fixed own frames of the shock wave ring (drawing only, V52) */
+    float wave_x, wave_y;
+    int32_t cyber_cd;                    /* fixed own frames until the arm blade is ready again (V55) */
     int finisher_target;
 
     int lock;                    /* lock-on target, -1 = none (4.5) */
@@ -167,7 +205,7 @@ typedef struct {
     int parry_count;
     int32_t hitstop;                     /* real frames left, fixed */
     int32_t time;                        /* this frame's time factor, fixed (spec 8.1) */
-    uint8_t buf_age[8];                  /* per intent bit: frames since press, 0 = none */
+    uint8_t buf_age[CB_INTENT_BITS];     /* per intent bit: frames since press, 0 = none */
     uint16_t held;
     float mx, my;
 } Actor;
@@ -199,6 +237,7 @@ typedef enum {
     EV_STATUS_ON,     /* src applied status `amount` to dst */
     EV_STATUS_OFF,    /* status `amount` on dst ran out */
     EV_STATUS_DMG,    /* DoT: dst lost `amount` HP, src = who applied it */
+    EV_HEAL,          /* B16: dst healed `amount` HP (perfect parry with AMF_PARRY_HEAL) */
     EV_COUNT
 } CombatEventType;
 typedef struct { CombatEventType type; int src, dst, amount; } CombatEvent;
@@ -209,6 +248,7 @@ typedef struct {
     float left;                          /* range left, E */
     const GunDef *gun;
     uint32_t passed;                     /* actors it already went through (dodged, invulnerable) */
+    int reflected;                       /* B16: parried back (AMF_BULLET_REFLECT); drawing tints it */
 } Projectile;
 
 typedef struct {
@@ -218,7 +258,7 @@ typedef struct {
     int32_t world_time;                  /* fixed */
     CombatEvent ev[CB_MAX_EVENTS];       /* this step's events (for effects and sound) */
     int nev;
-    int ev_total[24];                    /* all events since combat_init, per type */
+    int ev_total[EV_COUNT];              /* all events since combat_init, per type (sized by the enum) */
     Projectile p[CB_MAX_PROJ];
     uint32_t rng;                        /* crits; deterministic */
 } Combat;
@@ -256,6 +296,12 @@ void combat_equip_melee(Actor *a, int slot, const Moveset *m);  /* slot 0/1; NUL
 void combat_equip_gun(Actor *a, const GunDef *g);               /* full magazine; NULL = no gun */
 int  combat_charge_level(const Actor *a);   /* heavy charge: level 0..charge_levels (linear: 0 or 1 = full) */
 void combat_set_mods(Actor *a, const ActorMods *m);
+/* B16: values the modifiers change, for the HUD, the AI and tests */
+int  combat_mag(const Actor *a);            /* magazine of the gun in hand incl. mag_bonus, 0 = no gun */
+int  combat_dash_max(const Actor *a);       /* dash charges incl. dash_bonus */
+int  combat_perfect_end(const Actor *a);    /* last perfect parry frame of a guard (4.3 + parry_bonus) */
+int  combat_parry_end(const Actor *a);      /* last parry frame */
+int  combat_weak_spot(const Combat *c, int att, int def);   /* V53: def shows att a weak spot now */
 
 /* ---- status effects (status.h; B12). Returns 1 if the status was added or changed. */
 int  combat_apply_status(Combat *c, int actor, StatusId id, int src);

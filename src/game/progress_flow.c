@@ -38,13 +38,16 @@ static void message(Game *g, const char *text) { g->pf.msg = text; g->pf.msg_fra
 void pf_apply(Game *g) {
     ProgFlow *f = &g->pf;
     Actor *p = player(g);
+    /* rule flags not set by the progression (debug menu UPGRADE RULES) stay on */
+    uint16_t keep = (uint16_t)(p->mods.flags & ~f->flags_applied);
     progress_mods(&f->p, &f->mods);
-    progress_apply_mods(&f->mods, p);
-    /* R53: the game owns the RAM maximum (COMBAT_SPEC 5.1: 10); the bonus moves it, RAM is capped */
-    p->ram_max += f->mods.ram_max_bonus - f->ram_bonus_applied;
-    f->ram_bonus_applied = f->mods.ram_max_bonus;
-    if (p->ram_max < 1) p->ram_max = 1;
-    if (p->ram > p->ram_max) p->ram = p->ram_max;
+    progress_apply_mods(&f->mods, p);    /* B16: also RAM max, magazine and dash charges (R53) */
+    f->flags_applied = p->mods.flags;
+    if (keep & ~p->mods.flags) {
+        ActorMods m = p->mods;
+        m.flags |= keep;
+        combat_set_mods(p, &m);
+    }
 }
 
 void pf_run_start(Game *g) {

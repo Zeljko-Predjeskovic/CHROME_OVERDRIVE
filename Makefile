@@ -1,9 +1,9 @@
 TARGET = chrome
 OBJS   = src/main.o src/core/log.o src/core/log_file.o src/core/arena.o src/core/budget.o src/core/sleep_save.o src/core/framerate.o src/audio/synth.o src/audio/audio_psp.o \
-         src/combat/combat.o src/combat/movesets.o src/combat/ai.o src/combat/hack.o src/combat/status.o src/combat/weapons.o src/input.o \
+         src/combat/combat.o src/combat/movesets.o src/combat/ai.o src/combat/hack.o src/combat/status.o src/combat/weapons.o src/combat/rules.o src/input.o \
          src/gfx.o src/game/game.o src/game/draw.o src/game/bot.o src/game/stats.o \
          src/progress/progress.o src/progress/loot.o src/progress/cyberware.o src/progress/apply.o \
-         src/run/runmap.o src/run/meta.o src/game/run_flow.o src/game/draw_run.o src/game/progress_flow.o src/game/ui_progress.o src/core/meta_file.o
+         src/run/runmap.o src/run/meta.o src/game/run_flow.o src/game/draw_run.o src/game/draw_rules.o src/game/progress_flow.o src/game/ui_progress.o src/core/meta_file.o
 
 CFLAGS   = -Isrc -MMD -MP -O2 -G0 -Wall -Wextra -Wdouble-promotion -Wno-unused-parameter -std=gnu11 $(CFLAGS_EXTRA)
 CXXFLAGS = $(CFLAGS) -fno-exceptions -fno-rtti

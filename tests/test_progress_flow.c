@@ -315,6 +315,30 @@ TEST(pf_damage_upgrade_raises_hit_damage) {
     EXPECT_EQ(up, (base * 145 + 50) / 100);       /* +45 %, rounded like combat.c */
 }
 
+TEST(pf_mag_and_rule_upgrades_reach_the_actor_and_debug_rules_stay) {
+    fresh_run(16);
+    clear_room();
+    int mag = combat_mag(P());
+    PR()->stacks[UP_EXT_MAG] = 1;
+    PR()->stacks[UP_PARRY_HEAL] = 1;
+    pf_apply(&s_g);
+    EXPECT_EQ(combat_mag(P()), mag + 4);              /* B16 maps pistol_mag_bonus */
+    EXPECT(P()->mods.flags & AMF_PARRY_HEAL);
+    s_g.dbg.rules = 2;                               /* debug UPGRADE RULES: shock trail */
+    run_start(&s_g, 17);                             /* new_run sets the debug flag, run start applies progress */
+    EXPECT(P()->mods.flags & AMF_SHOCK_TRAIL);
+    EXPECT(!(P()->mods.flags & AMF_PARRY_HEAL));     /* the old run's upgrade is gone */
+    PR()->stacks[UP_PARRY_HEAL] = 1;
+    pf_apply(&s_g);
+    EXPECT(P()->mods.flags & AMF_SHOCK_TRAIL);       /* both now */
+    EXPECT(P()->mods.flags & AMF_PARRY_HEAL);
+    PR()->stacks[UP_PARRY_HEAL] = 0;
+    pf_apply(&s_g);
+    EXPECT(!(P()->mods.flags & AMF_PARRY_HEAL));
+    EXPECT(P()->mods.flags & AMF_SHOCK_TRAIL);
+    s_g.dbg.rules = 0;
+}
+
 /* ------------------------------------------------------------------ loot */
 
 TEST(pf_drops_lie_on_the_floor_and_are_collected) {

@@ -93,6 +93,18 @@ static void apply_loadout(Game *g) {
     if (p->gun != weapon_get(k_dbg_gun[g->dbg.gun])->gun) weapon_equip(p, k_dbg_gun[g->dbg.gun], 0);
 }
 
+/* B16 debug: switch the upgrade rules (COMBAT_SPEC 22) on the player; other modifiers stay */
+static const uint16_t k_dbg_rules[8] = { 0, AMF_PARRY_HEAL, AMF_SHOCK_TRAIL, AMF_BULLET_REFLECT, AMF_HEAVY_WAVE,
+                                         AMF_WEAKSPOTS, AMF_ARM_BLADE, 0x3F };
+static const char *const k_dbg_rules_name[8] = { "OFF", "PARRY HEAL", "SHOCK TRAIL", "BULLET REFLECT",
+                                                 "HEAVY WAVE", "WEAK SPOTS", "ARM BLADE", "ALL" };
+static void apply_debug_rules(Game *g) {
+    Actor *p = &g->cb.a[g->player];
+    ActorMods m = p->mods;
+    m.flags = k_dbg_rules[g->dbg.rules];
+    combat_set_mods(p, &m);
+}
+
 static void new_run(Game *g) {
     combat_init(&g->cb);
     g->player = combat_add(&g->cb, &g_katana, 0, PLAYER_HP, PLAYER_POISE, 0, 0);
@@ -103,6 +115,7 @@ static void new_run(Game *g) {
     p->hacks = HACK_BIT(HACK_WEAPON_BLOCK) | HACK_BIT(HACK_SHORT_CIRCUIT) | HACK_BIT(HACK_OD_BREAK);
     combat_give_gun(&g->cb, g->player, &g_pistol);   /* 4.4: the pistol is always on circle */
     apply_loadout(g);
+    if (g->dbg.rules) apply_debug_rules(g);
     ai_init(&g->ai, g->player);
     g->ai.bound = ARENA_HALF;
     g->kills = 0;
@@ -259,6 +272,7 @@ static Item item(Game *g, int i) {
     case DBG_GUN:           return (Item){ "GUN", &g->dbg.gun, 0, 1, 1 };
     case DBG_STATUS:        return (Item){ "STATUS ON LOCK (X)", &g->dbg.status, 0, ST_COUNT - 2, 1 };
     case DBG_MODE:          return (Item){ "MODE", &g->mode, GAME_MODE_WAVES, GAME_MODE_RUN, 1 };
+    case DBG_RULES:         return (Item){ "UPGRADE RULES", &g->dbg.rules, 0, 7, 1 };
     default:                return (Item){ "RESET VALUES (X)", 0, 0, 0, 0 };
     }
 }
@@ -275,6 +289,7 @@ void game_menu_line(int i, const Game *g, char *out, int n) {
     else if (i == DBG_GUN) snprintf(v, sizeof(v), "%s", weapon_get(k_dbg_gun[*it.v])->name);
     else if (i == DBG_STATUS) snprintf(v, sizeof(v), "%s", g_status[*it.v + 1].name);
     else if (i == DBG_MODE) snprintf(v, sizeof(v), "%s", *it.v == GAME_MODE_RUN ? "RUN" : "WAVES");
+    else if (i == DBG_RULES) snprintf(v, sizeof(v), "%s", k_dbg_rules_name[*it.v]);
     else snprintf(v, sizeof(v), "%d", *it.v);
     snprintf(out, (size_t)n, "%-18s %s", it.name, v);
 }
@@ -297,6 +312,7 @@ static void menu(Game *g, unsigned pressed) {
     }
     if (d->sel == DBG_SPAWN && (pressed & PAD_CROSS)) game_debug_spawn(g, k_spawn_kind[d->spawn]);
     if ((d->sel == DBG_MELEE2 || d->sel == DBG_GUN) && (pressed & (PAD_LEFT | PAD_RIGHT))) apply_loadout(g);
+    if (d->sel == DBG_RULES && (pressed & (PAD_LEFT | PAD_RIGHT))) apply_debug_rules(g);
     if (d->sel == DBG_STATUS && (pressed & PAD_CROSS)) {   /* on the lock target, without one on the player */
         int t = g->cb.a[g->player].lock;
         combat_apply_status(&g->cb, t >= 0 ? t : g->player, (StatusId)(d->status + 1), g->player);

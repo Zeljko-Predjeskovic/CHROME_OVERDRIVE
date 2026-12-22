@@ -435,7 +435,7 @@ TEST(enemy_hack_warns_at_least_60_frames) {
     EXPECT_EQ(events(EV_HACK_DONE), 0);
     step();
     EXPECT_EQ(events(EV_HACK_DONE), 1);
-    EXPECT(s_c.a[P].jammed > 0);
+    EXPECT(combat_status_left(&s_c.a[P], ST_OPTICS_JAMMED) > 0);
 }
 
 TEST(enemy_hack_dodging_does_not_help) {
@@ -453,7 +453,7 @@ TEST(enemy_hack_broken_by_hitting_the_hacker) {
     EXPECT_EQ(events(EV_HACK_ABORT), 1);
     steps(60);
     EXPECT_EQ(events(EV_HACK_DONE), 0);
-    EXPECT_EQ(s_c.a[P].jammed, 0);
+    EXPECT_EQ(combat_status_left(&s_c.a[P], ST_OPTICS_JAMMED), 0);
 }
 
 TEST(enemy_hack_broken_by_od_break_on_the_hacker) {
@@ -464,13 +464,13 @@ TEST(enemy_hack_broken_by_od_break_on_the_hacker) {
     EXPECT_EQ(events(EV_HACK_ABORT), 1);         /* the enemy's, broken by it */
     EXPECT_EQ(s_c.a[E].hack, HACK_NONE);
     steps(60);
-    EXPECT_EQ(s_c.a[P].jammed, 0);
+    EXPECT_EQ(combat_status_left(&s_c.a[P], ST_OPTICS_JAMMED), 0);
 }
 
 TEST(jammed_optics_lock_and_aim_help_off_for_180_frames) {
     enemy_hacks();
     steps(59);
-    EXPECT(s_c.a[P].jammed > 0);
+    EXPECT(combat_status_left(&s_c.a[P], ST_OPTICS_JAMMED) > 0);
     EXPECT_EQ(s_c.a[P].lock, -1);                /* the lock drops */
     EXPECT_EQ(combat_lock(&s_c, P), -1);         /* and R finds nothing */
     hack(P, HACK_WEAPON_BLOCK);                  /* no lock, no hack */
@@ -492,10 +492,10 @@ TEST(jammed_optics_lock_and_aim_help_off_for_180_frames) {
     EXPECT(fabsf(s_c.a[P].face_y - sinf(0.35f)) < 0.001f);
     /* 180 frames from the step it landed: frame 180 still jammed, then R locks again */
     steps(180 - 1 - 1 - 20 - 1 - 1);
-    EXPECT(s_c.a[P].jammed > 0);
+    EXPECT(combat_status_left(&s_c.a[P], ST_OPTICS_JAMMED) > 0);
     EXPECT_EQ(combat_lock(&s_c, P), -1);
     step();
-    EXPECT_EQ(s_c.a[P].jammed, 0);
+    EXPECT_EQ(combat_status_left(&s_c.a[P], ST_OPTICS_JAMMED), 0);
     EXPECT_EQ(combat_lock(&s_c, P), E);
 }
 
@@ -548,7 +548,7 @@ TEST(gunslinger_hacks_one_at_a_time_and_never_without_ram) {
         int up = 0;
         for (int i = 1; i < s_c.n; i++) up += s_c.a[i].hack != HACK_NONE;
         if (up > 1) { EXPECT(up <= 1); break; }
-        if (s_c.a[P].jammed > 0)                  /* no new upload while the player is jammed */
+        if (combat_status_left(&s_c.a[P], ST_OPTICS_JAMMED) > 0)                  /* no new upload while the player is jammed */
             for (int k = 0; k < s_c.nev; k++) EXPECT(s_c.ev[k].type != EV_HACK_START);
     }
     field(1, 0);
@@ -559,7 +559,8 @@ TEST(gunslinger_hacks_one_at_a_time_and_never_without_ram) {
 
 TEST(gunslinger_does_not_try_to_shoot_a_blocked_gun) {
     field(1, 0);
-    s_c.a[1].gun_block = 1000 * FX_ONE;
+    combat_apply_status(&s_c, 1, ST_WEAPON_BLOCKED, P);   /* B16: the block is a status; make it last */
+    for (int k = 0; k < CB_MAX_STATUS; k++) if (s_c.a[1].st[k].id == ST_WEAPON_BLOCKED) s_c.a[1].st[k].left = 1000 * FX_ONE;
     int tokens = 0;
     for (int s = 0; s < 600; s++) { tick(); tokens += ai_gun_tokens_in_use(&s_ai); }
     EXPECT_EQ(events(EV_SHOT), 0);

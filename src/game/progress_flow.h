@@ -22,7 +22,7 @@
 #define PF_SHOP_REACH     40.0f   /* R49: E from the merchant at which X opens the shop */
 #define PF_MERCHANT_X     0.0f
 #define PF_MERCHANT_Y     (-44.0f)
-#define PF_BASE_RAM       10      /* COMBAT_SPEC 5.1; ram_max = this + PlayerMods.ram_max_bonus (R53) */
+#define PF_BASE_RAM       10      /* COMBAT_SPEC 5.1; combat_set_mods adds ram_max_bonus (R53) */
 #define PF_MSG_FRAMES     60
 
 typedef enum { PF_NONE, PF_OFFER, PF_SHOP } PfScreen;
@@ -47,7 +47,7 @@ typedef struct {
 typedef struct {
     Progress p;
     PlayerMods mods;              /* last applied */
-    int ram_bonus_applied;        /* ram_max_bonus already added to the player's ram_max */
+    uint16_t flags_applied;       /* ActorMods.flags the progression set (debug flags are kept) */
     int screen;                   /* PfScreen */
     int sel;                      /* offer card / shop slot / implant row */
     int tab;                      /* PfTab */
