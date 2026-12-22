@@ -35,7 +35,7 @@ PadOut input_map(InputState *s, unsigned held, unsigned pressed, int lx, int ly,
 
     static const struct { unsigned pad; uint16_t in; } k_map[] = {
         { PAD_SQUARE, IN_LIGHT }, { PAD_TRIANGLE, IN_HEAVY }, { PAD_CROSS, IN_DASH },
-        { PAD_CIRCLE, IN_SHOOT },
+        { PAD_CIRCLE, IN_SHOOT }, { PAD_DOWN, IN_SWITCH },
     };
     for (unsigned i = 0; i < sizeof(k_map) / sizeof(k_map[0]); i++) {
         if (held & k_map[i].pad) o.intent.held |= k_map[i].in;

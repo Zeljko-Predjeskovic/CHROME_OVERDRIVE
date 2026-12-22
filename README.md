@@ -154,6 +154,28 @@ off for 180 frames ("OPTICS JAMMED"). One enemy hack at a time, at most every 10
 HUD: HP, RAM pips (cost of the chosen hack outlined), overdrive, dash charges and the chosen hack
 top left; bottom left two melee slots (katana, empty second slot) and the pistol with its rounds;
 upload ring over the target; small icons over enemies whose gun or overdrive is blocked.
+## Build 12: weapons and status effects (Phase 2)
+
+Down on the D-pad switches between two melee weapons (COMBAT_SPEC 4.6): the other weapon is in hand
+at once, the switch costs 8 frames, and it works from idle or any recovery (melee, shot, dash),
+never from startup or active frames. Circle stays the gun.
+
+- **Mono hammer** (2nd melee): slow two-hit chain, super armor on both heavies (also while
+  charging). Hold triangle for 3 charge levels (20/40/60 frames, "LV n" over the player): damage
+  30/40/50/60, and level 3 slams all around (64 E, 360°).
+- **Shotgun** (2nd gun): 6 pellets over 30°, 4 shells, range 110 E. Point blank all 6 hit and
+  stagger a Street Punk; at 55 E four hit, at 100 E two.
+- **Status effects as data** (`src/combat/status.h/.c`): BURN, SLOW, WEAPON_BLOCKED, OPTICS_JAMMED,
+  STUN, each a table row (duration in own frames, stacking rule, modifiers, DoT). Apply with
+  `combat_apply_status(c, actor, id, src)`.
+- **Stat modifiers** (`ActorMods` in `combat.h`, set with `combat_set_mods`): damage, poise damage,
+  move, max HP, RAM, overdrive gain, crit. All zero = the old rules exactly.
+- **Weapon registry** (`src/combat/weapons.h`): `weapon_get(id)`, names, `weapon_equip(actor, id,
+  slot)`; core calls `combat_equip_melee` / `combat_equip_gun`.
+
+The player starts with katana + pistol. Debug menu (Select): 2ND MELEE and GUN change the loadout
+(kept for the next run), STATUS ON LOCK + X puts a status on the lock target (or on you). The HUD
+shows the melee weapons, the gun and running statuses. Proposals V34–V45 in COMBAT_SPEC 21.
 
 ## Test in PPSSPP
 
