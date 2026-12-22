@@ -80,6 +80,7 @@ Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Zie
 - [ ] Ein vollständiges Stadtviertel (8–10 Module) mit eigener Pixel-Art, Licht, Regen
 - [ ] Fraktion Chrome Jackals: 4 Gegnertypen + ein Elite-Build-Generator
 - [ ] Pixel-Art-Pipeline: PNG-Sprites (Aseprite o. ä.) → Konverter auf dem Mac → T4/T8-Atlas
+  (Entscheidung 2026-12-22: kein vorgezogener Grafik-Test nach Phase 1b; Design und Assets beginnen erst hier.)
 - [ ] Chromeklinik (Cyberdoc), Waffenhändler, Black Market
 - [ ] Miniboss und Boss (Gang-Anführer, 2–3 Phasen)
 - [ ] Musik und Soundeffekte, HUD-Gestaltung nach den Konzeptbildern
