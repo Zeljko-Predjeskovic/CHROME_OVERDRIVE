@@ -1,6 +1,6 @@
 # CHROME//OVERDRIVE – Progressions-Spezifikation
 
-**Version 0.1** · 2026-12-22 · Status: Vorschläge, noch nicht freigegeben
+**Version 1.0** · 2026-12-22 · Status: **freigegeben** (R1–R20, R41–R55; R3 ersetzt durch R66 aus RUN_SPEC)
 
 Gehört zu GDD v0.3 (Abschnitte 1, 4, 5.3, 5.8) und COMBAT_SPEC 1.11. Beschreibt die Progression
 **innerhalb eines Runs** für Prototyp 2 (ROADMAP Phase 2, Punkte 3–5): Erfahrung und Levelaufstieg,
@@ -18,6 +18,7 @@ Markierungen wie im GDD: **[B]** bestätigt, **[V]** Vorschlag.
 | Version | Datum | Änderung |
 |---|---|---|
 | 0.1 | 2026-12-22 | Erste Fassung (Build 13): Regeln und Modul `src/progress/`, Vorschläge R1–R20 |
+| 1.0 | 2026-12-22 | R1–R20 und R41–R55 freigegeben, ohne Änderung (R3 gilt in der Fassung von R66) |
 
 ---
 
@@ -259,9 +260,9 @@ Ablauf im Spiel (für den Einbau):
    `progress_shop_close`. Medkit und RAM-Chip wendet das Spiel an.
 6. Nach jeder Änderung: `progress_mods(&p, &mods)` und auf den Actor übertragen.
 
-## 10. Vorschläge aus Build 13 (Progression), noch nicht freigegeben
+## 10. Festlegungen aus Build 13 (Progression), freigegeben 2026-12-22
 
-| ID | Frage | Vorschlag |
+| ID | Frage | Entscheidung |
 |---|---|---|
 | R1 | Wie viel Erfahrung gibt ein Kill? | Street Punk 10, Gunslinger 14, Wachdrohne 12, Razor 60 |
 | R2 | Gibt es Erfahrung für gutes Spielen? | Ja: Kill durch Finisher +5, perfekte Parade +2 (Können vor Werten, GDD 5.1) |
@@ -284,7 +285,7 @@ Ablauf im Spiel (für den Einbau):
 | R19 | Gibt es Obergrenzen? | Ja, nach Tabelle 7.2 (Schaden ×2, Laufen ×0,8–1,3, Verbrauch ≥ ×0,4, Krit +50 %, HP +100, Parier-Fenster +2) |
 | R20 | Wie wird der Run-Zustand gespeichert? | 64 Bytes mit Versionsbyte 1, Little Endian, inklusive der Zufallsströme; ungültige Daten werden abgelehnt, ohne den Zustand zu ändern |
 
-## 11. Vorschläge aus Build 15 (Einbau ins Spiel), noch nicht freigegeben
+## 11. Festlegungen aus Build 15 (Einbau ins Spiel), freigegeben 2026-12-22
 
 Build 15 (`B15-integrate`) baut das Modul in den Run-Modus ein: `src/game/progress_flow.c`
 (Logik, auf dem PC getestet), `src/game/ui_progress.c` (Graybox-Bildschirme). Erfahrung zählt nur,
@@ -295,7 +296,7 @@ Nach jeder Wahl, jedem Kauf, jedem Fund und jedem Ein- oder Ausbau werden `progr
 Hinweis zum Code: Die Waffen-Nummern des Moduls heißen jetzt `PW_KATANA`, `PW_PISTOL`,
 `PW_MELEE2`, `PW_RANGED2` (vorher `WPN_…`), weil `combat/weapons.h` dieselben Namen benutzt.
 
-| ID | Frage | Vorschlag |
+| ID | Frage | Entscheidung |
 |---|---|---|
 | R41 | Wo lebt der Fortschritt eines Runs? | Im Spielzustand; jeder Run beginnt mit einem frischen Fortschritt aus dem Seed des Runs. Tod oder neuer Run setzen Stufe, XP, Credits, Upgrades, Implantate und Waffen zurück. Nur im Run-Modus; der Wellen-Modus bleibt ohne Fortschritt |
 | R42 | Wann genau erscheint das Level-up-Angebot? | Wenn der Raum geräumt ist (Türen offen), kein Gegner lebt, der Spieler lebt und das seit 30 Frames so ist. Nie in der Pause zwischen zwei Wellen. Das Spiel steht, solange die Karten offen sind; schließen geht nur durch eine Wahl. Mehrere Aufstiege kommen direkt nacheinander |

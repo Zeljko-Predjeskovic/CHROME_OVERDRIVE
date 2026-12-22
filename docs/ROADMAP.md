@@ -56,29 +56,29 @@ Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Zie
 
 - [x] Pistole, Schießen auch mitten in einer Combo (B6; V8–V11 in COMBAT_SPEC 16 freigegeben)
 - [x] Overdrive mit Energie, Nachbilder, gegnerisches Overdrive mit Ankündigung (B10: alle Energieregeln aus 8.2 getestet, Nachbild jeden 4. Frame, Aktivierungs-Glitch; Ankündigung über Razor in B9)
-- [x] Ein Quickhack (Waffe blockieren) mit RAM und Upload-Zeit (B11; alle drei Hacks aus COMBAT_SPEC 6 und gegnerisches Hacken aus 7 gebaut; Vorschläge V24–V33 warten auf Freigabe)
+- [x] Ein Quickhack (Waffe blockieren) mit RAM und Upload-Zeit (B11; alle drei Hacks aus COMBAT_SPEC 6 und gegnerisches Hacken aus 7 gebaut; V24–V33 freigegeben)
 - [x] Fernkampfgegner Gunslinger (B7; V12–V15 in COMBAT_SPEC 17 freigegeben)
 - [x] einfacher Roboter: Wachdrohne (B8; V16–V19 in COMBAT_SPEC 18 freigegeben)
 - [x] Elitegegner mit Overdrive: Razor (B9; V20–V23 in COMBAT_SPEC 19 freigegeben); Debug-Menü kann jeden Gegner spawnen
-- [x] Einfaches HUD: HP, RAM, Overdrive, Waffe, Munition, Gegner-Lebensbalken (B11; Vorschläge V24–V33 warten auf Freigabe)
+- [x] Einfaches HUD: HP, RAM, Overdrive, Waffe, Munition, Gegner-Lebensbalken (B11; V24–V33 freigegeben)
 - **Gate:** Die Beispiel-Combo aus dem Master-Prompt (Hack → Overdrive → Dash → Katana → Wechsel →
   Schuss → Finisher) ist in einem Zug spielbar und fühlt sich wie **ein** System an.
 
 ## Phase 2 – Prototyp "Run" (6–8 Wochen)
 
-- [x] Waffenwechsel, 2. Nahkampf- und 2. Fernkampfwaffe (andere Spielweise, nicht nur andere Werte) (B12; Vorschläge V34–V45 warten auf Freigabe)
-- [x] Gemeinsames Fähigkeitssystem vollständig datengetrieben (Waffe, Fähigkeit, Statuseffekt als Daten) (B12; Vorschläge V34–V45 warten auf Freigabe)
-- [x] Erfahrungspunkte, Levelaufstieg mit 3 zufälligen Upgrades (8–12 Upgrades im Pool) (B13: Modul und Regeln; im Spiel ab B15; Vorschläge R1–R20 und R41–R55 warten auf Freigabe)
-- [x] Loot, Credits, ein einfacher Händler (B13: Modul und Regeln; im Spiel ab B15; Vorschläge R1–R20 und R41–R55 warten auf Freigabe)
-- [x] Cyberware: 3 Slots, Kapazität, 6 Implantate (B13: Modul und Regeln; im Spiel ab B15; Vorschläge R1–R20 und R41–R55 warten auf Freigabe)
-- [x] 4–6 verbundene Bereiche, zufällig verbunden (B14; Vorschläge R21–R40 warten auf Freigabe)
-- [x] Tod → Rückkehr zum Start, eine permanente Freischaltung (B14; Vorschläge R21–R40 warten auf Freigabe)
+- [x] Waffenwechsel, 2. Nahkampf- und 2. Fernkampfwaffe (andere Spielweise, nicht nur andere Werte) (B12; V34–V45 freigegeben)
+- [x] Gemeinsames Fähigkeitssystem vollständig datengetrieben (Waffe, Fähigkeit, Statuseffekt als Daten) (B12; V34–V45 freigegeben)
+- [x] Erfahrungspunkte, Levelaufstieg mit 3 zufälligen Upgrades (8–12 Upgrades im Pool) (B13: Modul und Regeln; im Spiel ab B15; R1–R20 und R41–R55 freigegeben)
+- [x] Loot, Credits, ein einfacher Händler (B13: Modul und Regeln; im Spiel ab B15; R1–R20 und R41–R55 freigegeben)
+- [x] Cyberware: 3 Slots, Kapazität, 6 Implantate (B13: Modul und Regeln; im Spiel ab B15; R1–R20 und R41–R55 freigegeben)
+- [x] 4–6 verbundene Bereiche, zufällig verbunden (B14; R21–R40 freigegeben)
+- [x] Tod → Rückkehr zum Start, eine permanente Freischaltung (B14; R21–R40 freigegeben)
 - **Gate:** Ein Run von 15–20 Minuten mit zwei deutlich verschiedenen Builds ist spielbar.
   (B15: Ersatz-Test `tests/test_run_gate.c` läuft ohne Stillstand; ein Bot-Run dauert heute erst etwa 0,7 Minuten.)
   (B17: Bot-Test mit zwei Builds, je 32 Runs: Nahkampf 18 gewonnen, Fernkampf 12 gewonnen, kein Stillstand.
   Gewonnene Runs dauern 9,2 bzw. 9,3 Minuten Bot-Zeit, geschätzt 16,9 bzw. 17,2 Minuten für einen Menschen
   (R56), mit 8,8 bzw. 9,2 Aufstiegen und 4–5 Käufen; die Builds enden deutlich verschieden. Vorschläge
-  R56–R70 warten auf Freigabe. **Offen:** das echte Gate, ein Mensch spielt 15–20 Minuten auf der PSP –
+  R56–R70 freigegeben. **Offen:** das echte Gate, ein Mensch spielt 15–20 Minuten auf der PSP –
   ein Hardware-Testspiel.)
 
 ## Phase 3 – Vertical Slice "Undercity" (3–4 Monate)

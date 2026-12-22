@@ -1,6 +1,6 @@
 # CHROME//OVERDRIVE – Combat-Spezifikation
 
-**Version 1.12** · 2026-12-22 · gehört zu GDD v0.3 · Status: **freigegeben** (F1–F6, V1–V23); Abschnitte 20–22 (V24–V60) sind Vorschläge aus den Builds 11, 12 und 16, noch nicht freigegeben
+**Version 1.13** · 2026-12-22 · gehört zu GDD v0.3 · Status: **freigegeben** (F1–F6, V1–V60)
 
 Diese Spezifikation beschreibt den Kampf von Prototyp 1a und 1b so genau, dass er ohne Rückfragen
 umgesetzt und getestet werden kann. Alle Zahlen sind **Startwerte** zum Ausprobieren auf der PSP; sie
@@ -25,6 +25,7 @@ Markierungen wie im GDD: **[B]** bestätigt, **[V]** Vorschlag, **[F]** frühere
 | 1.10 | 2026-12-22 | Abschnitt 19 neu: Lücken bei Razor (Build 9), Vorschläge V20–V23. Freigegebene Regeln unverändert |
 | 1.11 | 2026-12-22 | V20–V23 freigegeben, ohne Änderung |
 | 1.12 | 2026-12-22 | Abschnitte 20–22 neu: Quickhacks und HUD (V24–V33), Waffen und Statuseffekte (V34–V45), Regeln für Upgrades und Cyberware (V46–V60). Freigegebene Regeln unverändert |
+| 1.13 | 2026-12-22 | V24–V60 freigegeben, ohne Änderung; dazu Abschnitt 6 korrigiert: Upload im eigenen Overdrive viermal statt fünfmal schneller (V32) |
 
 ---
 
@@ -232,7 +233,7 @@ Hitstop friert nur die beiden Beteiligten ein, nicht die Welt.
 
 - Ziel ist das Lock-on-Ziel (ohne Lock-on: kein Hack, kurzer Hinweis).
 - **Upload:** Fortschrittsring über dem Ziel. Die Upload-Zeit läuft in der Zeit des Hackers, im eigenen
-  Overdrive also fünfmal schneller relativ zur Welt.
+  Overdrive also viermal schneller relativ zur Welt (korrigiert mit V32).
 - Upload bricht ab, wenn der Hacker einen Treffer mit Haltungsschaden nimmt oder das Ziel 30 Frames
   ohne Sichtlinie ist. Bereits bezahltes RAM geht zur Hälfte verloren.
 - Der Spieler kann sich während des Uploads bewegen und kämpfen (Hacks sind kein Stillstand).
@@ -456,13 +457,13 @@ Razor, ✕ setzt ihn 100 E vor den Spieler (an der Wand hinter ihn). Ein Spawn i
 erst bekämpft, bevor die nächste Welle kommt.
 
 
-## 20. Vorschläge aus Build 11 (Quickhacks, HUD), noch nicht freigegeben
+## 20. Festlegungen aus Build 11 (Quickhacks, HUD), freigegeben 2026-12-22
 
 Abschnitt 6 und 7 legen die Quickhacks fest; diese Punkte waren offen. Build 11 ist nach den
 Vorschlägen gebaut; alle haben Unit-Tests in `tests/test_hack.c`. Die Hacks gehören zum Kampf-Kern
 (`src/combat/hack.c`): Spieler und Gegner hacken mit denselben Regeln, denselben Feldern im Actor.
 
-| ID | Frage | Vorschlag |
+| ID | Frage | Entscheidung |
 |---|---|---|
 | V24 | Wie wählt man den Hack (3.1: "↑ Hack 1, ↑ halten 12 Frames = Auswahl 1–3")? | ↑ **antippen** lädt den gewählten Hack hoch (am Anfang Hack 1, "Waffe blockieren"). Der Hack geht beim **Loslassen** los, weil erst dann klar ist, ob man tippt oder hält. ↑ **12 Frames halten** öffnet die Auswahl (Liste unter der Leiste oben links, das Spiel läuft weiter); ← / → wählt Hack 1–3 (läuft im Kreis), Loslassen lädt den gewählten hoch. Die Wahl bleibt für das nächste Antippen. ← / → wirken nur, solange die Auswahl offen ist (später Cyberware) |
 | V25 | Wann wird RAM bezahlt, und was geht nicht? | Beim Start des Uploads, ganz. Kein Start und ein kurzer Hinweis (Banner + Ton) bei: kein Lock-on-Ziel ("NO TARGET"), zu wenig RAM ("NO RAM"), schon ein Upload unterwegs ("UPLOAD RUNNING"; immer nur ein Upload pro Figur). Im Stagger und während der Erstarrung startet kein Hack (der Druck wartet die üblichen 8 Frames). Der Upload behält sein Ziel, auch wenn der Lock wechselt oder endet. Der Druck-Frame ist Upload-Frame 1. Im Hitstop (Zeit 0) steht der Upload still |
@@ -478,7 +479,7 @@ Vorschlägen gebaut; alle haben Unit-Tests in `tests/test_hack.c`. Die Hacks geh
 Töne (keine Regel, Platzhalter aus dem Synthesizer): Upload startet (kurzer steigender Ton), Upload
 fertig (heller Ton), Abbruch oder kein Hack (fallender Ton), gegnerischer Hack auf den Spieler
 (Warnton). Ereignisse `EV_HACK_START`, `EV_HACK_DONE`, `EV_HACK_ABORT`, `EV_HACK_FAIL`.
-## 21. Vorschläge aus Build 12 (Waffen, Fähigkeitssystem), noch nicht freigegeben
+## 21. Festlegungen aus Build 12 (Waffen, Fähigkeitssystem), freigegeben 2026-12-22
 
 Abschnitt 4.6 legt fest: ↓ wechselt zwischen zwei Nahkampfwaffen, die Pistole bleibt auf ○, der
 Wechsel dauert 8 Frames und geht aus jeder Erholung. Build 12 baut das, dazu eine zweite Nahkampf-
@@ -488,7 +489,7 @@ Statuseffekte (Tabelle `g_status` in `src/combat/status.c`) und Werte-Modifikato
 Kampf genau wie vorher (Test mit festen Prüfsummen). Tests in `tests/test_weapons.c`,
 `tests/test_status.c` und `tests/test_weapons_golden.c`.
 
-| ID | Frage | Vorschlag |
+| ID | Frage | Entscheidung |
 |---|---|---|
 | V34 | Wie läuft der Waffenwechsel genau? | Die andere Waffe ist sofort in der Hand; die 8 eigenen Frames sind der Preis, in ihnen startet keine andere Aktion (Drücke bleiben 8 Frames im Puffer). Gehen geht dabei mit voller Geschwindigkeit. Möglich aus Leerlauf, aus jeder Erholung eines Nahkampfangriffs (ab Erholungs-Frame 1), aus der Erholung eines Schusses (nach der letzten Kugel) und aus der Erholung des Dash (Frame 15–20). Nicht aus Anlauf, Aktiv, Guard, Fehlparade, Rückstoß, Stagger, Finisher. Priorität: nach Schießen (Guard > Dash > Finisher > Schwer > Leicht > Schießen > Wechsel). Die Combo und das Waffen-Weben enden beim Wechsel. Ohne zweite Waffe tut ↓ nichts |
 | V35 | Was ist die zweite Nahkampfwaffe? | **Mono-Hammer**: langsam und verpflichtend, dafür unbeirrbar. Leicht 1: 10/4/20, 18 Schaden, 18 Haltung, 38 E / 150°; Leicht 2: 12/4/26, 22 / 24, 40 E / 180° (Kette aus 2 Schlägen, Leicht 2 ab Erholung 8); Schwer: 22/6/30, 30 / 45, 44 E / 140°, Rückstoß 20; Schwer aus der Kette: 16/6/30, 34 / 50; Dash-Angriff: 6/5/22, 16 / 20. Dash, Guard und Finisher wie beim Katana |
@@ -508,7 +509,7 @@ wählt einen Effekt, ✕ gibt ihn dem Lock-on-Ziel (ohne Lock-on dem Spieler). H
 Waffe in der Hand (blinkt beim Wechsel), daneben grau die zweite, darunter die Fernkampfwaffe; laufende
 Effekte des Spielers stehen unter dem Panel, der erste Effekt eines Gegners über seinen Balken.
 
-## 22. Vorschläge aus Build 16 (Regeln für Upgrades und Cyberware), noch nicht freigegeben
+## 22. Festlegungen aus Build 16 (Regeln für Upgrades und Cyberware), freigegeben 2026-12-22
 
 Das Fortschritts-Modul (`docs/PROGRESSION_SPEC.md`, Abschnitt 7) liefert alle Upgrades und Implantate
 als eine Struktur `PlayerMods`. Build 16 lässt jedes Feld und jedes Flag im Kampf-Kern wirken: Die
@@ -518,7 +519,7 @@ Prüfsummen in `tests/test_weapons_golden.c` sind unverändert). Tests in `tests
 Außerdem laufen die Wirkungen der Quickhacks jetzt über die Statuseffekte aus Abschnitt 21: Es gibt
 nur noch **einen** Mechanismus für "Waffe blockiert", "Optik gestört" und "Overdrive gesperrt".
 
-| ID | Frage | Vorschlag |
+| ID | Frage | Entscheidung |
 |---|---|---|
 | V46 | Wie wirken Overdrive-Verbrauch und Blutrausch? | Der Verbrauch aus 8.2 (40 pro Sekunde) ändert sich um den Prozentwert und wird auf ganze Punkte pro Sekunde gerundet: Kühlkreislauf −20 % = 32, zweimal = 24, Phantom +25 % = 50, beides zusammen −15 % = 34. Untergrenze ×0,4 (R19). **Blutrausch**: Ein Kill, während der Killer selbst im Overdrive ist, gibt zusätzlich zu den +10 noch +10 pro Stufe. Wie alle Gewinne zählt auch dieser für den Overdrive-Gewinn-Modifikator (V44) |
 | V47 | Was gilt mit Phantom (Welt 0,15) und zwei Overdrives? | Jede Figur im Overdrive bringt ihren eigenen Weltfaktor mit (normal 0,25, Phantom 0,15). Sind mehrere im Overdrive, gilt der **langsamste** Weltfaktor für den Rest der Welt und für die Projektile. Wer im Overdrive ist, läuft wie bisher mit 1,0 (8.1). Die Asymmetrie F1 bleibt unverändert: Ist der Spieler nicht im Overdrive, aber ein Gegner, läuft der Spieler mit 0,5, egal welchen Weltfaktor der Gegner mitbringt |

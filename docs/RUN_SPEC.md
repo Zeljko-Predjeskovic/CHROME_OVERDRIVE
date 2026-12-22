@@ -1,12 +1,19 @@
 # CHROME//OVERDRIVE – Run-Spezifikation (Phase 2)
 
-**Version 0.1** · 2026-12-22 · Status: Vorschläge, noch nicht freigegeben
+**Version 1.0** · 2026-12-22 · Status: **freigegeben** (R21–R40, R56–R70; wo R56–R70 ältere Werte ersetzen, gilt der neue Wert)
 
 Diese Spezifikation beschreibt den Run-Prototyp aus Phase 2 der ROADMAP: "4–6 verbundene Bereiche,
 zufällig verbunden" und "Tod → Rückkehr zum Start, eine permanente Freischaltung". Gebaut ist alles
 in Build 14 (`B14-run`). Alle Zahlen sind Startwerte; jede Lücke ist als Vorschlag R21–R40 in
-Abschnitt 11 aufgeführt und wartet auf deine Freigabe. Freigegebene Regeln aus GDD und
-COMBAT_SPEC bleiben unverändert.
+Abschnitt 11 aufgeführt, das Tempo (R56–R70) in Abschnitt 12; alle sind seit 2026-12-22 freigegeben.
+Freigegebene Regeln aus GDD und COMBAT_SPEC bleiben unverändert.
+
+## Versionsverlauf
+
+| Version | Datum | Änderung |
+|---|---|---|
+| 0.1 | 2026-12-22 | Erste Fassung (Build 14), Vorschläge R21–R40; Build 17 ergänzt R56–R70 |
+| 1.0 | 2026-12-22 | R21–R40 und R56–R70 freigegeben, ohne Änderung |
 
 ## 1. Zweck und Grundidee
 
@@ -127,9 +134,9 @@ Ab Build 17: `tests/test_pacing.c` (Stufen, Wellen pro Bereich, Razors, Budgets 
 Stufe, Heilung beim Räumen, Gegner pro Run, Bot-Builds und Bot-Route) und `tests/test_run_gate.c`
 (ganze Runs mit zwei Builds, siehe 12.3).
 
-## 11. Vorschläge aus B14-run, noch nicht freigegeben
+## 11. Festlegungen aus Build 14 (Run), freigegeben 2026-12-22
 
-| ID | Frage | Vorschlag |
+| ID | Frage | Entscheidung |
 |---|---|---|
 | R21 | Wie viele Räume hat ein Prototyp-Run? | 4–6, gleich häufig. Die 8–12 Module pro Ebene aus GDD 4 kommen mit dem Vertical Slice. |
 | R22 | Wie wird der Graph gebaut? | In Schichten nach Tiefe; mindestens eine Schicht mit 2 Räumen; Verbindungen nur zwischen Nachbarschichten; 2 → 2 gerade plus mit 50 % eine Querverbindung. Ergebnis: immer 2 oder 3 Wege zum Ausgang. |
@@ -152,7 +159,7 @@ Stufe, Heilung beim Räumen, Gegner pro Run, Bot-Builds und Bot-Route) und `test
 | R39 | Welcher Modus läuft? | Auf der PSP der Run-Modus; Debug-Menü MODE schaltet auf die endlosen Wellen um und zurück. `game_init` bleibt im Wellen-Modus für Tests und Autotest. |
 | R40 | Was macht der Shop-Raum heute? | Keine Gegner, Türen sofort offen, Platzhalter-Händler in der Mitte. `run_on_enter_shop()` ist der Haken für das Shop-Modul. |
 
-## 12. Vorschläge aus Build 17 (Tempo des Runs), noch nicht freigegeben
+## 12. Festlegungen aus Build 17 (Tempo des Runs), freigegeben 2026-12-22
 
 Bis Build 16 war ein Run viel zu kurz: Der Bot brauchte im Mittel 0,7 Minuten für 3,4 Räume und stieg
 2,1-mal auf. Das Phase-2-Gate verlangt aber einen Run von 15–20 Minuten mit zwei deutlich verschiedenen
@@ -233,7 +240,7 @@ Hardware-Testspiel und steht noch aus.
 
 ### 12.4 Vorschläge
 
-| ID | Frage | Vorschlag |
+| ID | Frage | Entscheidung |
 |---|---|---|
 | R56 | Wie lang ist ein Run, und wie wird Bot-Zeit zu Menschen-Zeit? | Ziel 15–20 min Menschen-Zeit. Menschen-Zeit = 1,7 × Bot-Zeit + 5 s pro Angebot + 30 s pro Händler (Faktor aus dem B5-Testspiel, 6,1 s gegen 3,5 s pro Punk). Bot-Band 7–11 min im Mittel gewonnener Runs. Neu messen nach dem ersten ganzen Run auf der PSP. |
 | R57 | Wie steigt die Schwierigkeit? | Stufe 0–4 aus der relativen Tiefe: `(4 × Tiefe + Ausgangstiefe / 2) / Ausgangstiefe`. Ersetzt die Tiefe als Maß in R30. |
