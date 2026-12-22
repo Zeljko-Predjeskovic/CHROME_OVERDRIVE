@@ -1,7 +1,8 @@
 TARGET = chrome
 OBJS   = src/main.o src/core/log.o src/core/log_file.o src/core/arena.o src/core/budget.o src/core/sleep_save.o src/core/framerate.o src/audio/synth.o src/audio/audio_psp.o \
          src/combat/combat.o src/combat/movesets.o src/combat/ai.o src/input.o \
-         src/gfx.o src/game/game.o src/game/draw.o src/game/bot.o src/game/stats.o
+         src/gfx.o src/game/game.o src/game/draw.o src/game/bot.o src/game/stats.o \
+         src/progress/progress.o src/progress/loot.o src/progress/cyberware.o
 
 CFLAGS   = -Isrc -MMD -MP -O2 -G0 -Wall -Wextra -Wdouble-promotion -Wno-unused-parameter -std=gnu11 $(CFLAGS_EXTRA)
 CXXFLAGS = $(CFLAGS) -fno-exceptions -fno-rtti
@@ -28,7 +29,7 @@ endif
 
 # ---- native unit tests: everything under test is pure C (combat rules, core utilities)
 HOSTCC ?= cc
-TEST_SRC = $(wildcard tests/*.c) $(wildcard src/combat/*.c) src/input.c src/game/game.c src/game/bot.c src/game/stats.c src/core/log.c src/core/arena.c src/core/budget.c src/core/sleep_save.c src/core/framerate.c src/audio/synth.c
+TEST_SRC = $(wildcard tests/*.c) $(wildcard src/combat/*.c) $(wildcard src/progress/*.c) src/input.c src/game/game.c src/game/bot.c src/game/stats.c src/core/log.c src/core/arena.c src/core/budget.c src/core/sleep_save.c src/core/framerate.c src/audio/synth.c
 .PHONY: test sounds
 test:
 	@mkdir -p build

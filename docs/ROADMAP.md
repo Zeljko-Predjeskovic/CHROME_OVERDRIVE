@@ -68,9 +68,9 @@ Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Zie
 
 - [ ] Waffenwechsel, 2. Nahkampf- und 2. Fernkampfwaffe (andere Spielweise, nicht nur andere Werte)
 - [ ] Gemeinsames Fähigkeitssystem vollständig datengetrieben (Waffe, Fähigkeit, Statuseffekt als Daten)
-- [ ] Erfahrungspunkte, Levelaufstieg mit 3 zufälligen Upgrades (8–12 Upgrades im Pool)
-- [ ] Loot, Credits, ein einfacher Händler
-- [ ] Cyberware: 3 Slots, Kapazität, 6 Implantate
+- [x] Erfahrungspunkte, Levelaufstieg mit 3 zufälligen Upgrades (8–12 Upgrades im Pool) (B13: Modul und Regeln; Einbau ins Spiel folgt; Vorschläge R1–R20 warten auf Freigabe)
+- [x] Loot, Credits, ein einfacher Händler (B13: Modul und Regeln; Einbau ins Spiel folgt; Vorschläge R1–R20 warten auf Freigabe)
+- [x] Cyberware: 3 Slots, Kapazität, 6 Implantate (B13: Modul und Regeln; Einbau ins Spiel folgt; Vorschläge R1–R20 warten auf Freigabe)
 - [ ] 4–6 verbundene Bereiche, zufällig verbunden
 - [ ] Tod → Rückkehr zum Start, eine permanente Freischaltung
 - **Gate:** Ein Run von 15–20 Minuten mit zwei deutlich verschiedenen Builds ist spielbar.
