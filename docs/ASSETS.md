@@ -1,6 +1,6 @@
 # CHROME//OVERDRIVE – Asset-Liste für Phase 3 (Vertical Slice "Undercity")
 
-**Version 0.1** · 2026-12-22 · Status: **Vorschläge, noch nicht freigegeben** (A1–A14)
+**Version 1.0** · 2026-12-22 · Status: **freigegeben** (A1–A14)
 
 Diese Liste sagt, welche Grafiken wir für den Vertical Slice brauchen, in welcher Größe, in welchem
 Format, und wie du sie bei ChatGPT anfragst. Freigegebene Regeln aus GDD, COMBAT_SPEC, PROGRESSION_SPEC
@@ -11,6 +11,7 @@ und RUN_SPEC gelten unverändert; vor allem die Signalfarben aus COMBAT_SPEC 9.
 | Version | Datum | Änderung |
 |---|---|---|
 | 0.1 | 2026-12-22 | Erste Fassung: Größen aus dem laufenden Spiel abgeleitet, Liste, Prompt-Vorlagen |
+| 1.0 | 2026-12-22 | A1–A14 freigegeben, ohne Änderung |
 
 ---
 
@@ -390,9 +391,9 @@ assets/src/<gruppe>/<name>.png                    Einzelbild oder Referenz
   in Graffiti oder auf Leuchtschildern ("KAZE CORP." im Konzeptbild ist erfunden; so soll es bleiben).
 - Prüfe vor einer Veröffentlichung die aktuellen Nutzungsbedingungen von OpenAI für erzeugte Bilder.
 
-## 9. Vorschläge
+## 9. Festlegungen, freigegeben 2026-12-22
 
-| ID | Frage | Vorschlag |
+| ID | Frage | Entscheidung |
 |---|---|---|
 | A1 | Welche Endgrößen? | Zellen 64 × 64 für Figuren (Figur 44–48 Pixel), Elite bis 52, Drohne 48 × 48, Miniboss und Boss 128 × 128 |
 | A2 | Wie viele Richtungen? | 5 gezeichnet (S, SO, O, NO, N), 3 gespiegelt; eine Richtung pro Anfrage |
