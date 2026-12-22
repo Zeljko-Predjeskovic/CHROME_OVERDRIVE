@@ -258,7 +258,7 @@ typedef struct {
     int32_t world_time;                  /* fixed */
     CombatEvent ev[CB_MAX_EVENTS];       /* this step's events (for effects and sound) */
     int nev;
-    int ev_total[24];                    /* all events since combat_init, per type */
+    int ev_total[EV_COUNT];              /* all events since combat_init, per type (sized by the enum) */
     Projectile p[CB_MAX_PROJ];
     uint32_t rng;                        /* crits; deterministic */
 } Combat;
