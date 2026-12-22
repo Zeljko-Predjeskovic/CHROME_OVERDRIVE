@@ -1,6 +1,6 @@
 # CHROME//OVERDRIVE – Combat-Spezifikation
 
-**Version 1.11** · 2026-12-22 · gehört zu GDD v0.3 · Status: **freigegeben** (F1–F6, V1–V23)
+**Version 1.12** · 2026-12-22 · gehört zu GDD v0.3 · Status: **freigegeben** (F1–F6, V1–V23); Abschnitte 20–22 (V24–V60) sind Vorschläge aus den Builds 11, 12 und 16, noch nicht freigegeben
 
 Diese Spezifikation beschreibt den Kampf von Prototyp 1a und 1b so genau, dass er ohne Rückfragen
 umgesetzt und getestet werden kann. Alle Zahlen sind **Startwerte** zum Ausprobieren auf der PSP; sie
@@ -24,6 +24,7 @@ Markierungen wie im GDD: **[B]** bestätigt, **[V]** Vorschlag, **[F]** frühere
 | 1.9 | 2026-12-22 | V16–V19 freigegeben, ohne Änderung |
 | 1.10 | 2026-12-22 | Abschnitt 19 neu: Lücken bei Razor (Build 9), Vorschläge V20–V23. Freigegebene Regeln unverändert |
 | 1.11 | 2026-12-22 | V20–V23 freigegeben, ohne Änderung |
+| 1.12 | 2026-12-22 | Abschnitte 20–22 neu: Quickhacks und HUD (V24–V33), Waffen und Statuseffekte (V34–V45), Regeln für Upgrades und Cyberware (V46–V60). Freigegebene Regeln unverändert |
 
 ---
 
