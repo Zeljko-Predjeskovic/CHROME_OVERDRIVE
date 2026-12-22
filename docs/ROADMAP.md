@@ -54,7 +54,7 @@ Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Zie
 
 ## Phase 1b – Prototyp "Werkzeugkasten" (4–5 Wochen)
 
-- [x] Pistole, Schießen auch mitten in einer Combo (B6; Vorschläge V8–V11 in COMBAT_SPEC 16 warten auf Freigabe)
+- [x] Pistole, Schießen auch mitten in einer Combo (B6; V8–V11 in COMBAT_SPEC 16 freigegeben)
 - [ ] Overdrive mit Energie, Nachbilder, gegnerisches Overdrive mit Ankündigung
 - [ ] Ein Quickhack (Waffe blockieren) mit RAM und Upload-Zeit
 - [ ] Fernkampfgegner (Gunslinger), einfacher Roboter (Drohne), Elitegegner mit Overdrive
