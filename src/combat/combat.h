@@ -21,7 +21,17 @@ enum {
     IN_LIGHT = 1 << 0, IN_HEAVY = 1 << 1, IN_DASH = 1 << 2, IN_GUARD = 1 << 3,
     IN_SHOOT = 1 << 4, IN_OVERDRIVE = 1 << 5, IN_HACK = 1 << 6,
 };
-typedef struct { uint16_t pressed, held; float mx, my; } Intent;
+/* hack: which quickhack an IN_HACK press uploads (HackId, 0 = HACK_WEAPON_BLOCK);
+ * hack_at: target actor + 1, 0 = the lock-on target (spec 6). The AI has no lock and names it. */
+typedef struct { uint16_t pressed, held; float mx, my; uint8_t hack; int8_t hack_at; } Intent;
+
+/* ---- quickhacks (spec 6, 7): src/combat/hack.c. Same rules for the player and every enemy. */
+typedef enum { HACK_NONE, HACK_WEAPON_BLOCK, HACK_SHORT_CIRCUIT, HACK_OD_BREAK, HACK_OPTICS, HACK_COUNT } HackId;
+typedef struct { const char *name; int ram, upload; } HackDef;   /* upload in the hacker's own frames */
+extern const HackDef g_hacks[HACK_COUNT];
+#define HACK_BIT(h) (1u << (h))
+/* EV_HACK_FAIL amount: why nothing started */
+enum { HACK_FAIL_NO_TARGET = 1, HACK_FAIL_NO_RAM, HACK_FAIL_BUSY, HACK_FAIL_UNKNOWN };
 
 /* ---- actions */
 typedef enum {
@@ -82,7 +92,15 @@ typedef struct {
     int od_active;
     int32_t od_invuln;                   /* fixed: activation frames left (invulnerable) */
     int32_t od_frac;                     /* sixtieths of a fixed unit not yet added or drained */
-    int ram;
+    int ram, ram_max;                    /* quickhack memory (5.1, 6) */
+    int32_t ram_regen;                   /* fixed: own time toward the next RAM point */
+    unsigned hacks;                      /* HACK_BIT of every hack it knows */
+    int machine;                         /* drones, turrets: Short Circuit hits twice as hard */
+    HackId hack;                         /* upload running, HACK_NONE = none */
+    int hack_target, hack_paid;
+    int32_t hack_t, hack_blind;          /* fixed: own time uploading / target out of sight */
+    uint8_t hack_req, hack_req_at;       /* from the last IN_HACK press (Intent.hack, hack_at) */
+    int32_t gun_block, od_block, jammed; /* fixed own frames left: cannot shoot / no Overdrive / optics jammed */
 
     const Moveset *moves;
     ActionId act;
@@ -139,7 +157,9 @@ void combat_tuning_reset(void);
 typedef enum {
     EV_HIT, EV_BLOCK, EV_PARRY, EV_PERFECT_PARRY, EV_DODGE, EV_PERFECT_DODGE, EV_STAGGER,
     EV_INTERRUPT, EV_FINISHER, EV_DEATH, EV_OVERDRIVE_ON, EV_OVERDRIVE_OFF, EV_GUARD_BREAK,
-    EV_SHOT, EV_RELOAD, EV_COUNT
+    EV_SHOT, EV_RELOAD,
+    EV_HACK_START, EV_HACK_DONE, EV_HACK_ABORT, EV_HACK_FAIL,   /* src hacker, dst target; amount: hack / hack / RAM back / reason */
+    EV_COUNT
 } CombatEventType;
 typedef struct { CombatEventType type; int src, dst, amount; } CombatEvent;
 
@@ -179,5 +199,17 @@ int combat_gun_frames(const GunDef *g); /* one trigger pull, laser to end of rec
 /* R: lock the nearest enemy (4.5) or release the lock; returns the target or -1 */
 int combat_lock(Combat *c, int i);
 uint32_t combat_hash(const Combat *c);
+
+/* quickhacks (hack.c) */
+int  hack_progress_pct(const Actor *a);                 /* running upload 0..100, -1 = none */
+/* combat_step's hooks: the press (step 1) and the uploads after all hits of the step (spec 2.8) */
+void hack_intent(Actor *a, const Intent *in);
+void hack_update(Combat *c, const int32_t *poise_before);
+/* combat.c rules that hack.c shares (one system for everybody) */
+void cb_emit(Combat *c, CombatEventType t, int src, int dst, int amount);
+void cb_stagger(Combat *c, int i, int frames);
+void cb_idle(Actor *a);
+void cb_freeze(Actor *a, int frames);
+void cb_kill_check(Combat *c, int att, int def);
 
 #endif

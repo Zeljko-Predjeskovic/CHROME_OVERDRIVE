@@ -25,6 +25,7 @@ typedef struct {
     int32_t quiet;                 /* own time since the last of them */
     int32_t guard_left;            /* own time it keeps holding a parry guard */
     int32_t od_warn, od_left, od_cd;
+    int32_t hack_cd;               /* own time before it may hack again (Gunslinger, V31) */
     ActionId seen_act;             /* the player's action at the last look, to notice a new one */
     int seen_frame;
     int32_t cooldown;              /* own time before it may ask for a token again */
@@ -40,6 +41,7 @@ typedef struct {
     float bound;                   /* arena half size for fleeing (0 = open field) */
     float hx[AI_HISTORY], hy[AI_HISTORY];
     uint32_t frames;               /* frames recorded */
+    uint32_t hack_press;           /* frame + 1 of the last hack press: one enemy hack at a time (V31) */
 } Ai;
 
 void ai_init(Ai *ai, int player);

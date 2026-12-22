@@ -117,5 +117,7 @@ TEST(start_pauses_select_maps_up_hacks) {
     o = frame(PAD_SELECT);
     EXPECT_EQ(o.map, 1);
     o = frame(PAD_UP);
+    EXPECT(!(o.intent.pressed & IN_HACK));      /* V24: a tap goes out on release (holding opens the choice) */
+    o = frame(0);
     EXPECT(o.intent.pressed & IN_HACK);
 }

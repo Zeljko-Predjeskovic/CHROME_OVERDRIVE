@@ -31,6 +31,10 @@ const SfxDef g_sfx[SFX_COUNT] = {
     [SFX_SHOT]          = { W_NOISE,  9000,  1800, 0.07f, 0.26f },
     [SFX_RELOAD]        = { W_SQUARE, 900,   1300, 0.09f, 0.14f },
     [SFX_LASER]         = { W_SQUARE, 2400,  2200, 0.14f, 0.12f },
+    [SFX_HACK_UP]       = { W_SQUARE, 600,   1200, 0.12f, 0.14f },
+    [SFX_HACK_DONE]     = { W_TRI,    1200,  2400, 0.22f, 0.24f },
+    [SFX_HACK_ABORT]    = { W_SQUARE, 700,   180,  0.18f, 0.18f },
+    [SFX_HACK_WARN]     = { W_SAW,    880,   620,  0.32f, 0.20f },
 };
 
 static float s_sin[TAB];

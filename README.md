@@ -129,6 +129,31 @@ implants into one `PlayerMods` struct (fixed point, 256 = x1.0) for the player's
 `progress_serialize()` stores the run in 64 bytes. Rules and proposals R1-R20:
 `docs/PROGRESSION_SPEC.md`. No controls yet: the game hooks (offer screen, shop, pickups) come with
 the integration.
+## Build 11: quickhacks and HUD (Phase 1b/2)
+
+All three quickhacks of COMBAT_SPEC 6 are in the shared combat core (`src/combat/hack.c`): the
+player and enemies hack with the same Actor fields and rules. A hack goes to the lock-on target,
+costs RAM up front (10 max, +1 per 120 frames, finisher +2) and uploads in the hacker's own time
+while you keep moving and fighting. Taking poise damage, or the target being more than 300 E away
+for 30 frames, aborts it and returns half the RAM (rounded up).
+
+| Hack | RAM | Upload | Effect |
+|---|---|---|---|
+| Block weapon | 3 | 30 | target cannot shoot for 240 frames (drone: gun off) |
+| Short circuit | 4 | 45 | 20 damage, 40 poise; double vs. machines, staggers the drone |
+| Overdrive break | 5 | 15 | ends its overdrive, halves energy, frozen 30; overdrive blocked 300 |
+
+Controls: tap **up** to upload the chosen hack (it goes out when you let go). Hold **up** 12 frames
+to open the choice, **left/right** pick 1-3, let go to upload the pick; it stays chosen. No lock:
+"NO TARGET".
+
+Gunslingers now hack you ("Jam Optics", 4 RAM, 60-frame upload): a violet ring over you and a
+warning tone. Hit the hacker or overdrive-break it to stop it; otherwise lock-on and aim help are
+off for 180 frames ("OPTICS JAMMED"). One enemy hack at a time, at most every 10 s per Gunslinger.
+
+HUD: HP, RAM pips (cost of the chosen hack outlined), overdrive, dash charges and the chosen hack
+top left; bottom left two melee slots (katana, empty second slot) and the pistol with its rounds;
+upload ring over the target; small icons over enemies whose gun or overdrive is blocked.
 
 ## Test in PPSSPP
 

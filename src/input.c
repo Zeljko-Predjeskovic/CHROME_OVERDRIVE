@@ -1,10 +1,15 @@
 #include <math.h>
 #include "input.h"
 
-void input_init(InputState *s) { s->l_age = s->r_age = s->chord_used = s->lock_sent = 0; }
+void input_init(InputState *s) {
+    s->l_age = s->r_age = s->chord_used = s->lock_sent = 0;
+    s->up_age = s->hack_menu = s->hack_sel = 0;
+}
+
+int input_hack(const InputState *s) { return HACK_WEAPON_BLOCK + s->hack_sel; }
 
 PadOut input_map(InputState *s, unsigned held, unsigned pressed, int lx, int ly, float cam_yaw_deg) {
-    PadOut o = { { 0, 0, 0, 0 }, 0, 0, 0 };
+    PadOut o = { { 0, 0, 0, 0, 0, 0 }, 0, 0, 0 };
     int prev_r = s->r_age;
     s->l_age = (held & PAD_L) ? s->l_age + 1 : 0;
     s->r_age = (held & PAD_R) ? s->r_age + 1 : 0;
@@ -30,7 +35,7 @@ PadOut input_map(InputState *s, unsigned held, unsigned pressed, int lx, int ly,
 
     static const struct { unsigned pad; uint16_t in; } k_map[] = {
         { PAD_SQUARE, IN_LIGHT }, { PAD_TRIANGLE, IN_HEAVY }, { PAD_CROSS, IN_DASH },
-        { PAD_CIRCLE, IN_SHOOT }, { PAD_UP, IN_HACK },
+        { PAD_CIRCLE, IN_SHOOT },
     };
     for (unsigned i = 0; i < sizeof(k_map) / sizeof(k_map[0]); i++) {
         if (held & k_map[i].pad) o.intent.held |= k_map[i].in;
@@ -39,6 +44,19 @@ PadOut input_map(InputState *s, unsigned held, unsigned pressed, int lx, int ly,
     if ((held & PAD_L) && !s->chord_used) o.intent.held |= IN_GUARD;
     if ((pressed & PAD_L) && !chord) o.intent.pressed |= IN_GUARD;
     if (chord) o.intent.pressed |= IN_OVERDRIVE;
+
+    /* quickhack (3.1, V24): a tap of up uploads the chosen hack when it is let go; held 12 frames
+     * it opens the choice, left / right pick hack 1-3, letting go uploads the pick */
+    if (held & PAD_UP) {
+        o.intent.held |= IN_HACK;
+        if (++s->up_age >= INPUT_HACK_HOLD) s->hack_menu = 1;
+        if (s->hack_menu && (pressed & PAD_RIGHT)) s->hack_sel = (s->hack_sel + 1) % INPUT_HACKS;
+        if (s->hack_menu && (pressed & PAD_LEFT)) s->hack_sel = (s->hack_sel + INPUT_HACKS - 1) % INPUT_HACKS;
+    } else {
+        if (s->up_age > 0) o.intent.pressed |= IN_HACK;
+        s->up_age = s->hack_menu = 0;
+    }
+    o.intent.hack = (uint8_t)input_hack(s);
     o.pause = (pressed & PAD_START) != 0;
     o.map = (pressed & PAD_SELECT) != 0;
 
