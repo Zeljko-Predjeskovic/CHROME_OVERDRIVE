@@ -21,6 +21,18 @@ typedef enum { GS_FIGHT, GS_WAVE_CLEAR, GS_DEAD } GameState;
 
 typedef struct { float x, y; int age; } Ghost;
 
+/* debug tools (ROADMAP 1a): Select opens the menu and freezes the fight; D-pad picks and changes
+ * values, R steps one frame, X on RESET restores the spec values */
+enum { DBG_HITBOXES, DBG_INFO, DBG_SPEED, DBG_PERFECT_PARRY, DBG_PARRY, DBG_DASH_FROM, DBG_DASH_TO,
+       DBG_PERFECT_DODGE, DBG_HITSTOP, DBG_WALK, DBG_OD_DRAIN, DBG_REACT, DBG_TOKENS, DBG_RESET, DBG_COUNT };
+typedef struct {
+    int open, sel;
+    int hitboxes, info;
+    int slow;                      /* 0..3: the fight runs every 1, 2, 4 or 8 frames */
+    int slow_tick;
+    unsigned acc_pressed;          /* presses during skipped frames are kept for the next step */
+} DebugState;
+
 typedef struct {
     Combat cb;
     Ai ai;
@@ -40,6 +52,7 @@ typedef struct {
     const char *banner;
     int banner_frames;
     Ghost trail[CB_MAX_ACTORS][TRAIL_LEN];
+    DebugState dbg;
 } Game;
 
 void game_init(Game *g);
@@ -48,5 +61,7 @@ void game_update(Game *g, unsigned held, unsigned pressed, int lx, int ly);
 /* feedback for one combat event (called by game_update; public for the tests) */
 void game_feedback(Game *g, const CombatEvent *e);
 int  game_enemies_alive(const Game *g);
+/* one menu line as text ("PERFECT PARRY      4"), for drawing */
+void game_menu_line(int i, const Game *g, char *out, int n);
 
 #endif

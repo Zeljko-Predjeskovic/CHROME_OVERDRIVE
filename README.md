@@ -37,6 +37,24 @@ L guard/parry, R lock-on, L+R Overdrive, □ on a staggered enemy = finisher, St
 `log.txt` next to the EBOOT gets the memory check, the combat benchmark and, every 600 frames, the
 cost of update and draw and the GE wait. These numbers only mean something from the PSP.
 
+## Build 3: debug tools
+
+Select opens the debug menu and freezes the fight. D-pad up/down picks a line, left/right changes it,
+R steps one frame, × on the last line restores the spec values, Select closes.
+
+- HITBOXES: body circles (yellow while invulnerable), attack reach (white outline in startup, red
+  while active), the lock line.
+- FRAME INFO: above each fighter the action, frame / length and phase (S startup, A active,
+  R recovery; a guard shows PP, P or B for perfect parry, parry or block), then HP, poise and time
+  factor.
+- SPEED: 1/1, 1/2, 1/4, 1/8. Presses during skipped frames count for the next step.
+- Live values: parry and dash windows, hitstop %, walk speed, Overdrive drain, punk reaction time,
+  melee tokens. They last until you reset them or quit, and a restart keeps them.
+
+The bottom line shows the real frame rate from the display's vblank counter. `log.txt` adds the
+frame rate, missed vblanks and the longest frame every 600 frames, and at boot the time of a fixed
+loop: 30300 us is 333 MHz on the PSP-3000.
+
 ## Test in PPSSPP
 
 ```bash

@@ -173,6 +173,87 @@ static void draw_action(const Game *g, int i) {
     }
 }
 
+/* ------------------------------------------------------------------ debug overlays */
+
+static int invulnerable(const Actor *a) {
+    if (a->od_invuln > 0 || a->act == ACT_FINISHER) return 1;
+    return a->act == ACT_DASH && a->frame >= g_tune.dash_iframe_first && a->frame <= g_tune.dash_iframe_last;
+}
+
+/* bodies (green, yellow while invulnerable), attack reach (outline in startup, filled while
+ * active), the lock line */
+static void draw_hitboxes(const Game *g) {
+    for (int i = 0; i < g->cb.n; i++) {
+        const Actor *a = &g->cb.a[i];
+        if (!a->alive) continue;
+        uint32_t body = invulnerable(a) ? C_YELLOW : RGBA(60, 255, 120, 255);
+        gfx3d_fan(a->x, a->y, 1.5f, CB_BODY_RADIUS - 1, CB_BODY_RADIUS, 0, 6.2832f, col_a(body, 220));
+        if (is_attack(a->act)) {
+            const ActionDef *d = &a->moves->act[a->act];
+            float ang = atan2f(a->face_y, a->face_x), half = d->arc * 0.5f * 3.14159265f / 180.0f;
+            int ph = combat_phase(a);
+            if (ph == 0) gfx3d_fan(a->x, a->y, 1.6f, d->range - 1.2f, d->range, ang - half, ang + half, RGBA(255, 255, 255, 120));
+            else if (ph == 1) gfx3d_fan(a->x, a->y, 1.6f, 0, d->range, ang - half, ang + half, RGBA(255, 40, 40, 110));
+        }
+    }
+    const Actor *p = &g->cb.a[g->player];
+    if (p->alive && p->lock >= 0) {
+        const Actor *t = &g->cb.a[p->lock];
+        gfx3d_line(p->x, p->y, t->x, t->y, 1.7f, 1.2f, RGBA(255, 60, 60, 160));
+    }
+}
+
+static const char *k_act[ACT_COUNT] = { "IDLE", "L1", "L2", "L3", "HEAVY", "HVY+", "DASH-ATK", "DASH", "GUARD",
+                                        "WHIFF", "STAGGER", "RECOIL", "FINISH" };
+
+static int action_frames(const Actor *a) {
+    if (a->act == ACT_STAGGER || a->act == ACT_RECOIL || a->act == ACT_GUARD_WHIFF) return a->act_len / FX_ONE;
+    if (a->act == ACT_IDLE || a->act == ACT_GUARD) return 0;
+    const ActionDef *d = &a->moves->act[a->act];
+    return d->startup + d->active + d->recovery;
+}
+
+/* action, frame / length, phase (S startup, A active, R recovery), and the numbers that matter */
+static void draw_info(const Game *g) {
+    char s[48];
+    float placed_x[CB_MAX_ACTORS], placed_y[CB_MAX_ACTORS];
+    int np = 0;
+    for (int i = 0; i < g->cb.n; i++) {
+        const Actor *a = &g->cb.a[i];
+        if (!a->alive) continue;
+        float sx, sy;
+        gfx_project(a->x, a->y, BODY_TALL + HEAD + 8, &sx, &sy);
+        for (int k = 0; k < np; k++)   /* labels of fighters close together are stacked, not drawn over each other */
+            if (fabsf(placed_x[k] - sx) < 90 && fabsf(placed_y[k] - sy) < 20) { sy = placed_y[k] - 20; k = -1; }
+        placed_x[np] = sx; placed_y[np] = sy; np++;
+        int len = action_frames(a), ph = combat_phase(a);
+        const char *phs = ph == 0 ? " S" : ph == 1 ? " A" : ph == 2 ? " R" : "";
+        if (len) snprintf(s, sizeof(s), "%s %d/%d%s", k_act[a->act], a->frame, len, phs);
+        else if (a->act == ACT_GUARD) snprintf(s, sizeof(s), "GUARD %d%s", a->frame,
+                                               a->frame <= g_tune.perfect_parry_end ? " PP" : a->frame <= g_tune.parry_end ? " P" : " B");
+        else snprintf(s, sizeof(s), "%s", k_act[a->act]);
+        gfx_rect(sx - (float)gfx_text_w(s, 1) / 2 - 2, sy - 27, (float)gfx_text_w(s, 1) + 4, 19, RGBA(0, 0, 0, 160));
+        gfx_text_c(sx, sy - 26, s, invulnerable(a) ? C_YELLOW : C_WHITE, 1);
+        snprintf(s, sizeof(s), "HP%d P%d T%d", a->hp, (int)(a->poise / FX_ONE), (int)(a->time * 100 / FX_ONE));
+        gfx_text_c(sx, sy - 17, s, RGBA(180, 200, 255, 255), 1);
+    }
+}
+
+static void draw_menu(const Game *g) {
+    const float x = SCR_W - 186, y = 34, w = 182, h = 26 + DBG_COUNT * 11;
+    char s[48];
+    gfx_rect(x, y, w, h, RGBA(6, 8, 20, 220));
+    gfx_frame(x, y, w, h, 1, C_NEON_PINK);
+    gfx_text(x + 6, y + 5, "DEBUG", C_NEON_PINK, 1);
+    gfx_text(x + 44, y + 5, "SELECT CLOSE  R STEP", RGBA(150, 150, 180, 255), 1);
+    for (int i = 0; i < DBG_COUNT; i++) {
+        float ly = y + 20 + (float)i * 11;
+        if (i == g->dbg.sel) gfx_rect(x + 2, ly - 2, w - 4, 11, RGBA(255, 60, 200, 70));
+        game_menu_line(i, g, s, sizeof(s));
+        gfx_text(x + 6, ly, s, i == g->dbg.sel ? C_WHITE : RGBA(190, 190, 210, 255), 1);
+    }
+}
+
 /* ------------------------------------------------------------------ HUD */
 
 static void bar(float x, float y, float w, float h, float frac, uint32_t c) {
@@ -217,7 +298,7 @@ static void draw_world_hud(const Game *g) {
 
 static void draw_hud(const Game *g, const DrawStats *st) {
     const Actor *p = &g->cb.a[g->player];
-    char s[64];
+    char s[96];
     /* top left panel, after the concept art: HP, RAM, OVERDRIVE */
     gfx_grad(4, 4, 150, 50, RGBA(10, 12, 30, 200), RGBA(10, 12, 30, 120));
     gfx_rect(4, 4, 2, 50, C_NEON_PINK);
@@ -266,9 +347,9 @@ static void draw_hud(const Game *g, const DrawStats *st) {
         gfx_text_c(SCR_W / 2, 152, "[] ON A STAGGERED ENEMY: FINISHER", C_WHITE, 1);
         gfx_text_c(SCR_W / 2, 180, "START: CONTINUE", C_NEON_PINK, 1);
     }
-    snprintf(s, sizeof(s), "B%d  UPD %d.%02d  DRAW %d.%02d  GE %d.%02d MS", st->build,
-             st->update_us / 1000, (st->update_us / 10) % 100, st->draw_us / 1000, (st->draw_us / 10) % 100,
-             st->ge_wait_us / 1000, (st->ge_wait_us / 10) % 100);
+    snprintf(s, sizeof(s), "B%d  %d FPS  UPD %d.%02d  DRAW %d.%02d  GE %d.%02d MS", st->build % 1000, st->fps % 1000,
+             (st->update_us / 1000) % 100, (st->update_us / 10) % 100, (st->draw_us / 1000) % 100, (st->draw_us / 10) % 100,
+             (st->ge_wait_us / 1000) % 100, (st->ge_wait_us / 10) % 100);
     gfx_text(4, SCR_H - 9, s, RGBA(120, 120, 150, 200), 1);
 }
 
@@ -313,6 +394,7 @@ void draw_frame(const Game *g, const DrawStats *st) {
     for (int i = 0; i < g->cb.n; i++) draw_ghosts(g, i);
     for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive && g->cb.a[i].is_player) draw_action(g, i);
     for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive && !g->cb.a[i].is_player) draw_action(g, i);   /* signals last */
+    if (g->dbg.hitboxes) draw_hitboxes(g);
     gfx_end3d();
 
     if (any_od) {   /* 8.3 / 12: colour shift and noise while any Overdrive runs */
@@ -333,6 +415,13 @@ void draw_frame(const Game *g, const DrawStats *st) {
         gfx_additive(0);
     }
     draw_world_hud(g);
+    if (g->dbg.info) draw_info(g);
     draw_hud(g, st);
+    if (g->dbg.slow > 0 && !g->dbg.open) {
+        char t[16];
+        snprintf(t, sizeof(t), "SLOW 1/%d", 1 << g->dbg.slow);
+        gfx_text(SCR_W - 6 - (float)gfx_text_w(t, 1), 32, t, C_YELLOW, 1);
+    }
+    if (g->dbg.open) draw_menu(g);
     draw_signals(g);   /* COMBAT_SPEC 9: signals last, nothing may cover them */
 }

@@ -6,7 +6,7 @@
 #include "combat/combat.h"
 
 #define AI_HISTORY     32          /* frames of the player's past the AI can look back */
-#define AI_MELEE_TOKENS 2          /* at most 2 enemies attack the player in melee at once (10) */
+#define AI_MELEE_TOKENS 2          /* spec default (10); the live value is g_tune.melee_tokens */
 #define AI_THINK       10          /* new decision every 10 frames */
 
 typedef enum { AI_NONE, AI_STREET_PUNK } AiKind;

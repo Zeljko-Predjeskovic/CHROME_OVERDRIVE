@@ -1,4 +1,5 @@
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 #include "game/game.h"
 
@@ -118,12 +119,85 @@ static void tick_feedback(Game *g) {
     }
 }
 
+/* ------------------------------------------------------------------ debug menu */
+
+typedef struct { const char *name; int *v; int min, max, step; } Item;
+
+static Item item(Game *g, int i) {
+    CombatTuning *t = &g_tune;
+    switch (i) {
+    case DBG_HITBOXES:      return (Item){ "HITBOXES", &g->dbg.hitboxes, 0, 1, 1 };
+    case DBG_INFO:          return (Item){ "FRAME INFO", &g->dbg.info, 0, 1, 1 };
+    case DBG_SPEED:         return (Item){ "SPEED", &g->dbg.slow, 0, 3, 1 };
+    case DBG_PERFECT_PARRY: return (Item){ "PERFECT PARRY", &t->perfect_parry_end, 1, t->parry_end, 1 };
+    case DBG_PARRY:         return (Item){ "PARRY UNTIL", &t->parry_end, t->perfect_parry_end, 20, 1 };
+    case DBG_DASH_FROM:     return (Item){ "DASH IFRAMES FROM", &t->dash_iframe_first, 1, t->dash_iframe_last, 1 };
+    case DBG_DASH_TO:       return (Item){ "DASH IFRAMES TO", &t->dash_iframe_last, t->dash_iframe_first, 14, 1 };
+    case DBG_PERFECT_DODGE: return (Item){ "PERFECT DODGE TO", &t->dash_perfect_last, t->dash_iframe_first, t->dash_iframe_last, 1 };
+    case DBG_HITSTOP:       return (Item){ "HITSTOP %", &t->hitstop_pct, 0, 200, 25 };
+    case DBG_WALK:          return (Item){ "WALK SPEED", &t->walk_x10, 10, 30, 1 };
+    case DBG_OD_DRAIN:      return (Item){ "OD DRAIN /S", &t->od_drain, 10, 80, 5 };
+    case DBG_REACT:         return (Item){ "PUNK REACTION", &t->punk_react, 0, 40, 2 };
+    case DBG_TOKENS:        return (Item){ "MELEE TOKENS", &t->melee_tokens, 1, 4, 1 };
+    default:                return (Item){ "RESET VALUES (X)", 0, 0, 0, 0 };
+    }
+}
+
+void game_menu_line(int i, const Game *g, char *out, int n) {
+    Item it = item((Game *)g, i);
+    char v[16] = "";
+    if (!it.v) v[0] = 0;
+    else if (i == DBG_HITBOXES || i == DBG_INFO) snprintf(v, sizeof(v), "%s", *it.v ? "ON" : "OFF");
+    else if (i == DBG_SPEED) snprintf(v, sizeof(v), "1/%d", 1 << *it.v);
+    else if (i == DBG_WALK) snprintf(v, sizeof(v), "%d.%d", *it.v / 10, *it.v % 10);
+    else snprintf(v, sizeof(v), "%d", *it.v);
+    snprintf(out, (size_t)n, "%-18s %s", it.name, v);
+}
+
+static void menu(Game *g, unsigned pressed) {
+    DebugState *d = &g->dbg;
+    if (pressed & PAD_UP) d->sel = (d->sel + DBG_COUNT - 1) % DBG_COUNT;
+    if (pressed & PAD_DOWN) d->sel = (d->sel + 1) % DBG_COUNT;
+    Item it = item(g, d->sel);
+    if (it.v) {
+        int v = *it.v;
+        if (pressed & PAD_LEFT) v -= it.step;
+        if (pressed & PAD_RIGHT) v += it.step;
+        if (v < it.min) v = it.min;
+        if (v > it.max) v = it.max;
+        *it.v = v;
+    } else if (pressed & (PAD_CROSS | PAD_RIGHT)) {
+        combat_tuning_reset();
+    }
+}
+
+static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly);
+
 void game_update(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
+    if (!g->paused && (pressed & PAD_SELECT)) {
+        g->dbg.open = !g->dbg.open;
+        return;
+    }
+    if (g->dbg.open) {
+        menu(g, pressed);
+        if (pressed & PAD_R) advance(g, 0, 0, 128, 128);   /* single step */
+        return;
+    }
     if (pressed & PAD_START) {
         g->paused = !g->paused;
         if (g->paused) return;
     }
     if (g->paused) return;
+    if (g->dbg.slow > 0) {                                  /* slow motion: keep presses for the next step */
+        g->dbg.acc_pressed |= pressed;
+        if (++g->dbg.slow_tick % (1 << g->dbg.slow)) return;
+        pressed = g->dbg.acc_pressed;
+        g->dbg.acc_pressed = 0;
+    }
+    advance(g, held, pressed, lx, ly);
+}
+
+static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
     g->frame++;
 
     Intent in[CB_MAX_ACTORS];

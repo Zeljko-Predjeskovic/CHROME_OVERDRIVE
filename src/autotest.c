@@ -11,13 +11,15 @@
 enum { OP_WAIT, OP_PRESS, OP_HOLD, OP_STICK, OP_BOT, OP_SHOT, OP_UNTIL, OP_SET, OP_CHECK, OP_END };
 /* conditions for OP_UNTIL / OP_CHECK */
 enum { C_LOCKED, C_PLAYER_ACTIVE, C_ENEMY_SIGNAL, C_PARRY_BANNER, C_OD_ACTIVE, C_STAGGER_NEAR,
-       C_FINISHERS, C_KILLS, C_WAVE, C_DEAD, C_WAVE1_FRESH, C_PAUSED, C_NOT_PAUSED, C_PARRIES };
+       C_FINISHERS, C_KILLS, C_WAVE, C_DEAD, C_WAVE1_FRESH, C_PAUSED, C_NOT_PAUSED, C_PARRIES,
+       C_MENU_OPEN, C_MENU_FROZEN, C_DEBUG_VIEW, C_SLOW, C_DEBUG_OFF };
 /* setters for OP_SET */
 enum { S_OD_FULL, S_PLAYER_FRAIL, S_PLAYER_TOUGH };
 
 typedef struct { int op, a, b; const char *name; } Step;
 
 #define SQ PAD_SQUARE
+#define TAP(b) { OP_PRESS, (b), 0, 0 }, { OP_WAIT, 1, 0, 0 }
 static const Step k_script[] = {
     { OP_WAIT, 40, 0, 0 }, { OP_SHOT, 0, 0, "01_arena" },
     { OP_STICK, 128 + 90, 128 - 90, 0 }, { OP_HOLD, 0, 30, 0 }, { OP_SHOT, 0, 0, "02_walk" },
@@ -31,6 +33,16 @@ static const Step k_script[] = {
     { OP_UNTIL, C_STAGGER_NEAR, 2400, "stagger_near" }, { OP_SHOT, 0, 0, "08_finish_hint" },
     { OP_PRESS, SQ, 0, 0 }, { OP_WAIT, 10, 0, 0 }, { OP_SHOT, 0, 0, "09_finisher" },
     { OP_CHECK, C_FINISHERS, 1, "finisher_done" },
+    /* debug tools: Select opens the menu; hitboxes and frame info on; speed 1/4 */
+    TAP(PAD_SELECT), { OP_CHECK, C_MENU_OPEN, 1, "select_opens_debug_menu" },
+    TAP(PAD_RIGHT), TAP(PAD_DOWN), TAP(PAD_RIGHT), TAP(PAD_DOWN), TAP(PAD_RIGHT), TAP(PAD_RIGHT),
+    { OP_WAIT, 30, 0, 0 }, { OP_CHECK, C_MENU_FROZEN, 30, "menu_freezes_fight" }, { OP_SHOT, 0, 0, "14_debug_menu" },
+    TAP(PAD_R), { OP_CHECK, C_MENU_FROZEN, 1, "r_steps_one_frame" },
+    TAP(PAD_SELECT), { OP_CHECK, C_DEBUG_VIEW, 1, "hitboxes_and_info_on" }, { OP_CHECK, C_SLOW, 2, "slow_quarter" },
+    { OP_UNTIL, C_ENEMY_SIGNAL, 4800, "enemy_signal_slow" }, { OP_SHOT, 0, 0, "15_hitboxes_slow" },
+    { OP_WAIT, 24, 0, 0 }, { OP_SHOT, 0, 0, "16_hitboxes_active" },
+    TAP(PAD_SELECT), TAP(PAD_LEFT), TAP(PAD_LEFT), TAP(PAD_UP), TAP(PAD_LEFT), TAP(PAD_UP), TAP(PAD_LEFT), TAP(PAD_SELECT),
+    { OP_CHECK, C_DEBUG_OFF, 1, "debug_view_off" },
     { OP_BOT, 0, 1800, 0 }, { OP_SHOT, 0, 0, "10_later_wave" },
     { OP_CHECK, C_KILLS, 4, "bot_kills_4" }, { OP_CHECK, C_WAVE, 2, "reached_wave_2" }, { OP_CHECK, C_PARRIES, 1, "parried_once" },
     { OP_PRESS, PAD_START, 0, 0 }, { OP_WAIT, 4, 0, 0 }, { OP_CHECK, C_PAUSED, 1, "start_pauses" }, { OP_SHOT, 0, 0, "11_pause" },
@@ -42,6 +54,7 @@ static const Step k_script[] = {
 
 static Game *g_g;
 static int g_pc, g_left, g_lx = 128, g_ly = 128, g_pass, g_fail, g_frame, g_parries, g_bestWave, g_bestKills;
+static uint32_t g_menuFrame;
 static unsigned g_prevHeld;
 static char g_log[8192];
 static int g_logN;
@@ -101,6 +114,11 @@ static int cond(int c, int arg) {
     case C_PAUSED: return g_g->paused;
     case C_NOT_PAUSED: return !g_g->paused;
     case C_PARRIES: return g_parries >= arg;
+    case C_MENU_OPEN: if (g_g->dbg.open) g_menuFrame = g_g->cb.frame; return g_g->dbg.open;
+    case C_MENU_FROZEN: return g_g->dbg.open && (int)(g_g->cb.frame - g_menuFrame) == (arg == 1 ? 1 : 0);
+    case C_DEBUG_VIEW: return g_g->dbg.hitboxes && g_g->dbg.info;
+    case C_SLOW: return g_g->dbg.slow == arg;
+    case C_DEBUG_OFF: return !g_g->dbg.open && !g_g->dbg.hitboxes && !g_g->dbg.info && g_g->dbg.slow == 0;
     }
     return 0;
 }

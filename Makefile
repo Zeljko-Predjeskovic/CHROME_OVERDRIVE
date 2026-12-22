@@ -1,5 +1,5 @@
 TARGET = chrome
-OBJS   = src/main.o src/core/log.o src/core/log_file.o src/core/arena.o src/core/budget.o src/core/sleep_save.o \
+OBJS   = src/main.o src/core/log.o src/core/log_file.o src/core/arena.o src/core/budget.o src/core/sleep_save.o src/core/framerate.o \
          src/combat/combat.o src/combat/movesets.o src/combat/ai.o src/input.o \
          src/gfx.o src/game/game.o src/game/draw.o src/game/bot.o
 
@@ -28,7 +28,7 @@ endif
 
 # ---- native unit tests: everything under test is pure C (combat rules, core utilities)
 HOSTCC ?= cc
-TEST_SRC = $(wildcard tests/*.c) $(wildcard src/combat/*.c) src/input.c src/game/game.c src/game/bot.c src/core/log.c src/core/arena.c src/core/budget.c src/core/sleep_save.c
+TEST_SRC = $(wildcard tests/*.c) $(wildcard src/combat/*.c) src/input.c src/game/game.c src/game/bot.c src/core/log.c src/core/arena.c src/core/budget.c src/core/sleep_save.c src/core/framerate.c
 .PHONY: test
 test:
 	@mkdir -p build

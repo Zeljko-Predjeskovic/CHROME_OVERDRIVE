@@ -90,6 +90,23 @@ typedef struct {
 } Actor;
 
 /* ---- events: everything presentation, audio and tests need to know */
+/* Values the PSP debug menu can change while playing (ROADMAP 1a). Defaults are the spec's
+ * start values; combat_tuning_reset() restores them. Everything else stays a constant. */
+typedef struct {
+    int perfect_parry_end;    /* guard frames 1..n are a perfect parry (4.3): 4 */
+    int parry_end;            /* .. up to this frame a parry: 10 */
+    int dash_iframe_first;    /* (4.2): 2 */
+    int dash_iframe_last;     /* 10 */
+    int dash_perfect_last;    /* 6 */
+    int hitstop_pct;          /* all hitstops scaled: 100 */
+    int walk_x10;             /* walk speed in tenths of E per frame: 18 */
+    int od_drain;             /* Overdrive drain per second (8.2): 40 */
+    int punk_react;           /* Street Punk reaction time in frames (11): 20 */
+    int melee_tokens;         /* enemies attacking at once (10): 2 */
+} CombatTuning;
+extern CombatTuning g_tune;
+void combat_tuning_reset(void);
+
 typedef enum {
     EV_HIT, EV_BLOCK, EV_PARRY, EV_PERFECT_PARRY, EV_DODGE, EV_PERFECT_DODGE, EV_STAGGER,
     EV_INTERRUPT, EV_FINISHER, EV_DEATH, EV_OVERDRIVE_ON, EV_OVERDRIVE_OFF, EV_GUARD_BREAK,

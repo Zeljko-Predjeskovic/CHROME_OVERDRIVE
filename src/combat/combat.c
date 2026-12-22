@@ -7,11 +7,8 @@
 #include "combat/combat.h"
 
 /* ---- constants from the spec */
-#define WALK_SPEED        1.8f            /* E per frame (1) */
 #define GUARD_WALK        0.4f            /* (4.3) */
 #define MOVE_DEADZONE     0.3f
-#define PARRY_PERFECT_END 4               /* guard frames 1-4 (4.3) */
-#define PARRY_END         10              /* guard frames 5-10 */
 #define WHIFF_FRAMES      16
 #define CHIP_PERCENT      20
 #define GUARD_BREAK_FRAMES 75
@@ -20,9 +17,6 @@
 #define PARRY_POISE       25
 #define PERFECT_PARRY_HITSTOP 12
 #define PARRY_HITSTOP     8
-#define DASH_IFRAME_FIRST 2               /* (4.2) */
-#define DASH_IFRAME_LAST  10
-#define DASH_PERFECT_LAST 6
 #define DASH_ATTACK_FROM  10
 #define DASH_CHARGES      2
 #define DASH_RECHARGE     45
@@ -36,7 +30,6 @@
 #define STAGGER_DAMAGE    125             /* percent */
 #define OD_MAX            (100 * FX_ONE)  /* (8.2) */
 #define OD_MIN            (30 * FX_ONE)
-#define OD_DRAIN_PER_SEC  40
 #define OD_REGEN_PER_SEC  2
 #define OD_COOLDOWN       60
 #define OD_ACTIVATION     6
@@ -110,6 +103,7 @@ static void stagger(Combat *c, int i, int frames) {
 }
 
 static void set_hitstop(Actor *a, int frames) {
+    frames = frames * g_tune.hitstop_pct / 100;
     if (frames * FX_ONE > a->hitstop) a->hitstop = frames * FX_ONE;
 }
 
@@ -132,6 +126,10 @@ static void gain_od(Actor *a, int amount) {
 }
 
 /* ------------------------------------------------------------------ public */
+
+#define TUNING_DEFAULTS { 4, 10, 2, 10, 6, 100, 18, 40, 20, 2 }
+CombatTuning g_tune = TUNING_DEFAULTS;
+void combat_tuning_reset(void) { g_tune = (CombatTuning)TUNING_DEFAULTS; }
 
 void combat_init(Combat *c) { memset(c, 0, sizeof(*c)); }
 
@@ -356,7 +354,7 @@ static int frame_logic(Combat *c, int i, Hit *hits, int *nhits) {
     case ACT_IDLE: {
         float l = move_len(a);
         if (l > MOVE_DEADZONE) {
-            float s = (l > 1 ? 1 / l : 1) * WALK_SPEED * dt;
+            float s = (l > 1 ? 1 / l : 1) * ((float)g_tune.walk_x10 / 10.0f) * dt;
             a->x += a->mx * s; a->y += a->my * s;
             face_move(a);
         }
@@ -365,13 +363,13 @@ static int frame_logic(Combat *c, int i, Hit *hits, int *nhits) {
     }
     case ACT_GUARD: {
         int held = (a->held & IN_GUARD) != 0;
-        if (f >= PARRY_END && !held) {
-            if (f == PARRY_END && !a->guard_parry_used) { start(a, ACT_GUARD_WHIFF, WHIFF_FRAMES * FX_ONE); return 1; }
-            if (f > PARRY_END || a->guard_parry_used) { start(a, ACT_IDLE, 0); return 1; }
+        if (f >= g_tune.parry_end && !held) {
+            if (f == g_tune.parry_end && !a->guard_parry_used) { start(a, ACT_GUARD_WHIFF, WHIFF_FRAMES * FX_ONE); return 1; }
+            if (f > g_tune.parry_end || a->guard_parry_used) { start(a, ACT_IDLE, 0); return 1; }
         }
         float l = move_len(a);
-        if (f > PARRY_END && l > MOVE_DEADZONE) {
-            float s = (l > 1 ? 1 / l : 1) * WALK_SPEED * GUARD_WALK * dt;
+        if (f > g_tune.parry_end && l > MOVE_DEADZONE) {
+            float s = (l > 1 ? 1 / l : 1) * ((float)g_tune.walk_x10 / 10.0f) * GUARD_WALK * dt;
             a->x += a->mx * s; a->y += a->my * s;
         }
         return 0;
@@ -450,8 +448,8 @@ static void resolve(Combat *c, Hit h) {
     if (b->act == ACT_FINISHER || b->od_invuln > 0) return;
 
     /* dash i-frames (4.2) */
-    if (b->act == ACT_DASH && b->frame >= DASH_IFRAME_FIRST && b->frame <= DASH_IFRAME_LAST) {
-        if (b->frame <= DASH_PERFECT_LAST && !b->dash_perfect) {
+    if (b->act == ACT_DASH && b->frame >= g_tune.dash_iframe_first && b->frame <= g_tune.dash_iframe_last) {
+        if (b->frame <= g_tune.dash_perfect_last && !b->dash_perfect) {
             b->dash_perfect = 1;
             gain_od(b, OD_GAIN_PERFECT_DODGE);
             emit(c, EV_PERFECT_DODGE, h.att, h.def, 0);
@@ -465,8 +463,8 @@ static void resolve(Combat *c, Hit h) {
     float fx = a->x - b->x, fy = a->y - b->y;
     int front = fx * b->face_x + fy * b->face_y >= 0;
     if (b->act == ACT_GUARD && front && !(d->flags & AF_UNPARRYABLE)) {
-        if (b->frame <= PARRY_END) {
-            int perfect = b->frame <= PARRY_PERFECT_END;
+        if (b->frame <= g_tune.parry_end) {
+            int perfect = b->frame <= g_tune.perfect_parry_end;
             b->guard_parry_used = 1;
             gain_od(b, perfect ? OD_GAIN_PERFECT_PARRY : OD_GAIN_PARRY);
             a->poise -= (perfect ? PERFECT_PARRY_POISE : PARRY_POISE) * FX_ONE;
@@ -585,7 +583,7 @@ void combat_step(Combat *c, const Intent *in) {
         if (a->od_invuln > 0) a->od_invuln -= FX_ONE;
         if (a->od_cooldown > 0) a->od_cooldown -= FX_ONE;
         if (a->od_active) {
-            a->od -= OD_DRAIN_PER_SEC * a->time / 60;
+            a->od -= g_tune.od_drain * a->time / 60;
             if (a->od <= 0) {
                 a->od = 0; a->od_active = 0; a->od_cooldown = OD_COOLDOWN * FX_ONE;
                 emit(c, EV_OVERDRIVE_OFF, i, i, 0);

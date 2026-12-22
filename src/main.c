@@ -6,6 +6,7 @@
 #include <pspkernel.h>
 #include <pspctrl.h>
 #include <pspdisplay.h>
+#include "core/framerate.h"
 #include <pspdebug.h>
 #include <psppower.h>
 #include <string.h>
@@ -23,7 +24,7 @@
 #include "autotest.h"
 #endif
 
-#define BUILD_NUMBER 2
+#define BUILD_NUMBER 3
 
 PSP_MODULE_INFO("CHROME", 0, 1, 0);
 PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER | THREAD_ATTR_VFPU);
@@ -70,12 +71,18 @@ static void chdir_to_eboot(const char *argv0) {
 }
 
 /* the CPU clock really running (ARK can run at another clock than the getters report) */
-static int measured_cpu_mhz(void) {
-    unsigned t0 = sceKernelGetSystemTimeLow();
-    volatile unsigned n = 0;
-    for (unsigned i = 0; i < 3000000; i++) n += i;   /* about 3 cycles per iteration at -O2 */
-    unsigned us = sceKernelGetSystemTimeLow() - t0;
-    return us ? (int)(9000000u / us) : 0;
+/* Same loop as B1/B2: its time on the PSP-3000 at stock clock is the reference (core/framerate.h).
+ * Best of 3 runs, so a thread switch does not count. */
+static unsigned clock_loop_us(void) {
+    unsigned best = ~0u;
+    for (int r = 0; r < 3; r++) {
+        unsigned t0 = sceKernelGetSystemTimeLow();
+        volatile unsigned n = 0;
+        for (unsigned i = 0; i < 3000000; i++) n += i;
+        unsigned us = sceKernelGetSystemTimeLow() - t0;
+        if (us < best) best = us;
+    }
+    return best;
 }
 
 /* Heap the game can use. The 64 MB models give the game far more than a PSP-1000; the city
@@ -142,9 +149,9 @@ int main(int argc, char **argv) {
     scePowerSetClockFrequency(333, 333, 166);
 
     log_init(BUILD_NUMBER);
-    int mhz = measured_cpu_mhz();
-    LOG_I("boot: clock reported %d MHz, timing loop says about %d MHz (rough, calibrate on the PSP)",
-          scePowerGetCpuClockFrequency(), mhz);
+    unsigned loop_us = clock_loop_us();
+    LOG_I("boot: clock reported %d MHz; timed loop %u us = about %d MHz (30300 us = 333 on the PSP-3000)",
+          scePowerGetCpuClockFrequency(), loop_us, fr_mhz_from_loop_us(loop_us));
 
     Budget b;
     budget_init(&b);
@@ -181,8 +188,9 @@ int main(int argc, char **argv) {
 #endif
     log_save_file();
 
-    DrawStats st = { 0, 0, 0, BUILD_NUMBER };
-    unsigned prev = 0, sumU = 0, sumD = 0, sumG = 0, worstU = 0, worstD = 0, frames = 0;
+    DrawStats st = { 0, 0, 0, BUILD_NUMBER, 0 };
+    unsigned prev = 0, sumU = 0, sumD = 0, sumG = 0, worstU = 0, worstD = 0, frames = 0, loop_frame = 0;
+    FrameRate fr_log = { 0 }, fr_hud = { 0 };
     while (g_running) {
         unsigned held = 0, pressed = 0;
         int lx = 128, ly = 128;
@@ -210,13 +218,21 @@ int main(int argc, char **argv) {
         st.update_us = (int)(t1 - t0);
         st.draw_us = (int)(t2 - t1);
         st.ge_wait_us = ge;
-        log_set_frame(g_game.frame);
+        unsigned vc = (unsigned)sceDisplayGetVcount();
+        fr_frame(&fr_log, vc);
+        fr_frame(&fr_hud, vc);
+        if (fr_hud.frames >= 60) { st.fps = (fr_fps_x10(&fr_hud) + 5) / 10; fr_reset_window(&fr_hud); }
+        log_set_frame(++loop_frame);   /* loop frames: keep counting while the game is paused */
         sumU += t1 - t0; sumD += t2 - t1; sumG += (unsigned)ge;
         if (t1 - t0 > worstU) worstU = t1 - t0;
         if (t2 - t1 > worstD) worstD = t2 - t1;
         if (++frames == 600) {   /* RAM log only; the file is written on sleep and exit */
-            LOG_I("600 frames: update avg %u us worst %u, draw avg %u us worst %u, GE wait avg %u us, list peak %d KB, dropped %d, wave %d",
-                  sumU / 600, worstU, sumD / 600, worstD, sumG / 600, gfx_list_peak() / 1024, gfx_dropped_batches(), g_game.wave);
+            int fps = fr_fps_x10(&fr_log);
+            LOG_I("600 frames: %d.%d fps, %u missed vblanks, longest %u vblanks; update avg %u us worst %u, draw avg %u us worst %u, GE wait avg %u us, list peak %d KB, dropped %d, wave %d%s",
+                  fps / 10, fps % 10, fr_log.missed, fr_log.longest, sumU / 600, worstU, sumD / 600, worstD, sumG / 600,
+                  gfx_list_peak() / 1024, gfx_dropped_batches(), g_game.wave,
+                  g_game.paused ? ", paused" : g_game.dbg.open ? ", debug menu" : "");
+            fr_reset_window(&fr_log);
             frames = sumU = sumD = sumG = worstU = worstD = 0;
         }
         if (save_request_pending(&g_sleepSave)) {

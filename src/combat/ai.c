@@ -5,7 +5,6 @@
 #include <string.h>
 #include "combat/ai.h"
 
-#define PUNK_REACT        20
 #define PUNK_ATTACK_DIST  26.0f     /* knife reach is 28 E */
 #define PUNK_STOP_DIST    20.0f
 #define WAIT_NEAR         55.0f     /* waiting punks keep 55-85 E */
@@ -27,7 +26,7 @@ void ai_add(Ai *ai, int actor, AiKind kind, uint32_t seed) {
     AiBrain *b = &ai->b[actor];
     memset(b, 0, sizeof(*b));
     b->kind = kind;
-    b->react = PUNK_REACT;
+    b->react = g_tune.punk_react;
     b->rng = seed * 2654435761u + 1u;
     b->circle = (rnd(b) & 1) ? 1 : -1;
     b->think = (int32_t)(rnd(b) % AI_THINK) * FX_ONE;   /* spread the decisions over the frames */
@@ -61,7 +60,7 @@ static void think_punk(Ai *ai, const Combat *c, int i, float sx, float sy, Inten
     float tx = dx, ty = dy;
     norm(&tx, &ty);
 
-    if (!b->token && b->cooldown <= 0 && ai_tokens_in_use(ai) < AI_MELEE_TOKENS) b->token = 1;
+    if (!b->token && b->cooldown <= 0 && ai_tokens_in_use(ai) < g_tune.melee_tokens) b->token = 1;
 
     float mx = 0, my = 0;
     if (b->token) {
