@@ -43,6 +43,13 @@ Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Zie
 - **Gate:** Testspiel auf der PSP mit 3 Personen. 2 von 3 wollen weiterspielen, ohne dass man sie
   fragt. Parieren ist nach 5 Minuten lernbar (P1: erste Parade vor 3:00 und in Minute 5 mindestens 33 % pariert, bei 2 von 3). 60 fps mit 3 Gegnern auf der PSP-3000.
 
+### Hinweise aus dem Testspiel 1a (Vorschläge, nicht entschieden)
+
+- H1: Gegnerangriffe sollen an der Animation lesbar sein (Ausholbewegung), nicht nur am Aufblitzen.
+  Passt zu Phase 3 (Pixel-Sprites mit Animationen); in der Graubox höchstens eine Ausholbewegung.
+- H2: Gegner sollen koordinierter angreifen (abwechselnd, Rollen), statt gleichzeitig. Heute
+  begrenzen 2 Angriffs-Tokens das; eine Reihenfolge der Angriffe wäre der nächste Schritt.
+
 ## Phase 1b – Prototyp "Werkzeugkasten" (4–5 Wochen)
 
 - [ ] Pistole, Schießen auch mitten in einer Combo

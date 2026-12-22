@@ -104,3 +104,27 @@ Wenn nach allen drei Testern niemand vor 3:00 pariert hat, probieren wir danach 
 3. **HITSTOP %** höher (z. B. 150): Treffer zu wenig spürbar, Timing schwer zu lesen?
 
 Jede Änderung, die bleiben soll, wird ein Vorschlag für die Combat-Spec.
+
+## 8. Ergebnisse
+
+### Tester 1 – Zeljko (2026-12-22, Build 5)
+
+Zeljko entwickelt das Spiel mit und kannte es vorher. Nach Abschnitt 3 zählt er deshalb **nicht für
+das Gate** (es braucht 3 Tester, die das Spiel nicht kennen); seine Beobachtungen sind trotzdem
+wertvoll.
+
+| | Beobachtung |
+|---|---|
+| Erste Parade | bemerkt und geschafft; "nicht leicht, aber gut so" |
+| Gegnersignal | Timing geht; später soll man Angriffe besser an der Animation lesen können |
+| Wo stirbt er | in späteren Wellen, weil es viele Gegner sind; "ok so" |
+| Tasten | werden benutzt; Finisher fühlen sich gut an, Overdrive auch ("Sandevistan"-Gefühl) |
+| Frust / Spaß | ein wenig Frust, viel Spaß |
+| Spielt weiter | ja |
+| Nicht benutzt | RAM (noch ohne Funktion), Schießen (noch nicht eingebaut) – beides Phase 1b |
+
+Zahlen aus `log.txt`: noch nicht ausgewertet.
+
+Hinweise für später (als Vorschläge in der Roadmap, nichts davon ist entschieden):
+- Angriffe an der Animation lesbar machen, nicht nur am Aufblitzen.
+- Gegner greifen koordinierter an, statt dass es sich nach "alle gleichzeitig" anfühlt.
