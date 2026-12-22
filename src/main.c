@@ -23,6 +23,7 @@
 #include "game/game.h"
 #include "game/draw_sprites.h"
 #include "game/draw.h"
+#include "game/title.h"
 #ifdef AUTOTEST
 #include "autotest.h"
 #endif
@@ -219,6 +220,26 @@ int main(int argc, char **argv) {
     if (ar < 0) LOG_I("audio: start failed %08x, the game runs without sound", (unsigned)ar);
     else LOG_I("audio: synth on channel 0, %d voices", SYNTH_VOICES);
     log_save_file();
+
+    {   /* B19: title screen until Start or X (the picture test takes one shot of it) */
+#ifndef AUTOTEST
+        unsigned tprev = 0xFFFF;   /* a button already held at boot does not skip the title */
+#endif
+        for (uint32_t tf = 0; g_running; tf++) {
+            gfx_begin(RGBA(8, 9, 26, 255));
+            draw_title(tf);
+            gfx_submit();
+#ifdef AUTOTEST
+            if (tf == 40) { autotest_shot("s00_title"); break; }
+#else
+            SceCtrlData pad;
+            sceCtrlPeekBufferPositive(&pad, 1);
+            unsigned h = pad.Buttons & 0xFFFF;
+            if ((h & ~tprev) & (PSP_CTRL_START | PSP_CTRL_CROSS)) break;
+            tprev = h;
+#endif
+        }
+    }
 
     DrawStats st = { 0, 0, 0, BUILD_NUMBER, 0 };
     unsigned prev = 0, sumU = 0, sumD = 0, sumG = 0, worstU = 0, worstD = 0, frames = 0, loop_frame = 0;

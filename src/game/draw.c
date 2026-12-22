@@ -9,6 +9,7 @@
 #include "gfx.h"
 #include "game/draw_sprites.h"
 #include "game/hud_art.h"
+#include "version.h"
 #include "game/draw.h"
 #include "combat/weapons.h"
 #include "game/draw_run.h"
@@ -570,13 +571,21 @@ hud_right:
         gfx_text_c(SCR_W / 2, 166, "UP HACK THE LOCK TARGET (HOLD: CHOOSE)", C_WHITE, 1);
         gfx_text_c(SCR_W / 2, 152, "[] ON A STAGGERED ENEMY: FINISHER", C_WHITE, 1);
         gfx_text_c(SCR_W / 2, 180, "START: CONTINUE", C_NEON_PINK, 1);
+#ifdef RELEASE
+        gfx_text_c(SCR_W / 2, 200, GAME_VERSION, RGBA(150, 150, 180, 255), 1);
+#else
         snprintf(s, sizeof(s), "TESTER %d   SELECT: NEXT TESTER (%d)", g->stats.tester, g->stats.tester + 1);
         gfx_text_c(SCR_W / 2, 200, s, RGBA(150, 150, 180, 255), 1);
+#endif
     }
+#ifndef RELEASE   /* the Alpha release shows no timing line */
     snprintf(s, sizeof(s), "B%d  %d FPS  UPD %d.%02d  DRAW %d.%02d  GE %d.%02d MS", st->build % 1000, st->fps % 1000,
              (st->update_us / 1000) % 100, (st->update_us / 10) % 100, (st->draw_us / 1000) % 100, (st->draw_us / 10) % 100,
              (st->ge_wait_us / 1000) % 100, (st->ge_wait_us / 10) % 100);
     gfx_text(4, SCR_H - 9, s, RGBA(120, 120, 150, 200), 1);
+#else
+    (void)st;
+#endif
 }
 
 /* enemy attack signals (COMBAT_SPEC 9): a pulsing flash at the blade during the whole startup,

@@ -9,5 +9,6 @@ void autotest_init(Game *g);
 /* fills the pad for this frame; returns 0 when the script has ended */
 int  autotest_input(unsigned *held, unsigned *pressed, int *lx, int *ly);
 void autotest_after_draw(void);
+void autotest_shot(const char *name);   /* dump the frame just shown */
 
 #endif

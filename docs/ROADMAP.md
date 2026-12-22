@@ -81,6 +81,17 @@ Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Zie
   R56–R70 freigegeben. **Offen:** das echte Gate, ein Mensch spielt 15–20 Minuten auf der PSP –
   ein Hardware-Testspiel.)
 
+## Meilenstein Alpha v0.1 (entschieden 2026-12-22, vor Phase 5 eingeschoben)
+
+Öffentlicher Homebrew-Build mitten in Phase 3, damit Spieler früh Rückmeldung geben. Ändert die
+Phasen nicht: Gates und Phase 5 (Polish, Veröffentlichung) bleiben.
+- [x] Release-Build `make RELEASE=1`: ohne Debug-Menü, Testerwechsel und Zeitzeile; Titelbildschirm
+- [x] Lizenzen: Code MIT (`LICENSE`), Grafik, Ton, Name und Logo CC BY-NC 4.0 (`LICENSE-ASSETS`)
+- [x] Paket `scripts/make_release.sh`: ZIP mit PSP/GAME/CHROME, README, Lizenzen, Screenshots
+- [x] Unterstützt: PSP-2000/3000/Go mit Custom Firmware; PSP-1000 nicht (64-MB-Modus nötig)
+- [ ] Release-ZIP auf der eigenen PSP-3000 getestet
+- [ ] Veröffentlicht (GitHub-Release, Foren) – durch dich
+
 ## Phase 3 – Vertical Slice "Undercity" (3–4 Monate)
 
 - [ ] Ein vollständiges Stadtviertel (8–10 Module) mit eigener Pixel-Art, Licht, Regen

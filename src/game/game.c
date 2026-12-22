@@ -331,6 +331,7 @@ static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly);
 
 void game_update(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
     g->nsfx = 0;   /* one list per update: a paused or frozen game asks for nothing */
+#ifndef RELEASE   /* the Alpha release has no playtest tester switch and no debug menu */
     if (g->paused && (pressed & PAD_SELECT)) {   /* playtest: this tester is done, the next one starts fresh */
         g->stats_prev = g->stats;
         g->tester_done = 1;
@@ -343,6 +344,7 @@ void game_update(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
         g->stats.debug_used = 1;
         return;
     }
+#endif
     if (g->dbg.open) {
         menu(g, pressed);
         if (pressed & PAD_R) advance(g, 0, 0, 128, 128);   /* single step */

@@ -283,6 +283,8 @@ int autotest_input(unsigned *held, unsigned *pressed, int *lx, int *ly) {
     return 1;
 }
 
+void autotest_shot(const char *name) { write_bmp(name); logf_("%d shot %s %d %d\n", name, 0, 0); }
+
 void autotest_after_draw(void) {
     static int last = -1;
     if (g_pc > 0 && k_script[g_pc - 1].op == OP_SHOT && last != g_pc) {
