@@ -275,3 +275,17 @@ the rules live in `src/combat/rules.c` and read only the carrier's modifiers, so
 Controls: D-pad left = arm blade (with the Scythe implant; while up is held, left still picks the hack).
 Debug menu (Select) -> UPGRADE RULES: OFF / PARRY HEAL / SHOCK TRAIL / BULLET REFLECT / HEAVY WAVE /
 WEAK SPOTS / ARM BLADE / ALL switches the rules on the player for testing.
+
+## Player art (Phase 3)
+
+`python3 -m tools.art.player` draws every player asset of docs/ASSETS.md 5.1 by code into
+`assets/fix/player/` and a contact sheet `docs/previews/player.png`; `make test-tools` checks them.
+One parametric 3D skeleton (`tools/art/player_rig.py`: 2-bone IK, coat as an open cone with red
+lining, spiky hair, red visor) is rendered by a tiny z-buffer pixel renderer
+(`tools/art/player_render.py`: capsules, triangles, boxes, 3-4 tone palette ramps, light from the top
+left, 1-px navy outline and ink lines) for the 5 screen directions; the key poses of all animations are
+in `tools/art/player_anims.py`. Conventions for the engine: 64x64 cells, feet on row 58, body centred
+on column 32. `player_anchors.json` lists both hand pixels per frame (`gun` = where the grip of a
+`weapon_*` sprite goes; that grip is pixel (16, 8) of each 32x16 weapon cell). Shared animations
+(idle, run, dash, guard, parry, hit, ...) hold the katana in the right hand; `player_shoot` aims with
+the left arm, `player_armblade` uses the right forearm with the katana put away.
