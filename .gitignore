@@ -9,3 +9,4 @@ dist/
 log.txt
 .DS_Store
 shots/
+__pycache__/

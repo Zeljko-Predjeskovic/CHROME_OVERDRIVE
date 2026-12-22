@@ -243,6 +243,16 @@ Build 17 makes a run long enough for the Phase 2 gate (proposals R56-R70 in `doc
   purchases and clearly different builds. The real gate (a person plays 15-20 min on the PSP) is still
   an open hardware playtest.
 
+## Enemy art (Phase 3)
+
+Final-size enemy sprites from docs/ASSETS.md 5.2, drawn by code (no image AI): Street Punk,
+Gunslinger, Shield bearer, Razor (64x64 cells, 5 directions s/se/e/ne/n, death in s/e) and the
+Machine Division drone (48x48 cells, s/e/n, blob shadow centred on row 40). The humanoids share one
+parametric 3D skeleton (`tools/art/enemy_body.py`, poses in `tools/art/enemy_anims.py`, rasteriser
+in `tools/art/enemy_rig.py`), so every frame and direction keeps the same proportions; feet touch
+row 58 at column 32 in idle. Regenerate with `python3 -m tools.art.enemy` (writes
+`assets/fix/enemy/` and `docs/previews/enemy.png`); tests with `make test-tools`.
+
 ## Test in PPSSPP
 
 ```bash
@@ -275,3 +285,28 @@ the rules live in `src/combat/rules.c` and read only the carrier's modifiers, so
 Controls: D-pad left = arm blade (with the Scythe implant; while up is held, left still picks the hack).
 Debug menu (Select) -> UPGRADE RULES: OFF / PARRY HEAL / SHOCK TRAIL / BULLET REFLECT / HEAVY WAVE /
 WEAK SPOTS / ARM BLADE / ALL switches the rules on the player for testing.
+
+## Art: world textures, props, NPCs and neon (Phase 3)
+
+Code-drawn pixel art at final size (docs/ASSETS.md 5.4 and 5.5), regenerated with
+`python3 -m tools.art.world` and `python3 -m tools.art.prop` (output in `assets/fix/world/` and
+`assets/fix/prop/`, contact sheets in `docs/previews/world.png` and `docs/previews/prop.png`).
+Textures are drawn with wrap-around (`tools/art/world_common.py`), so they tile seamlessly; the world
+preview shows every tile 3×3. Files with two states use suffixes: `tex_door_module_closed` /
+`_open`, `tex_skyline_far_a` / `_b`, `neon_sign_<x>` / `neon_sign_<x>_off`. `prop_lantern` is a
+2-frame strip, `npc_*_s` are 4-frame idle strips (64×64 cells, feet on row 58).
+`tex_floor_asphalt_a` stays a ChatGPT source in `assets/src/world/` for the converter.
+Tests: `make test-tools`.
+## Player art (Phase 3)
+
+`python3 -m tools.art.player` draws every player asset of docs/ASSETS.md 5.1 by code into
+`assets/fix/player/` and a contact sheet `docs/previews/player.png`; `make test-tools` checks them.
+One parametric 3D skeleton (`tools/art/player_rig.py`: 2-bone IK, coat as an open cone with red
+lining, spiky hair, red visor) is rendered by a tiny z-buffer pixel renderer
+(`tools/art/player_render.py`: capsules, triangles, boxes, 3-4 tone palette ramps, light from the top
+left, 1-px navy outline and ink lines) for the 5 screen directions; the key poses of all animations are
+in `tools/art/player_anims.py`. Conventions for the engine: 64x64 cells, feet on row 58, body centred
+on column 32. `player_anchors.json` lists both hand pixels per frame (`gun` = where the grip of a
+`weapon_*` sprite goes; that grip is pixel (16, 8) of each 32x16 weapon cell). Shared animations
+(idle, run, dash, guard, parry, hit, ...) hold the katana in the right hand; `player_shoot` aims with
+the left arm, `player_armblade` uses the right forearm with the katana put away.
