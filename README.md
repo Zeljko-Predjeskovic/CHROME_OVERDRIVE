@@ -205,3 +205,25 @@ scripts/ppsspp_autotest.sh
 Plays a script (walk, lock-on, parry, Overdrive, finisher, waves, pause, death, restart), writes
 yes/no checks to `shots/autotest.log` and frames to `shots/*.bmp`. Build the normal EBOOT again
 (`make clean && make`) before copying to the PSP.
+
+## Upgrade and cyberware rules (Phase 2)
+
+Build 16 (`B16-rules`) makes every `PlayerMods` field and flag change the fight (proposals V46-V60 in
+COMBAT_SPEC 22). `src/progress/apply.c` maps all of them onto `ActorMods` (and re-applies the R19 caps);
+the rules live in `src/combat/rules.c` and read only the carrier's modifiers, so enemies follow them too.
+
+- Numbers: Overdrive drain %, world factor in the own Overdrive (Phantom 0.15; the slowest of several
+  Overdrives wins, F1 unchanged), RAM regen %, max RAM, armor, magazine (pistol +4 per stack, other guns
+  pro rata), dash charges (3 with Zweiter Puls), both parry windows +n frames, parry heal, finisher RAM,
+  Overdrive per kill inside Overdrive.
+- Rules: shock trail behind a dash (8 per stack, 40 frames), bullet reflection (parried bullets fly back
+  at the shooter), shock wave of a fully charged heavy (12 damage, 25 poise, 72 E all around), weak spots
+  (back and attack startup always crit), Scythe arm blade lunge on D-pad left (90 frame cooldown).
+- The quickhack effects now are statuses: Block Weapon -> WEAPON BLOCKED, Jam Optics -> OPTICS JAMMED,
+  Overdrive Break -> new NO OD status (300 frames). Same durations as before.
+- Graybox: blue trail line, yellow wave ring, pink reflected bullets, pink arm blades, yellow weak-spot dot
+  on enemies' backs (`src/game/draw_rules.c`).
+
+Controls: D-pad left = arm blade (with the Scythe implant; while up is held, left still picks the hack).
+Debug menu (Select) -> UPGRADE RULES: OFF / PARRY HEAL / SHOCK TRAIL / BULLET REFLECT / HEAVY WAVE /
+WEAK SPOTS / ARM BLADE / ALL switches the rules on the player for testing.

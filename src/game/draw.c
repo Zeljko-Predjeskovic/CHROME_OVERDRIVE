@@ -10,6 +10,7 @@
 #include "game/draw.h"
 #include "combat/weapons.h"
 #include "game/draw_run.h"
+#include "game/draw_rules.h"
 
 #define ZOOM       1.45f
 #define PITCH_DEG  30.0f
@@ -128,7 +129,8 @@ void draw_init(void) {
 
 /* ------------------------------------------------------------------ actors */
 
-static int is_attack(ActionId a) { return a >= ACT_LIGHT1 && a <= ACT_DASH_ATTACK; }
+static int is_attack(ActionId a) { return (a >= ACT_LIGHT1 && a <= ACT_DASH_ATTACK) || a == ACT_ARM_BLADE; }
+static const ActionDef *act_def(const Actor *a) { return a->act == ACT_ARM_BLADE ? &g_arm_blade : &a->moves->act[a->act]; }
 
 static void draw_shadow(const Actor *a) { gfx3d_disc(a->x, a->y, 0.5f, 10, RGBA(0, 0, 0, 110)); }
 
@@ -199,7 +201,7 @@ static void draw_action(const Game *g, int i) {
     const Actor *a = &g->cb.a[i];
     float ang = atan2f(a->face_y, a->face_x);
     if (is_attack(a->act)) {
-        const ActionDef *d = &a->moves->act[a->act];
+        const ActionDef *d = act_def(a);
         int ph = combat_phase(a);
         float half = d->arc * 0.5f * 3.14159265f / 180.0f;
         if (ph == 0) {
@@ -237,7 +239,7 @@ static void draw_hitboxes(const Game *g) {
         uint32_t body = invulnerable(a) ? C_YELLOW : RGBA(60, 255, 120, 255);
         gfx3d_fan(a->x, a->y, 1.5f, CB_BODY_RADIUS - 1, CB_BODY_RADIUS, 0, 6.2832f, col_a(body, 220));
         if (is_attack(a->act)) {
-            const ActionDef *d = &a->moves->act[a->act];
+            const ActionDef *d = act_def(a);
             float ang = atan2f(a->face_y, a->face_x), half = d->arc * 0.5f * 3.14159265f / 180.0f;
             int ph = combat_phase(a);
             if (ph == 0) gfx3d_fan(a->x, a->y, 1.6f, d->range - 1.2f, d->range, ang - half, ang + half, RGBA(255, 255, 255, 120));
@@ -252,12 +254,12 @@ static void draw_hitboxes(const Game *g) {
 }
 
 static const char *k_act[ACT_COUNT] = { "IDLE", "L1", "L2", "L3", "HEAVY", "HVY+", "DASH-ATK", "DASH", "GUARD",
-                                        "WHIFF", "STAGGER", "RECOIL", "FINISH", "SHOOT" };
+                                        "WHIFF", "STAGGER", "RECOIL", "FINISH", "SHOOT", "SWITCH", "ARMBLADE" };
 
 static int action_frames(const Actor *a) {
     if (a->act == ACT_STAGGER || a->act == ACT_RECOIL || a->act == ACT_GUARD_WHIFF) return a->act_len / FX_ONE;
     if (a->act == ACT_IDLE || a->act == ACT_GUARD) return 0;
-    const ActionDef *d = &a->moves->act[a->act];
+    const ActionDef *d = act_def(a);
     return d->startup + d->active + d->recovery;
 }
 
@@ -334,12 +336,12 @@ static void draw_world_hud(const Game *g) {
         }
         if (a->od_active) gfx_glow(sx, sy + 20, 26, col_a(C_NEON_CYAN, 90));
         float ix = sx - 12;
-        if (a->gun_block > 0) {   /* hack: weapon blocked - a small gun, crossed out */
+        if (combat_status_left(a, ST_WEAPON_BLOCKED) > 0) {   /* hack: weapon blocked - a small gun, crossed out */
             gfx_rect(ix, sy - 11, 8, 3, C_YELLOW); gfx_rect(ix, sy - 9, 3, 4, C_YELLOW);
             gfx_line(ix - 1, sy - 12, ix + 9, sy - 4, 1.5f, C_RED);
             ix += 12;
         }
-        if (a->od_block > 0) {    /* hack: no Overdrive - a crossed cyan bolt */
+        if (combat_status_left(a, ST_OD_BLOCKED) > 0) {    /* hack: no Overdrive - a crossed cyan bolt */
             gfx_line(ix + 4, sy - 12, ix + 1, sy - 8, 1.5f, C_OD); gfx_line(ix + 1, sy - 8, ix + 6, sy - 8, 1.5f, C_OD);
             gfx_line(ix + 6, sy - 8, ix + 3, sy - 4, 1.5f, C_OD);
             gfx_line(ix - 1, sy - 12, ix + 8, sy - 4, 1.5f, C_RED);
@@ -382,7 +384,7 @@ static void draw_projectiles(const Game *g) {
     for (int k = 0; k < CB_MAX_PROJ; k++) {
         const Projectile *p = &g->cb.p[k];
         if (!p->alive) continue;
-        uint32_t c = p->owner == g->player ? C_YELLOW : C_RED;
+        uint32_t c = p->reflected ? C_NEON_PINK : p->owner == g->player ? C_YELLOW : C_RED;   /* B16: parried back */
         gfx3d_line(p->x - p->dx * len, p->y - p->dy * len, p->x, p->y, 14, 2.0f, col_a(c, 200));
     }
 }
@@ -394,7 +396,7 @@ static void draw_shots_2d(const Game *g) {
         if (!p->alive) continue;
         float sx, sy;
         gfx_project(p->x, p->y, 14, &sx, &sy);
-        gfx_glow(sx, sy, 6, col_a(p->owner == g->player ? C_YELLOW : C_RED, 200));
+        gfx_glow(sx, sy, p->reflected ? 9 : 6, col_a(p->reflected ? C_NEON_PINK : p->owner == g->player ? C_YELLOW : C_RED, 200));
     }
     for (int i = 0; i < g->cb.n; i++) {
         const Actor *a = &g->cb.a[i];
@@ -447,15 +449,16 @@ static void draw_weapons(const Game *g) {
     gfx_frame(x + 72, y + 4, 40, 14, 1, RGBA(120, 120, 150, 140));
     gfx_text(x + 78, y + 7, "v ---", RGBA(120, 120, 150, 200), 1);
     if (!p->gun) return;
-    gfx_text(x + 10, y + 24, "O PISTOL", p->gun_block > 0 ? C_RED : C_YELLOW, 1);
-    if (p->gun_block > 0) {
+    int blocked = combat_status_left(p, ST_WEAPON_BLOCKED) > 0;
+    gfx_text(x + 10, y + 24, "O PISTOL", blocked ? C_RED : C_YELLOW, 1);
+    if (blocked) {
         gfx_text(x + 66, y + 24, "BLOCKED", C_RED, 1);
     } else if (p->reload > 0) {
         float done = 1.0f - (float)p->reload / (float)(p->gun->reload * FX_ONE);
         bar(x + 66, y + 26, 54, 5, done, C_YELLOW);
         gfx_text(x + 124, y + 24, "RLD", C_YELLOW, 1);
     } else {
-        for (int k = 0; k < p->gun->mag; k++)
+        for (int k = 0; k < combat_mag(p); k++)
             gfx_rect(x + 66 + (float)k * 6.5f, y + 26, 4.5f, 5, k < p->ammo ? C_YELLOW : col_a(C_YELLOW, 45));
     }
 }
@@ -485,7 +488,7 @@ static void draw_hud(const Game *g, const DrawStats *st) {
     bar(32, 32, 116, 7, od, p->od_active ? C_WHITE : C_OD);
     gfx_rect(32 + 116 * 0.3f, 31, 1, 9, RGBA(255, 255, 255, 160));
     if (od >= 0.3f && !p->od_active && (g->frame / 20) % 2) gfx_text(112, 43, "L+R", C_OD, 1);
-    for (int k = 0; k < 2; k++) gfx_rect(32 + (float)k * 12, 44, 9, 5, k < p->dash_charges ? C_WHITE : RGBA(255, 255, 255, 50));
+    for (int k = 0; k < combat_dash_max(p); k++) gfx_rect(32 + (float)k * 12, 44, 9, 5, k < p->dash_charges ? C_WHITE : RGBA(255, 255, 255, 50));
     draw_hack_hud(g);
     draw_weapons(g);
 
@@ -523,8 +526,8 @@ static void draw_hud(const Game *g, const DrawStats *st) {
         gfx_text_c(SCR_W / 2 + 1, 37, g->banner, col_a(RGBA(0, 0, 0, 255), a), 2);
         gfx_text_c(SCR_W / 2, 36, g->banner, col_a(c, a), 2);
     }
-    if (p->jammed > 0 && p->alive) {   /* spec 7: optics jammed - lock-on and aim help are off */
-        float left = (float)p->jammed / (180.0f * FX_ONE);
+    if (combat_status_left(p, ST_OPTICS_JAMMED) > 0 && p->alive) {   /* spec 7: optics jammed - lock-on and aim help are off */
+        float left = (float)combat_status_left(p, ST_OPTICS_JAMMED) / (float)g_status[ST_OPTICS_JAMMED].duration;
         gfx_rect(SCR_W / 2 - 62, 58, 124, 18, RGBA(30, 6, 50, 200));
         gfx_text_c(SCR_W / 2, 61, "OPTICS JAMMED", (g->frame / 8) % 2 ? C_VIOLET : C_WHITE, 1);
         gfx_rect(SCR_W / 2 - 58, 71, 116 * left, 2, C_VIOLET);
@@ -649,6 +652,7 @@ void draw_frame(const Game *g, const DrawStats *st) {
     for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive) draw_shadow(&g->cb.a[i]);
     for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive) draw_body(g, i);
     for (int i = 0; i < g->cb.n; i++) draw_ghosts(g, i);
+    draw_rules_world(g);   /* B16: trail, wave, arm blade, weak spots */
     for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive && g->cb.a[i].is_player) draw_action(g, i);
     draw_projectiles(g);
     for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive && !g->cb.a[i].is_player) draw_action(g, i);   /* signals last */

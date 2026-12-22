@@ -156,7 +156,7 @@ static void think_gunslinger(Ai *ai, const Combat *c, int i, float sx, float sy,
     float tx = dx, ty = dy;
     norm(&tx, &ty);
     float mx = 0, my = 0;
-    int ready = a->gun && a->ammo > 0 && a->reload <= 0 && a->gun_block <= 0 && b->cooldown <= 0;
+    int ready = a->gun && a->ammo > 0 && a->reload <= 0 && !(combat_status_flags(a) & SF_NO_SHOOT) && b->cooldown <= 0;
     /* near a wall: dash and slide to the side that leads back into the room */
     float lim = ai->bound - GS_WALL;
     int at_wall = ai->bound > 0 && (fabsf(a->x) > lim || fabsf(a->y) > lim);
@@ -200,7 +200,7 @@ static void maybe_hack(Ai *ai, const Combat *c, int i, Intent *out) {
     const Actor *p = &c->a[ai->player];
     if (b->hack_cd > 0) b->hack_cd -= a->time;
     if (b->hack_cd > 0 || a->hack != HACK_NONE || !(a->hacks & HACK_BIT(HACK_OPTICS)) ||
-        a->ram < g_hacks[HACK_OPTICS].ram || !p->alive || p->jammed > 0 || a->act == ACT_STAGGER)
+        a->ram < g_hacks[HACK_OPTICS].ram || !p->alive || combat_status_left(p, ST_OPTICS_JAMMED) > 0 || a->act == ACT_STAGGER)
         return;
     for (int j = 0; j < c->n; j++)
         if (c->a[j].alive && c->a[j].hack != HACK_NONE && c->a[j].hack_target == ai->player) return;
