@@ -116,6 +116,11 @@ void draw_sprites_init(void) {
     for (int i = s_pak.npages; i < GFX_PAGES_MAX; i++) s_page[i] = -1;
     s_ok = 1;
     build_floor();
+    {   /* B19: the pak font for every gfx_text; the glyph grid's origin is the frame minus its trim */
+        const PakSprite *fs = pak_find(&s_pak, "font_main", PAK_DIR_NONE);
+        const PakFrame *ff = pak_frame(&s_pak, fs, 0);
+        if (ff && ff->w > 0 && s_page[ff->page] >= 0) gfx_set_font(s_page[ff->page], (int)ff->u - ff->ox, (int)ff->v - ff->oy);
+    }
     GfxTexStats ts;
     gfx_tex_stats(&ts);
     LOG_I("chrome.pak: %u KB, %d sprites, %d frames, %d pages (%d used)", (unsigned)(bytes / 1024), s_pak.nsprites,
@@ -311,6 +316,35 @@ void draw_sprites_flush(const Game *g) {
     }
     s_lastSprites = s_nq;
     s_nq = 0;
+}
+
+/* ------------------------------------------------------------------ 2D (HUD, B19) */
+
+int draw_ui_has(const char *name) {
+    const PakSprite *s = s_ok ? pak_find(&s_pak, name, PAK_DIR_NONE) : 0;
+    const PakFrame *f = pak_frame(&s_pak, s, 0);
+    return f && f->w > 0 && s_page[f->page] >= 0;
+}
+
+/* the part cx, cy, cw, ch of the cell (cell pixels) at screen x, y; the frame's trim is cut away */
+int draw_ui_crop(const char *name, int k, int cx, int cy, int cw, int ch, float x, float y, uint32_t c) {
+    if (!s_ok || !name) return 0;
+    const PakSprite *s = pak_find(&s_pak, name, PAK_DIR_NONE);
+    const PakFrame *f = pak_frame(&s_pak, s, k);
+    if (!f || f->w == 0 || s_page[f->page] < 0) return 0;
+    int x0 = cx > f->ox ? cx : f->ox, y0 = cy > f->oy ? cy : f->oy;
+    int x1 = cx + cw < f->ox + f->w ? cx + cw : f->ox + f->w, y1 = cy + ch < f->oy + f->h ? cy + ch : f->oy + f->h;
+    if (x1 <= x0 || y1 <= y0) return 1;   /* nothing of the art in that part: drawn, empty */
+    gfx_sprite2d(s_page[f->page], x + (float)(x0 - cx), y + (float)(y0 - cy), (float)(x1 - x0), (float)(y1 - y0),
+                 f->u + (x0 - f->ox), f->v + (y0 - f->oy), f->u + (x1 - f->ox), f->v + (y1 - f->oy), c);
+    return 1;
+}
+
+int draw_ui(const char *name, int k, float x, float y, uint32_t c) {
+    if (!s_ok || !name) return 0;
+    const PakSprite *s = pak_find(&s_pak, name, PAK_DIR_NONE);
+    if (!s) return 0;
+    return draw_ui_crop(name, k, 0, 0, s->cell_w, s->cell_h, x, y, c);
 }
 
 void draw_sprites_stats(int *sprites, int *pages_bound) {

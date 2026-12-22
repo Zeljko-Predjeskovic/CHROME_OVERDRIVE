@@ -8,6 +8,7 @@
 #include <string.h>
 #include "gfx.h"
 #include "game/draw_sprites.h"
+#include "game/hud_art.h"
 #include "game/draw.h"
 #include "combat/weapons.h"
 #include "game/draw_run.h"
@@ -415,6 +416,7 @@ static void draw_shots_2d(const Game *g) {
 
 /* hack row of the top panel: the hack a tap of up uploads and its cost, or the running upload;
  * holding up opens the choice of 3 below the panel (V24) */
+static void draw_hack_menu(const Game *g);
 static void draw_hack_hud(const Game *g) {
     const Actor *p = &g->cb.a[g->player];
     char s[40];
@@ -428,6 +430,13 @@ static void draw_hack_hud(const Game *g) {
         uint32_t c = p->ram >= g_hacks[h].ram ? C_RAM : col_a(C_RAM, 110);
         gfx_text(20, 54, s, p->lock < 0 ? col_a(c, 140) : c, 1);
     }
+    draw_hack_menu(g);
+}
+
+/* the hack choice while up is held (both HUDs) */
+static void draw_hack_menu(const Game *g) {
+    const Actor *p = &g->cb.a[g->player];
+    char s[40];
     if (!g->in.hack_menu) return;
     gfx_rect(4, 70, 150, 50, RGBA(10, 12, 30, 220));
     gfx_frame(4, 70, 150, 50, 1, C_RAM);
@@ -470,6 +479,7 @@ static void draw_weapons(const Game *g) {
 static void draw_hud(const Game *g, const DrawStats *st) {
     const Actor *p = &g->cb.a[g->player];
     char s[96];
+    if (draw_hud_art(g)) { draw_hack_menu(g); goto hud_right; }   /* B19: the HUD art of chrome.pak */
     /* top left panel, after the concept art: HP, RAM, OVERDRIVE */
     gfx_grad(4, 4, 160, 84, RGBA(10, 12, 30, 200), RGBA(10, 12, 30, 120));
     gfx_rect(4, 4, 2, 84, C_NEON_PINK);
@@ -516,6 +526,7 @@ static void draw_hud(const Game *g, const DrawStats *st) {
         sx0 += (float)gfx_text_w(s, 1) + 8;
     }
 
+hud_right:
     if (g->mode != GAME_MODE_RUN) {   /* run mode: room label and minimap instead (draw_run.c) */
         snprintf(s, sizeof(s), "WAVE %d", g->wave);
         gfx_text(SCR_W - 6 - (float)gfx_text_w(s, 1), 8, s, C_NEON_PINK, 1);

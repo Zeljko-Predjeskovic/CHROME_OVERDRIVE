@@ -92,6 +92,9 @@ void gfx_ring2(float x, float y, float r, float w, uint32_t c);
 void gfx_disc(float x, float y, float r, uint32_t c);
 
 int  gfx_text_w(const char *s, int scale);
+/* B19: chrome.pak art in 2D (HUD) and the pak font for gfx_text */
+void gfx_sprite2d(int page, float x, float y, float w, float h, int u0, int v0, int u1, int v1, uint32_t c);
+void gfx_set_font(int page, int u_origin, int v_origin);
 void gfx_text(float x, float y, const char *s, uint32_t c, int scale);
 void gfx_text_c(float cx, float y, const char *s, uint32_t c, int scale);
 

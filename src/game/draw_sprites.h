@@ -10,6 +10,10 @@ int  draw_sprites_actor(const Game *g, int i);   /* queue actor i; 1 = drawn as 
 int  draw_sprites_ghosts(const Game *g, int i);  /* Overdrive afterimages; 1 = handled */
 /* B19: queue a room prop (PAK_DIR_NONE) or an NPC (npc_<..>, direction s, idle loop); 1 = queued */
 int  draw_sprites_prop(const char *name, int npc, int anim, float x, float y, float h, uint32_t tick);
-void draw_sprites_flush(const Game *g);          /* corpses, slash effects, then the queue by page */
+void draw_sprites_flush(const Game *g);
+/* B19, 2D HUD art (PAK_DIR_NONE sprites); 1 = drawn, 0 = missing (draw the old HUD) */
+int  draw_ui_has(const char *name);
+int  draw_ui(const char *name, int frame, float x, float y, uint32_t c);
+int  draw_ui_crop(const char *name, int frame, int cx, int cy, int cw, int ch, float x, float y, uint32_t c);          /* corpses, slash effects, then the queue by page */
 void draw_sprites_stats(int *sprites, int *pages_bound);
 #endif

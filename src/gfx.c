@@ -287,6 +287,14 @@ void gfx_billboard(int page, float x, float y, float h, float px, float py, floa
     g_wantTfx = 0; g_wantZoff = 0; g_wantAdd = add;
 }
 
+/* B19: a pak page rectangle on the 2D screen (HUD): texel u0..u1 x v0..v1 onto x, y, w, h */
+void gfx_sprite2d(int page, float x, float y, float w, float h, int u0, int v0, int u1, int v1, uint32_t c) {
+    if (page < 0 || page >= g_npages || w <= 0 || h <= 0 || g_3d) return;
+    TV *v = want(GU_SPRITES, TEX_PAGE0 + page, 2);
+    v[0].u = (uint16_t)u0; v[0].v = (uint16_t)v0; v[0].c = c; v[0].x = x;     v[0].y = y;     v[0].z = 0;
+    v[1].u = (uint16_t)u1; v[1].v = (uint16_t)v1; v[1].c = c; v[1].x = x + w; v[1].y = y + h; v[1].z = 0;
+}
+
 void gfx_static_tex(int page, const TVtx3 *v, int n) {
     if (page < 0 || page >= g_npages || n <= 0) return;
     state(GU_TRIANGLES, TEX_PAGE0 + page, 0);
@@ -557,6 +565,11 @@ int gfx_text_w(const char *s, int scale) {
     return best * 6 * scale;
 }
 
+/* B19: font_main from chrome.pak (16 x 6 glyphs of 8 x 8, glyph from the cell's column 1, with
+ * its shadow 6 px wide); page < 0 = the built-in font */
+static int g_fontPage = -1, g_fontU, g_fontV;
+void gfx_set_font(int page, int u_origin, int v_origin) { g_fontPage = page; g_fontU = u_origin; g_fontV = v_origin; }
+
 void gfx_text(float x, float y, const char *s, uint32_t c, int scale) {
     float cx = x;
     for (int i = 0; s[i]; i++) {
@@ -564,7 +577,13 @@ void gfx_text(float x, float y, const char *s, uint32_t c, int scale) {
         if (ch == '\n') { cx = x; y += 10 * scale; continue; }
         if (ch >= 'a' && ch <= 'z') ch -= 32;
         if (ch < 32 || ch > 95) ch = '?';
-        if (ch != ' ') {
+        if (ch != ' ' && g_fontPage >= 0 && g_fontPage < g_npages) {
+            int g = ch - 32;
+            int u0 = g_fontU + (g & 15) * 8 + 1, v0 = g_fontV + (g >> 4) * 8;
+            TV *v = want(GU_SPRITES, TEX_PAGE0 + g_fontPage, 2);
+            v[0].u = (uint16_t)u0;       v[0].v = (uint16_t)v0;       v[0].c = c; v[0].x = cx;             v[0].y = y;             v[0].z = 0;
+            v[1].u = (uint16_t)(u0 + 6); v[1].v = (uint16_t)(v0 + 8); v[1].c = c; v[1].x = cx + 6 * scale; v[1].y = y + 8 * scale; v[1].z = 0;
+        } else if (ch != ' ') {
             int g = ch - 32;
             uint16_t u0 = (uint16_t)((g & 15) * 8), v0 = (uint16_t)((g >> 4) * 8);
             TV *v = want(GU_SPRITES, 1, 2);
