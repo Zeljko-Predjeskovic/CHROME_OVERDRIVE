@@ -39,9 +39,9 @@ Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Zie
       Zeitlupe 1/2–1/8, Einzelschritt (R), 10 Kampfwerte live änderbar, Reset auf die Spec-Werte
 - [x] Messung auf der PSP-3000 (B2): unter 1,5 ms von 16,7 ms pro Frame mit 3–5 Gegnern
 - [x] B4 auf der PSP-3000: Ton in Ordnung (Platzhalter, Samples später), 59,9 fps ohne verpasste VBlanks mit Audio-Thread und Debug-Werkzeugen
-- [x] Testspiel vorbereitet (B5): Spielstatistik pro Tester im Log, Anleitung und Beobachtungsbogen in `docs/PLAYTEST_1A.md`; Vorschlag P1 ("lernbar" messbar machen) wartet auf Freigabe
+- [x] Testspiel vorbereitet (B5): Spielstatistik pro Tester im Log, Anleitung und Beobachtungsbogen in `docs/PLAYTEST_1A.md`; P1 freigegeben
 - **Gate:** Testspiel auf der PSP mit 3 Personen. 2 von 3 wollen weiterspielen, ohne dass man sie
-  fragt. Parieren ist nach 5 Minuten lernbar. 60 fps mit 3 Gegnern auf der PSP-3000.
+  fragt. Parieren ist nach 5 Minuten lernbar (P1: erste Parade vor 3:00 und in Minute 5 mindestens 33 % pariert, bei 2 von 3). 60 fps mit 3 Gegnern auf der PSP-3000.
 
 ## Phase 1b – Prototyp "Werkzeugkasten" (4–5 Wochen)
 

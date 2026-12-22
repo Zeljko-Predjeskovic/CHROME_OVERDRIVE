@@ -1,6 +1,6 @@
 # Testspiel Phase 1a – "Kampfgefühl"
 
-**Version 1.0** · 2026-12-22 · gehört zu ROADMAP Phase 1a · Build 5 oder neuer
+**Version 1.1** · 2026-12-22 · P1 freigegeben · gehört zu ROADMAP Phase 1a · Build 5 oder neuer
 
 ## 1. Wozu
 
@@ -12,10 +12,10 @@ Das Gate von Phase 1a (ROADMAP) hat drei Bedingungen:
 | 2 von 3 wollen weiterspielen, ohne dass man sie fragt | Beobachtung (Abschnitt 5) | offen |
 | Parieren ist nach 5 Minuten lernbar | `log.txt` (Abschnitt 6) und Beobachtung | offen |
 
-## 2. Vorschlag zur Freigabe: Was heißt "lernbar"?
+## 2. Was heißt "lernbar"? (P1, freigegeben 2026-12-22)
 
-Die Roadmap sagt nicht, woran man "Parieren ist nach 5 Minuten lernbar" erkennt. **Vorschlag P1,
-noch nicht freigegeben:**
+Die Roadmap sagt nicht, woran man "Parieren ist nach 5 Minuten lernbar" erkennt. **P1, von dir
+freigegeben:**
 
 > Ein Tester hat Parieren gelernt, wenn er **vor 3:00 Spielzeit zum ersten Mal pariert** und in
 > **Minute 5 mindestens ein Drittel (33 %) der Gegnerangriffe, die ihn erreichen, pariert**.
@@ -87,7 +87,7 @@ Jede Minute eine Zeile, beim Tester-Wechsel und beim Beenden eine Zusammenfassun
 - **Spielzeit** zählt nur, wenn gekämpft wird: Pause und Debug-Menü zählen nicht mit.
 - **attacks**: Gegnerangriffe, die den Spieler erreicht haben. **parried** ist der Anteil davon.
 - **first parry**: Spielzeit der ersten Parade; `-` = keine.
-- **min 5 parried**: der Wert für Vorschlag P1.
+- **min 5 parried**: der Wert für P1.
 - **DEBUG USED** am Ende: Debug-Menü oder Zeitlupe benutzt, Tester zählt nicht für das Gate.
 
 Bring nach dem Testspiel `log.txt` und den ausgefüllten Bogen mit, ich werte beides aus und trage
