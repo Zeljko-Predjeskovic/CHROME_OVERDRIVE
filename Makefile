@@ -37,6 +37,10 @@ test:
 	$(HOSTCC) -std=c11 -O1 -Wall -Wextra -Werror -Wdouble-promotion -Wimplicit-fallthrough -Isrc -Itests $(TEST_SRC) -lm -o build/unit_tests
 	@./build/unit_tests
 
+# Python tools (pixgen, sprite_pack): unit tests on the Mac
+test-tools:
+	python3 -m unittest discover -s tools -p "test_*.py" -t . -q
+
 # every placeholder effect as a WAV in build/sfx, to listen on the Mac
 sounds:
 	@mkdir -p build/sfx

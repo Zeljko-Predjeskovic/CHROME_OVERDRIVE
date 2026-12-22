@@ -1,6 +1,6 @@
 # CHROME//OVERDRIVE – Asset-Liste für Phase 3 (Vertical Slice "Undercity")
 
-**Version 1.0** · 2026-12-22 · Status: **freigegeben** (A1–A14)
+**Version 1.1** · 2026-12-22 · Status: **freigegeben** (A1–A14)
 
 Diese Liste sagt, welche Grafiken wir für den Vertical Slice brauchen, in welcher Größe, in welchem
 Format, und wie du sie bei ChatGPT anfragst. Freigegebene Regeln aus GDD, COMBAT_SPEC, PROGRESSION_SPEC
@@ -12,6 +12,7 @@ und RUN_SPEC gelten unverändert; vor allem die Signalfarben aus COMBAT_SPEC 9.
 |---|---|---|
 | 0.1 | 2026-12-22 | Erste Fassung: Größen aus dem laufenden Spiel abgeleitet, Liste, Prompt-Vorlagen |
 | 1.0 | 2026-12-22 | A1–A14 freigegeben, ohne Änderung |
+| 1.1 | 2026-12-22 | Korrektur: Die Tabelle in A7 hat 28 Farben, nicht 32. Es gilt die Tabelle; A3 ("32 Farben") ist die Obergrenze, 4 Plätze bleiben frei. Dein Asset-Sheet (`concept-art/asset-sheets/`) ist die Stilvorlage |
 
 ---
 
