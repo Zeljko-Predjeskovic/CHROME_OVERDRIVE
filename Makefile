@@ -4,7 +4,7 @@ OBJS   = src/main.o src/core/log.o src/core/log_file.o src/core/arena.o src/core
          src/gfx.o src/game/game.o src/game/draw.o src/game/bot.o src/game/bot_build.o src/game/stats.o \
          src/progress/progress.o src/progress/loot.o src/progress/cyberware.o src/progress/apply.o \
          src/run/runmap.o src/run/meta.o src/game/run_flow.o src/game/draw_run.o src/game/draw_rules.o src/game/progress_flow.o src/game/ui_progress.o src/core/meta_file.o \
-         src/core/pak.o src/core/pak_file.o src/game/anim.o src/game/draw_sprites.o
+         src/core/pak.o src/core/pak_file.o src/game/anim.o src/game/draw_sprites.o src/game/decor.o
 
 CFLAGS   = -Isrc -MMD -MP -O2 -G0 -Wall -Wextra -Wdouble-promotion -Wno-unused-parameter -std=gnu11 $(CFLAGS_EXTRA)
 CXXFLAGS = $(CFLAGS) -fno-exceptions -fno-rtti
@@ -44,7 +44,7 @@ endif
 
 # ---- native unit tests: everything under test is pure C (combat rules, core utilities)
 HOSTCC ?= cc
-TEST_SRC = $(wildcard tests/*.c) $(wildcard src/combat/*.c) $(wildcard src/progress/*.c) $(wildcard src/run/*.c) src/game/run_flow.c src/game/progress_flow.c src/input.c src/game/game.c src/game/bot.c src/game/bot_build.c src/game/stats.c src/core/log.c src/core/arena.c src/core/budget.c src/core/sleep_save.c src/core/framerate.c src/audio/synth.c src/core/pak.c src/game/anim.c
+TEST_SRC = $(wildcard tests/*.c) $(wildcard src/combat/*.c) $(wildcard src/progress/*.c) $(wildcard src/run/*.c) src/game/run_flow.c src/game/progress_flow.c src/input.c src/game/game.c src/game/bot.c src/game/bot_build.c src/game/stats.c src/core/log.c src/core/arena.c src/core/budget.c src/core/sleep_save.c src/core/framerate.c src/audio/synth.c src/core/pak.c src/game/anim.c src/game/decor.c
 .PHONY: test sounds test-tools assets
 test:
 	@mkdir -p build

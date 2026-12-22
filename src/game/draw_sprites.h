@@ -8,6 +8,8 @@ void draw_sprites_init(void);                    /* after gfx_init: load the pak
 int  draw_sprites_floor(void);                   /* textured floor; 1 = drawn (skip the graybox floor) */
 int  draw_sprites_actor(const Game *g, int i);   /* queue actor i; 1 = drawn as a sprite */
 int  draw_sprites_ghosts(const Game *g, int i);  /* Overdrive afterimages; 1 = handled */
+/* B19: queue a room prop (PAK_DIR_NONE) or an NPC (npc_<..>, direction s, idle loop); 1 = queued */
+int  draw_sprites_prop(const char *name, int npc, int anim, float x, float y, float h, uint32_t tick);
 void draw_sprites_flush(const Game *g);          /* corpses, slash effects, then the queue by page */
 void draw_sprites_stats(int *sprites, int *pages_bound);
 #endif

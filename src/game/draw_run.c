@@ -1,8 +1,11 @@
 /* Run mode drawing. Only reads the Game state. */
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 #include "gfx.h"
 #include "game/draw_run.h"
+#include "game/draw_sprites.h"
+#include "game/decor.h"
 
 #define C_WALL      RGBA(58, 60, 92, 255)
 #define C_OUTSIDE   RGBA(10, 11, 22, 255)
@@ -62,11 +65,22 @@ void draw_run_world(const Game *g) {
             gfx3d_box(x, y, 0, 2 * RUN_DOOR_HALF, 2, D->wall == WALL_YNEG ? 12 : 4, C_LOCKED);
         }
     }
+    /* B19 (A26): room props and the merchant as sprites; the graybox stays where art is missing.
+     * decor_layout lists the pillar stacks first (4 per pillar, in pillar order), then the shop. */
+    DecorItem d[DECOR_MAX];
+    int n = decor_layout(r, d, DECOR_MAX), stand = 0, merchant = 0;
+    int dressed[RUN_PILLARS_MAX] = { 0 };
+    for (int k = 0; k < n; k++) {
+        int ok = draw_sprites_prop(d[k].name, d[k].npc, d[k].anim, d[k].x, d[k].y, d[k].h, g->frame);
+        if (k < 4 * r->npillars) dressed[k / 4] += ok;
+        if (ok && d[k].npc) merchant = 1;
+        if (ok && strcmp(d[k].name, "prop_merchant_stand") == 0) stand = 1;
+    }
     for (int k = 0; k < r->npillars; k++)
-        gfx3d_box(r->pillar[k].x, r->pillar[k].y, 0, 2 * RUN_PILLAR_HALF, 2 * RUN_PILLAR_HALF, 34, C_PILLAR);
+        if (dressed[k] < 4) gfx3d_box(r->pillar[k].x, r->pillar[k].y, 0, 2 * RUN_PILLAR_HALF, 2 * RUN_PILLAR_HALF, 34, C_PILLAR);
     if (r->type == ROOM_SHOP) {   /* merchant placeholder: a booth and a yellow figure */
-        gfx3d_box(0, -30, 0, 50, 14, 10, RGBA(90, 70, 40, 255));
-        gfx3d_box(0, -44, 0, 12, 12, 26, C_YELLOW);
+        if (!stand) gfx3d_box(0, -30, 0, 50, 14, 10, RGBA(90, 70, 40, 255));
+        if (!merchant) gfx3d_box(0, -44, 0, 12, 12, 26, C_YELLOW);
     }
 }
 

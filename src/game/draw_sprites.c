@@ -12,7 +12,7 @@
 #include "game/anim.h"
 #include "game/draw_sprites.h"
 
-#define Q_MAX         160
+#define Q_MAX         224          /* actors, afterimages, corpses and up to DECOR_MAX room props */
 #define CORPSE_FRAMES 120          /* a dead body stays this long (death animation, then held) */
 #define FLOOR_TILE    44.0f        /* A10: a 64 x 64 floor texture covers 44 x 44 E */
 #define FLOOR_HALF    330.0f       /* the static arena floor reaches this far (draw.c: 240 + 2 * 40) */
@@ -153,6 +153,18 @@ static int queue_cell(const PakSprite *s, int k, int mirror, float x, float y, f
 static int queue_anchored(const PakSprite *s, int k, int mirror, float x, float y, float h, uint32_t c, int mode, int layer) {
     float cx = mirror ? -(float)(s->cell_w - s->ax) : -(float)s->ax;
     return queue_cell(s, k, mirror, x, y, h, cx, -(float)(s->ay + 1), c, mode, layer);
+}
+
+/* a room prop or NPC (B19, A26). Props are drawn from above-SE like the camera sees them: the
+ * bottom of the cell is the footprint's near corner, so the cell is lowered by a quarter of its
+ * width to put the footprint's centre on the world point. Wall signs (h > 0) hang at their point. */
+int draw_sprites_prop(const char *name, int npc, int anim, float x, float y, float h, uint32_t tick) {
+    if (!s_ok) return 0;
+    const PakSprite *s = pak_find(&s_pak, name, npc ? PAK_DIR_S : PAK_DIR_NONE);
+    if (!s || s->n_frames == 0) return 0;
+    int k = npc ? (int)((tick / 10u) % (uint32_t)s->n_frames) : anim ? (int)((tick / 16u) % (uint32_t)s->n_frames) : 0;
+    float lift = npc || h > 0 ? 0 : (float)s->cell_w / 4;
+    return queue_cell(s, k, 0, x, y, h, -(float)s->ax, -(float)(s->ay + 1) + lift, C_WHITE, GFX_SPR_OPAQUE, 1);
 }
 
 static int queue_pick(const AnimPick *p, float x, float y, float h, uint32_t c, int mode) {
