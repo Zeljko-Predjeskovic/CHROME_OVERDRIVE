@@ -152,17 +152,20 @@ TEST(runmap_pillars_stay_inside_and_off_the_entry_spots) {
     EXPECT(some > 0);
 }
 
+/* B17: R59 (wave budgets by tier) replaces the room budgets of R30; the point costs stay */
 TEST(runmap_enemy_budget_rises_with_depth) {
-    for (int d = 1; d < 6; d++) {
-        EXPECT(runmap_budget(ROOM_COMBAT, d + 1) > runmap_budget(ROOM_COMBAT, d));
-        EXPECT(runmap_budget(ROOM_ELITE, d + 1) > runmap_budget(ROOM_ELITE, d));
-        EXPECT(runmap_budget(ROOM_EXIT, d + 1) > runmap_budget(ROOM_EXIT, d));
-        EXPECT(runmap_budget(ROOM_ELITE, d) > runmap_budget(ROOM_COMBAT, d));
-        EXPECT(runmap_budget(ROOM_EXIT, d) > runmap_budget(ROOM_ELITE, d));
-        EXPECT_EQ(runmap_budget(ROOM_SHOP, d), 0);
+    for (int t = 1; t < RUN_TIER_MAX; t++) {
+        for (int w = 0; w < 3; w++) {
+            EXPECT(runmap_wave_budget(ROOM_COMBAT, t + 1, w, 4) > runmap_wave_budget(ROOM_COMBAT, t, w, 4));
+            if (w < 2) EXPECT(runmap_wave_budget(ROOM_EXIT, t + 1, w, 4) > runmap_wave_budget(ROOM_EXIT, t, w, 4));
+            EXPECT(runmap_wave_budget(ROOM_EXIT, t + 1, w, 4) >= runmap_wave_budget(ROOM_EXIT, t, w, 4));
+            EXPECT_EQ(runmap_wave_budget(ROOM_SHOP, t, w, 0), 0);
+        }
+        EXPECT(runmap_wave_budget(ROOM_ELITE, t, 2, 3) > runmap_wave_budget(ROOM_COMBAT, t, 2, 4));   /* the Razor */
+        EXPECT(runmap_wave_budget(ROOM_EXIT, t, 3, 4) > runmap_wave_budget(ROOM_COMBAT, t, 3, 4));
     }
-    EXPECT(runmap_budget(ROOM_START, 0) > 0);
-    EXPECT(runmap_budget(ROOM_START, 0) < runmap_budget(ROOM_COMBAT, 1));
+    EXPECT(runmap_wave_budget(ROOM_START, 0, 0, 3) > 0);
+    EXPECT(runmap_wave_budget(ROOM_START, 0, 0, 3) < runmap_wave_budget(ROOM_COMBAT, 1, 0, 4));
     EXPECT_EQ(runmap_kind_cost(AI_STREET_PUNK), 1);
     EXPECT(runmap_kind_cost(AI_RAZOR) > runmap_kind_cost(AI_GUNSLINGER));
 }
@@ -174,22 +177,22 @@ TEST(runmap_waves_spend_the_budget_with_kinds_by_depth) {
         runmap_generate(&m, s * 2654435761u);
         for (int r = 0; r < m.nrooms; r++) {
             const Room *R = &m.room[r];
-            if (runmap_room_cost(R) != runmap_budget((RoomType)R->type, R->depth)) bad++;
+            if (runmap_room_cost(R) != runmap_room_budget(R)) bad++;
             if ((R->type == ROOM_SHOP) != (R->nwaves == 0)) bad++;
             int razors = 0;
             for (int w = 0; w < R->nwaves; w++) {
                 const RoomWave *W = &R->wave[w];
                 int n = runmap_wave_count(W);
                 if (n < 1 || n > RUN_WAVE_ENEMIES) bad++;
-                if (W->n[AI_GUNSLINGER] && R->depth < 1) bad++;
-                if (W->n[AI_DRONE] && R->depth < 2) bad++;
+                if (W->n[AI_GUNSLINGER] && R->tier < 1) bad++;   /* B17, R60: by tier, not depth */
+                if (W->n[AI_DRONE] && R->tier < 2) bad++;
                 razors += W->n[AI_RAZOR];
                 guns += W->n[AI_GUNSLINGER];
                 drones += W->n[AI_DRONE];
             }
-            int want = R->type == ROOM_ELITE || R->type == ROOM_EXIT;
+            int want = R->type == ROOM_ELITE ? 1 : R->type == ROOM_EXIT ? 2 : 0;   /* B17, R61/R62 */
             if (razors != want) bad++;
-            if (R->type == ROOM_EXIT && (R->nwaves != 2 || !R->wave[1].n[AI_RAZOR])) bad++;   /* the boss stand-in comes last */
+            if (want && !R->wave[R->nwaves - 1].n[AI_RAZOR]) bad++;   /* the boss stand-in comes last */
         }
     }
     EXPECT_EQ(bad, 0);
@@ -290,6 +293,10 @@ static void kill_all(void) {
         if (i != s_g.player && s_g.cb.a[i].alive) s_g.cb.a[i].hp = 0, s_g.cb.a[i].alive = 0;
 }
 /* kills every wave of the room until its doors open (or the run is won) */
+/* B17 (R58): rooms hold several waves; kills all but the last, which stands when this returns */
+static void to_last_wave(void) {
+    for (int f = 0; f < 1000 && s_g.run.wave < cur()->nwaves; f++) { kill_all(); idle(1); }
+}
 static void clear_room(void) {
     for (int f = 0; f < 1000 && s_g.run.phase != RP_OPEN && s_g.run.phase != RP_WON; f++) { kill_all(); idle(1); }
 }
@@ -369,7 +376,7 @@ TEST(run_spawns_the_kinds_of_the_wave_list) {
         if (s_g.run.room != t) continue;
         const RoomWave *w = &cur()->wave[0];
         for (int k = AI_STREET_PUNK; k <= AI_RAZOR; k++) EXPECT_EQ(count_kind((AiKind)k), w->n[k]);
-        EXPECT_EQ(count_kind(AI_RAZOR), 1);
+        EXPECT_EQ(cur()->wave[cur()->nwaves - 1].n[AI_RAZOR], 1);   /* B17, R61: the Razor comes in the last wave */
         checked++;
     }
     EXPECT_EQ(checked, 5);
@@ -377,6 +384,8 @@ TEST(run_spawns_the_kinds_of_the_wave_list) {
 
 TEST(run_clearing_the_room_opens_its_doors) {
     fresh_run(7);
+    to_last_wave();
+    EXPECT_EQ(s_g.run.phase, RP_FIGHT);
     kill_all();
     idle(1);
     EXPECT_EQ(s_g.run.phase, RP_OPEN);
@@ -450,7 +459,7 @@ TEST(run_room_waves_follow_each_other) {
     EXPECT_EQ(s_g.run.phase, RP_FIGHT);              /* more to come: doors stay shut */
     idle(RUN_WAVE_PAUSE);
     EXPECT_EQ(game_enemies_alive(&s_g), runmap_wave_count(&r->wave[1]));
-    EXPECT_EQ(count_kind(AI_RAZOR), 1);
+    EXPECT_EQ(count_kind(AI_RAZOR), r->wave[1].n[AI_RAZOR]);   /* B17, R62: the Razors come in the last two waves */
 }
 
 TEST(run_shop_room_is_peaceful_and_calls_the_hook) {

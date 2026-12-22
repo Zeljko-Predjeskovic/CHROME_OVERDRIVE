@@ -19,6 +19,10 @@ static void kill_all(void) {
     for (int i = 0; i < s_g.cb.n; i++)
         if (i != s_g.player && s_g.cb.a[i].alive) s_g.cb.a[i].hp = 0, s_g.cb.a[i].alive = 0;
 }
+/* B17 (R58): rooms hold several waves; kills all but the last, which stands when this returns */
+static void to_last_wave(void) {
+    for (int f = 0; f < 1000 && s_g.run.wave < cur()->nwaves; f++) { kill_all(); idle(1); }
+}
 static void clear_room(void) {
     for (int f = 0; f < 1000 && s_g.run.phase != RP_OPEN && s_g.run.phase != RP_WON; f++) { kill_all(); idle(1); }
 }
@@ -206,6 +210,8 @@ TEST(pf_offer_waits_for_the_quiet_room_and_freezes_the_fight) {
     EXPECT_EQ(PR()->pending, 1);
     idle(PF_QUIET_FRAMES + 20);                      /* enemies alive: no offer */
     EXPECT_EQ(s_g.pf.screen, PF_NONE);
+    to_last_wave();                                  /* B17: the start room has 5 waves (R58) */
+    EXPECT_EQ(s_g.pf.screen, PF_NONE);               /* never between waves */
     kill_all();
     idle(1);
     EXPECT_EQ(s_g.run.phase, RP_OPEN);

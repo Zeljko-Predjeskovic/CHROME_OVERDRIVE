@@ -221,6 +221,27 @@ All upgrade and implant effects, including the magazine, dash charges and the ru
 shock trail, ...), reach the combat core through `progress_apply_mods()` (B16). Flags set with the
 debug item UPGRADE RULES stay on when the progression applies its mods.
 
+## B17-pacing: run pacing and build bots (Phase 2)
+
+Build 17 makes a run long enough for the Phase 2 gate (proposals R56-R70 in `docs/RUN_SPEC.md` 12).
+
+- **Areas**: every area has a tier from 0 (start) to 4 (exit), taken from its depth relative to the
+  exit. Start, combat and elite areas hold 5 waves, the exit 6 (boss-like: a Razor in each of the last
+  two); the elite's Razor comes with its last wave. Wave budgets rise inside an area and with the tier;
+  bodies per wave grow from 4 to 6 and shooters from 0 to 2 per tier. Enemies get +45 % HP per tier.
+  A run has 18-26 waves and about 100 enemies.
+- **Breathers**: 90 frames between two waves; clearing an area heals half the HP bar (once per area).
+- **Levels**: XP from level L to the next is `70 + 40 x (L - 1)` (replaces R3): 8-10 level-ups per run.
+- **Bot policies** (`src/game/bot_build.c`): FIRST (old behaviour), MELEE (damage, poise, heavy wave,
+  parry heal, mono hammer, Scythe arm blade) and GUN (magazine, bullet reflect, crit, shotgun,
+  Daten-Optik). The bot walks the offer screen to its card, buys and rerolls in the shop, swaps worse
+  implants for better ones, and routes through every combat area, a last shop visit and then the exit.
+- **Gate test** (`tests/test_run_gate.c`): 32 runs per build policy; checks no stalls, 20-90 % wins,
+  bot time 7-11 min of won runs, a human estimate of 15-20 min (1.7 x bot time + 5 s per offer + 30 s
+  per shop visit, factor measured against the B5 hardware playtest), 6-10 level-ups, at least 2
+  purchases and clearly different builds. The real gate (a person plays 15-20 min on the PSP) is still
+  an open hardware playtest.
+
 ## Test in PPSSPP
 
 ```bash

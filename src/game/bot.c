@@ -28,33 +28,41 @@ static void stick_toward(float dx, float dy, int *lx, int *ly) {
 
 /* ------------------------------------------------------------------ run mode (B15) */
 
-static int reaches_forward(const RunMap *m, int from, int target) {
-    if (from == target) return 1;
-    const Room *r = &m->room[from];
-    for (int d = 0; d < r->ndoors; d++) {
-        int t = r->door[d].to;
-        if (m->room[t].depth > r->depth && reaches_forward(m, t, target)) return 1;
-    }
-    return 0;
+/* B17, R67: every fight room (nearest first), then a last shop visit, then the exit */
+int bot_next_door(const Bot *b, const Game *g) {
+    int done = b->final_shop == g->run.seed + 1u;
+    return bot_door_towards(g, bot_route_target(g, done));
 }
 
-int bot_next_door(const Game *g) {
-    const RunMap *m = &g->run.map;
-    const Room *r = &m->room[g->run.room];
-    int shop = -1, first = -1;
-    for (int i = 0; i < m->nrooms; i++) if (m->room[i].type == ROOM_SHOP) shop = i;
-    for (int d = 0; d < r->ndoors; d++) {
-        int t = r->door[d].to;
-        if (m->room[t].depth <= r->depth) continue;
-        if (first < 0) first = d;
-        if (shop >= 0 && !g->run.visited[shop] && reaches_forward(m, t, shop)) return d;
+/* B17, R68: a build policy buys what it wants, rerolls the special slots (at most twice, with
+ * credits to spare) when nothing there is for it, then installs its cyberware */
+static unsigned shop_play_policy(Bot *b, const Game *g) {
+    const ProgFlow *f = &g->pf;
+    const Progress *pr = &f->p;
+    const Actor *p = &g->cb.a[g->player];
+    if (b->tick & 1) return 0;
+    if (f->tab == PF_TAB_SHOP) {
+        if (b->shop_bought) return PAD_R;
+        int want = -1;
+        for (int k = 0; k < SHOP_SLOTS && want < 0; k++) if (bot_shop_wants(b->policy, pr, p, k)) want = k;
+        if (want >= 0) {
+            if (f->sel == want) return PAD_CROSS;
+            return f->sel < want ? PAD_DOWN : PAD_UP;
+        }
+        if (pr->shop.rerolls < 2 && pr->credits >= progress_shop_reroll_cost(pr) + 150) return PAD_SQUARE;
+        b->shop_bought = 1;
+        return PAD_R;
     }
-    return first;
+    int row = bot_cyber_row(b->policy, pr);
+    if (row < 0) return PAD_CIRCLE;
+    if (f->sel == row) return PAD_CROSS;
+    return f->sel < row ? PAD_DOWN : PAD_UP;
 }
 
 /* buys what it can afford from the top (medkit / RAM chip only when needed), then installs what
  * fits on the CYBERWARE tab, then leaves */
 static unsigned shop_play(Bot *b, const Game *g) {
+    if (b->policy != BOT_FIRST) return shop_play_policy(b, g);
     const ProgFlow *f = &g->pf;
     const Progress *pr = &f->p;
     const Actor *p = &g->cb.a[g->player];
@@ -104,6 +112,7 @@ static void walk_to(const Game *g, float tx, float ty, int *lx, int *ly) {
             float qx = cx + (c & 1 ? lim + 2 : -lim - 2), qy = cy + (c & 2 ? lim + 2 : -lim - 2);
             float l = sqrtf((qx - p->x) * (qx - p->x) + (qy - p->y) * (qy - p->y)) + sqrtf((tx - qx) * (tx - qx) + (ty - qy) * (ty - qy));
             if (fabsf(qx) > (float)r->hw - 4 || fabsf(qy) > (float)r->hh - 4) l += 1000;
+            if (fabsf(qx - p->x) < 6 && fabsf(qy - p->y) < 6) l += 2000;   /* B17: standing on it already: the next one */
             if (l < best) { best = l; bx = qx; by = qy; }
         }
         tx = bx; ty = by;
@@ -132,7 +141,8 @@ static unsigned run_explore(Bot *b, const Game *g, int *lx, int *ly) {
         }
         if (best >= 0) { walk_to(g, g->pf.pk[best].x, g->pf.pk[best].y, lx, ly); return 0; }
     }
-    uint32_t shop_key = g->run.seed ^ ((uint32_t)g->run.room << 24) ^ 1u;
+    /* B17: once per visit (the stock is new on every visit, R49) */
+    uint32_t shop_key = g->run.seed ^ ((uint32_t)g->run.room << 24) ^ ((uint32_t)g->run.shop_visits << 16) ^ 1u;
     if (r->type == ROOM_SHOP && b->shop_key != shop_key) {
         if (pf_near_merchant(g)) {
             if (b->tick & 1) return 0;
@@ -143,13 +153,46 @@ static unsigned run_explore(Bot *b, const Game *g, int *lx, int *ly) {
         walk_to(g, PF_MERCHANT_X, PF_MERCHANT_Y + 16, lx, ly);
         return 0;
     }
-    int d = bot_next_door(g);
+    if (r->type == ROOM_SHOP && bot_route_target(g, 0) == g->run.room) b->final_shop = g->run.seed + 1u;   /* R67: the last visit is over */
+    int d = bot_next_door(b, g);
     if (d < 0) return 0;
     const RoomDoor *D = &r->door[d];
     float wall = D->wall == WALL_YNEG ? (float)-r->hh : (float)r->hh;
-    if (fabsf(p->x - (float)D->pos) > RUN_DOOR_HALF - 10) walk_to(g, (float)D->pos, p->y, lx, ly);
+    float front = D->wall == WALL_YNEG ? wall + 30.0f : wall - 30.0f;   /* B17: the free spot before the door */
+    if (fabsf(p->x - (float)D->pos) > RUN_DOOR_HALF - 10 && fabsf(p->y - front) > 12) walk_to(g, (float)D->pos, front, lx, ly);
+    else if (fabsf(p->x - (float)D->pos) > RUN_DOOR_HALF - 10) walk_to(g, (float)D->pos, p->y, lx, ly);
     else walk_to(g, (float)D->pos, wall + (D->wall == WALL_YNEG ? -30.0f : 30.0f), lx, ly);
     return 0;
+}
+
+/* B17 melee build: the hammer in hand, the arm blade to close in, a fully charged heavy (shock
+ * wave) into a crowd; NO_STYLE = plain light taps */
+#define NO_STYLE 0xffffffffu
+static unsigned melee_style(Bot *b, const Game *g, const Actor *e, float dx, float dy, float d, int *lx, int *ly) {
+    const Actor *p = &g->cb.a[g->player];
+    if (b->heavy > 0) {                           /* holding: until the charge is full */
+        b->heavy++;
+        stick_toward(dx, dy, lx, ly);
+        if (b->heavy < 4 || (p->act == ACT_HEAVY && p->charge < p->moves->charge_max * FX_ONE)) return PAD_TRIANGLE;
+        b->heavy = 0;
+        return 0;
+    }
+    if (p->melee[1] && p->melee_slot == 0 && p->act == ACT_IDLE) return (b->tick & 1) ? 0 : PAD_DOWN;
+    if ((p->mods.flags & AMF_ARM_BLADE) && p->cyber_cd <= 0 && d > 30 && d < 70) {
+        stick_toward(dx, dy, lx, ly);
+        return (b->tick & 1) ? 0 : PAD_LEFT;
+    }
+    if ((p->mods.flags & AMF_HEAVY_WAVE) && d <= 40 && p->act == ACT_IDLE) {
+        int near = 0;
+        for (int i = 0; i < g->cb.n; i++) {
+            const Actor *a = &g->cb.a[i];
+            if (i == g->player || !a->alive || combat_flies_high(a)) continue;
+            near += (a->x - p->x) * (a->x - p->x) + (a->y - p->y) * (a->y - p->y) < 50.0f * 50.0f;
+        }
+        if (near >= 2) { b->heavy = 1; stick_toward(dx, dy, lx, ly); return PAD_TRIANGLE; }
+    }
+    (void)e;
+    return NO_STYLE;
 }
 
 unsigned bot_play(Bot *b, const Game *g, int *lx, int *ly) {
@@ -157,7 +200,11 @@ unsigned bot_play(Bot *b, const Game *g, int *lx, int *ly) {
     *lx = *ly = 128;
     b->tick++;
     if (g->mode == GAME_MODE_RUN) {               /* B15: take the first card, shop, then move on */
-        if (g->pf.screen == PF_OFFER) return (b->tick & 1) ? 0 : PAD_CROSS;
+        if (g->pf.screen == PF_OFFER) {               /* B17: walk to the card of the build (R68) */
+            if (b->tick & 1) return 0;
+            int want = bot_offer_choice(b->policy, &g->pf.p);
+            return g->pf.sel == want ? PAD_CROSS : PAD_RIGHT;
+        }
         if (g->pf.screen == PF_SHOP) return shop_play(b, g);
         if (run_frozen(g)) return 0;
         if (p->alive && g->run.phase == RP_OPEN && game_enemies_alive(g) == 0) return run_explore(b, g, lx, ly);
@@ -167,7 +214,22 @@ unsigned bot_play(Bot *b, const Game *g, int *lx, int *ly) {
 
     /* defence first: an enemy attack winding up within reach means no new attack of our own;
      * in its last startup frames, guard toward it (a perfect parry staggers a Street Punk) */
-    int threat = 0;
+    int threat = 0, incoming = 0;
+    if (b->policy != BOT_FIRST) {                 /* B17: bullets: no new attack while one comes, guard just before */
+        for (int k = 0; k < CB_MAX_PROJ; k++) {
+            const Projectile *q = &g->cb.p[k];
+            if (!q->alive || q->owner == g->player || !q->gun) continue;
+            float rx = q->x - p->x, ry = q->y - p->y;
+            float along = -(rx * q->dx + ry * q->dy), miss = fabsf(rx * q->dy - ry * q->dx);
+            if (along <= 0 || miss > q->gun->radius + 10) continue;
+            if (along <= q->gun->speed * 3 + 8) {
+                b->heavy = 0;
+                stick_toward(rx, ry, lx, ly);
+                return PAD_L;
+            }
+            if (along <= q->gun->speed * 15) incoming = 1;   /* keep walking, but start no attack */
+        }
+    }
     for (int i = 0; i < g->cb.n; i++) {
         const Actor *a = &g->cb.a[i];
         if (i == g->player || !a->alive || !(a->act >= ACT_LIGHT1 && a->act <= ACT_DASH_ATTACK)) continue;
@@ -176,12 +238,28 @@ unsigned bot_play(Bot *b, const Game *g, int *lx, int *ly) {
         if (ex * ex + ey * ey >= (d->range + 10) * (d->range + 10) || combat_phase(a) != 0) continue;
         threat = 1;
         if (a->frame >= d->startup - 2) {
+            b->heavy = 0;
             stick_toward(ex, ey, lx, ly);         /* the guard faces the stick */
             return PAD_L;
         }
     }
-    if (p->act == ACT_GUARD) return 0;            /* let go after the parry */
+    if (p->act == ACT_GUARD) {                    /* let go after the parry */
+        /* B17: build bots hold the guard through the parry window: letting go early is a whiff (4.3) */
+        if (b->policy != BOT_FIRST && !p->guard_parry_used && p->frame <= combat_parry_end(p)) return PAD_L;
+        return 0;
+    }
     if (threat) return 0;                         /* wait for the moment to parry */
+    if (g->mode == GAME_MODE_RUN && b->policy != BOT_FIRST && p->hp < p->hp_max * 7 / 10) {
+        int best = -1;                            /* B17: hurt: grab a near HP pickup before it runs out */
+        float bd = 90.0f * 90.0f;
+        for (int k = 0; k < PF_PICKUP_MAX; k++) {
+            const Pickup *q = &g->pf.pk[k];
+            if (!q->alive || q->kind != PK_HP) continue;
+            float d2 = (q->x - p->x) * (q->x - p->x) + (q->y - p->y) * (q->y - p->y);
+            if (d2 < bd) { bd = d2; best = k; }
+        }
+        if (best >= 0) { walk_to(g, g->pf.pk[best].x, g->pf.pk[best].y, lx, ly); return 0; }
+    }
 
     int t = bot_enemy_near(g, 40, 1);             /* finish a staggered enemy */
     if (t < 0) t = bot_enemy_near(g, 1000, 0);
@@ -198,7 +276,27 @@ unsigned bot_play(Bot *b, const Game *g, int *lx, int *ly) {
         if (d < 30) *lx = *ly = 128;              /* reloading: wait under it for its low flight */
         return 0;
     }
-    if (d > 26) { stick_toward(dx, dy, lx, ly); return 0; }
+    if (incoming) {                               /* B17: a bullet is on its way: move, but stay free to guard */
+        if (d > 26) walk_to(g, e->x, e->y, lx, ly);
+        return 0;
+    }
+    AiKind tk = g->ai.b[t].kind;                  /* B17: the gun build shoots the shooters and anything far off */
+    int ranged = b->policy == BOT_GUN ? d > 40 && (tk == AI_GUNSLINGER || tk == AI_DRONE || d > 90) :
+                 b->policy == BOT_MELEE && tk == AI_GUNSLINGER && d > 70;
+    if (b->policy == BOT_MELEE && !ranged) {
+        unsigned m = melee_style(b, g, e, dx, dy, d, lx, ly);
+        if (m != NO_STYLE) return m;
+    }
+    if (ranged && e->act != ACT_STAGGER && p->gun && p->ammo > 0 && p->reload <= 0 && d < (float)p->gun->range * 0.9f) {
+        stick_toward(dx, dy, lx, ly);             /* B17 gun build: stand and shoot what is in range */
+        if (d < (float)p->gun->range * 0.6f) *lx = *ly = 128;
+        return (b->tick % 6) < 2 ? PAD_CIRCLE : 0;
+    }
+    if (d > 26) {                                 /* B17: build bots walk round pillars */
+        if (b->policy != BOT_FIRST && g->mode == GAME_MODE_RUN) walk_to(g, e->x, e->y, lx, ly);
+        else stick_toward(dx, dy, lx, ly);
+        return 0;
+    }
     stick_toward(dx, dy, lx, ly);                 /* aim */
     return (b->tick % 4) < 2 ? PAD_SQUARE : 0;    /* tap light */
 }

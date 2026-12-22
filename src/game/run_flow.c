@@ -53,7 +53,12 @@ static void spawn_wave(Game *g) {
         for (int j = 0; j < w->n[kind]; j++, k++) {
             float a = (p->y > 0 ? -1.5707963f : 1.5707963f) + 6.2831853f * (float)k / (float)n;
             float x = rad * cosf(a), y = cy + rad * sinf(a);
-            game_spawn(g, (AiKind)kind, x, y, r->seed + (uint32_t)g->run.wave * 131u + (uint32_t)k);
+            int e = game_spawn(g, (AiKind)kind, x, y, r->seed + (uint32_t)g->run.wave * 131u + (uint32_t)k);
+            if (e >= 0) {                         /* B17, R63: tougher with the tier */
+                Actor *a = &g->cb.a[e];
+                a->hp_max = (a->hp_max * runmap_tier_hp_pct(r->tier) + 50) / 100;
+                a->hp = a->hp_max;
+            }
         }
     g->run.wave++;
 }
@@ -206,6 +211,11 @@ void run_update(Game *g, unsigned pressed) {
         if (rs->timer <= 0) rs->timer = RUN_WAVE_PAUSE;
         else if (--rs->timer <= 0) spawn_wave(g);
         return;
+    }
+    if (!rs->cleared[rs->room]) {                /* B17, R64: a breather: clearing an area heals, once */
+        Actor *pl = &g->cb.a[g->player];
+        pl->hp += pl->hp_max * RUN_CLEAR_HEAL_PCT / 100;
+        if (pl->hp > pl->hp_max) pl->hp = pl->hp_max;
     }
     rs->cleared[rs->room] = 1;
     sfx(g, SFX_WAVE_CLEAR);

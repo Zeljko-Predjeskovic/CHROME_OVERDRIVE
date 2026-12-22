@@ -10,7 +10,8 @@
 #include "run/meta.h"
 
 #define RUN_FADE         15         /* frames of the fade out, and again of the fade in (R31) */
-#define RUN_WAVE_PAUSE   45         /* frames between two waves of one room */
+#define RUN_CLEAR_HEAL_PCT 50       /* B17, R64: HP (percent of max) for clearing an area */
+#define RUN_WAVE_PAUSE   90         /* frames between two waves of one room (B17, R65; was 45) */
 #define RUN_DEAD_FRAMES  150        /* death screen, then the new run (same as RESTART_FRAMES) */
 #define RUN_WON_MIN      60         /* the results screen ignores X for this long */
 #define RUN_DOOR_ZONE    6          /* E from the wall: inside it, an open door takes the player */

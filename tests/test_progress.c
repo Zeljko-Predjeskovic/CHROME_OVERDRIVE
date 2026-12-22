@@ -20,30 +20,33 @@ TEST(prog_xp_per_enemy_kind) {
     EXPECT_EQ(s_p.xp, 25);
 }
 
+/* B17: R66 (70 + 40 x (L - 1)) replaces R3 (40 + 20 x (L - 1)) */
 TEST(prog_level_curve_thresholds) {
-    EXPECT_EQ(progress_xp_to_next(1), 40);
-    EXPECT_EQ(progress_xp_to_next(2), 60);
-    EXPECT_EQ(progress_xp_to_next(9), 200);
-    EXPECT_EQ(progress_xp_to_next(19), 400);
+    EXPECT_EQ(progress_xp_to_next(1), 70);
+    EXPECT_EQ(progress_xp_to_next(2), 110);
+    EXPECT_EQ(progress_xp_to_next(9), 390);
+    EXPECT_EQ(progress_xp_to_next(19), 790);
     EXPECT_EQ(progress_xp_to_next(PROG_MAX_LEVEL), 0);
     EXPECT_EQ(progress_level_threshold(1), 0);
-    EXPECT_EQ(progress_level_threshold(2), 40);
-    EXPECT_EQ(progress_level_threshold(3), 100);
-    EXPECT_EQ(progress_level_threshold(5), 280);
-    EXPECT_EQ(progress_level_threshold(10), 1080);
-    EXPECT_EQ(progress_level_threshold(20), 4180);
+    EXPECT_EQ(progress_level_threshold(2), 70);
+    EXPECT_EQ(progress_level_threshold(3), 180);
+    EXPECT_EQ(progress_level_threshold(5), 520);
+    EXPECT_EQ(progress_level_threshold(10), 2070);
+    EXPECT_EQ(progress_level_threshold(20), 8170);
+    for (int l = 1; l < PROG_MAX_LEVEL; l++)
+        EXPECT_EQ(progress_level_threshold(l + 1) - progress_level_threshold(l), progress_xp_to_next(l));
 }
 
 TEST(prog_level_up_exactly_at_threshold_and_queues) {
     progress_init(&s_p, 1);
     EXPECT_EQ(s_p.level, 1);
-    EXPECT_EQ(progress_add_xp(&s_p, 39), 0);
+    EXPECT_EQ(progress_add_xp(&s_p, progress_level_threshold(2) - 1), 0);
     EXPECT_EQ(s_p.level, 1);
     EXPECT_EQ(progress_add_xp(&s_p, 1), 1);
     EXPECT_EQ(s_p.level, 2);
     EXPECT_EQ(s_p.pending, 1);
     /* one big chunk crosses several levels: each one queues an offer */
-    EXPECT_EQ(progress_add_xp(&s_p, 240), 3);   /* 280 = level 5 */
+    EXPECT_EQ(progress_add_xp(&s_p, progress_level_threshold(5) - progress_level_threshold(2)), 3);   /* level 5 */
     EXPECT_EQ(s_p.level, 5);
     EXPECT_EQ(s_p.pending, 4);
 }
@@ -79,7 +82,7 @@ static int offer_distinct(const Progress *p) {
 TEST(prog_offer_is_three_distinct_upgrades) {
     for (uint32_t seed = 1; seed < 500; seed++) {
         progress_init(&s_p, seed);
-        progress_add_xp(&s_p, 40);
+        progress_add_xp(&s_p, progress_level_threshold(2));
         EXPECT_EQ(progress_roll_offer(&s_p), 3);
         EXPECT_EQ(s_p.offer_n, 3);
         EXPECT_EQ(s_p.pending, 0);
@@ -92,7 +95,7 @@ TEST(prog_offer_needs_a_pending_level_and_does_not_reroll) {
     progress_init(&s_p, 7);
     EXPECT_EQ(progress_roll_offer(&s_p), 0);
     EXPECT_EQ(s_p.credits, 0);
-    progress_add_xp(&s_p, 100);                     /* two level-ups */
+    progress_add_xp(&s_p, progress_level_threshold(3));   /* two level-ups */
     EXPECT_EQ(progress_roll_offer(&s_p), 3);
     uint8_t first[3]; memcpy(first, s_p.offer, 3);
     EXPECT_EQ(progress_roll_offer(&s_p), 3);        /* still the same card set on screen */
@@ -116,8 +119,8 @@ TEST(prog_offers_are_deterministic_by_seed) {
             EXPECT(memcmp(a.offer, b.offer, 3) == 0);
             progress_pick(&a, r % 3); progress_pick(&b, r % 3);
         }
-        Progress c; progress_init(&c, seed + 1000); progress_add_xp(&c, 40); progress_roll_offer(&c);
-        progress_init(&a, seed); progress_add_xp(&a, 40); progress_roll_offer(&a);
+        Progress c; progress_init(&c, seed + 1000); progress_add_xp(&c, progress_level_threshold(2)); progress_roll_offer(&c);
+        progress_init(&a, seed); progress_add_xp(&a, progress_level_threshold(2)); progress_roll_offer(&a);
         differ += memcmp(a.offer, c.offer, 3) != 0;
     }
     EXPECT(differ > 30);   /* other seeds give other offers */

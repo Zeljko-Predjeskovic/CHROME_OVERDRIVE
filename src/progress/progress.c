@@ -53,12 +53,12 @@ int progress_xp_for_kill(AiKind kind) {
 }
 int progress_xp_to_next(int level) {
     if (level < 1 || level >= PROG_MAX_LEVEL) return 0;
-    return 40 + 20 * (level - 1);
+    return PROG_XP_BASE + PROG_XP_STEP * (level - 1);     /* B17, R66 (replaces R3's 40 + 20) */
 }
 int progress_level_threshold(int level) {
     if (level <= 1) return 0;
     if (level > PROG_MAX_LEVEL) level = PROG_MAX_LEVEL;
-    return 40 * (level - 1) + 10 * (level - 1) * (level - 2);
+    return PROG_XP_BASE * (level - 1) + PROG_XP_STEP / 2 * (level - 1) * (level - 2);
 }
 int progress_add_xp(Progress *p, int xp) {
     if (xp <= 0) return 0;

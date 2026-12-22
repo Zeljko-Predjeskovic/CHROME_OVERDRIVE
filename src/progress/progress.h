@@ -16,6 +16,8 @@ int progress_xp_for_kill(AiKind kind);          /* R1 */
 #define PROG_XP_FINISHER       5                /* R2: bonus on top of the kill */
 #define PROG_XP_PERFECT_PARRY  2
 int progress_xp_to_next(int level);             /* R3: XP from `level` to level+1; 0 at the cap */
+#define PROG_XP_BASE 70                         /* B17, R66: 70 + 40 x (L - 1), replaces R3's 40 + 20 x (L - 1) */
+#define PROG_XP_STEP 40                         /* even: the threshold formula halves it */
 int progress_level_threshold(int level);        /* total XP needed to reach `level` (level 1 = 0) */
 
 /* ---- upgrades (R5-R7) */

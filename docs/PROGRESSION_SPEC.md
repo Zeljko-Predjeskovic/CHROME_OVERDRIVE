@@ -50,6 +50,9 @@ Markierungen wie im GDD: **[B]** bestätigt, **[V]** Vorschlag.
 
 Von Stufe L zur nächsten braucht man `40 + 20 × (L − 1)` XP. Start auf Stufe 1, Höchststufe 20.
 
+**Ab Build 17 (Vorschlag R66 in RUN_SPEC 12, ersetzt R3):** `70 + 40 × (L − 1)` XP; Stufe 10 bei 2070 XP.
+Die längeren Runs (etwa 100 Gegner) bringen damit 8–10 Aufstiege. Die Tabelle unten gilt für R3.
+
 | Stufe | 2 | 3 | 4 | 5 | 6 | 8 | 10 | 15 | 20 |
 |---|---|---|---|---|---|---|---|---|---|
 | XP gesamt | 40 | 100 | 180 | 280 | 400 | 700 | 1080 | 2380 | 4180 |

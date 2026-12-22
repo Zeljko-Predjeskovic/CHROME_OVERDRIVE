@@ -1,10 +1,12 @@
-/* Run map generator (R21-R30 in docs/RUN_SPEC.md). Integer only, deterministic by seed. */
+/* Run map generator (R21-R30 in docs/RUN_SPEC.md; waves and budgets B17, R57-R62). Integer only,
+ * deterministic by seed. */
 #include <string.h>
 #include "run/runmap.h"
 
 #define START_HALF 180
 #define EXIT_HALF  230
 #define DOOR_MARGIN (RUN_DOOR_HALF + 8)
+#define RUN_TIER_HP_STEP 45
 
 static uint32_t rnd(uint32_t *s) {          /* LCG, upper bits */
     *s = *s * 1664525u + 1013904223u;
@@ -23,14 +25,67 @@ int runmap_kind_cost(AiKind kind) {
     }
 }
 
-int runmap_budget(RoomType type, int depth) {
+/* ---- B17 pacing (R57-R62) */
+
+/* R57: the relative depth, rounded, on a scale of 0 (start) to RUN_TIER_MAX (exit) */
+int runmap_tier(int depth, int exit_depth) {
+    if (exit_depth <= 0 || depth <= 0) return 0;
+    if (depth >= exit_depth) return RUN_TIER_MAX;
+    return (RUN_TIER_MAX * depth + exit_depth / 2) / exit_depth;
+}
+
+/* R58: waves per area; a map without combat rooms (4 rooms) gives start and elite one more */
+int runmap_waves_for(RoomType type, int ncombat) {
     switch (type) {
-    case ROOM_START:  return 2;
-    case ROOM_COMBAT: return 3 + 2 * depth;
-    case ROOM_ELITE:  return 7 + 2 * depth;
-    case ROOM_EXIT:   return 10 + 2 * depth;
+    case ROOM_START:  return ncombat == 0 ? 6 : 5;
+    case ROOM_COMBAT: return 5;
+    case ROOM_ELITE:  return ncombat == 0 ? 6 : 5;
+    case ROOM_EXIT:   return 6;
     default:          return 0;
     }
+}
+
+/* R61: the elite's Razor comes with the last wave; R62: the exit sends one in each of its last two */
+int runmap_wave_razors(RoomType type, int w, int nwaves) {
+    if (type == ROOM_ELITE) return w == nwaves - 1;
+    if (type == ROOM_EXIT) return w >= nwaves - 2;
+    return 0;
+}
+
+/* R60: bodies in one wave (Razors included): 4 at tier 0-1, 5 at tier 2-3, 6 at tier 4; crowds are
+ * what hurts most, so they grow with the depth */
+/* R60: shooters in one wave: none at tier 0, then 2 per tier, never more than the free bodies */
+int runmap_wave_shooters(int tier, int razors) {
+    int free = runmap_wave_bodies(tier) - razors, n = tier <= 0 ? 0 : 2 * tier;
+    return n < free ? n : free;
+}
+
+int runmap_wave_bodies(int tier) {
+    int n = 4 + (tier < 0 ? 0 : tier) / 2;
+    return n > RUN_WAVE_ENEMIES ? RUN_WAVE_ENEMIES : n;
+}
+
+/* R59: escorts 3 + 2 x tier + wave, capped by what the free bodies can carry; plus the Razors */
+int runmap_wave_budget(RoomType type, int tier, int w, int nwaves) {
+    if (type == ROOM_SHOP || w < 0 || w >= nwaves) return 0;
+    int razors = runmap_wave_razors(type, w, nwaves);
+    int escorts = 3 + 2 * tier + w;
+    int cap = runmap_wave_bodies(tier) - razors + runmap_wave_shooters(tier, razors);   /* what fits */
+    if (escorts > cap) escorts = cap;
+    return escorts + razors * runmap_kind_cost(AI_RAZOR);
+}
+
+/* R63: deeper enemies take longer to kill: +45 % HP per tier (tier 4: x2.8); damage and poise stay */
+int runmap_tier_hp_pct(int tier) {
+    if (tier < 0) tier = 0;
+    if (tier > RUN_TIER_MAX) tier = RUN_TIER_MAX;
+    return 100 + RUN_TIER_HP_STEP * tier;
+}
+
+int runmap_room_budget(const Room *r) {
+    int b = 0;
+    for (int w = 0; w < r->nwaves; w++) b += runmap_wave_budget((RoomType)r->type, r->tier, w, r->nwaves);
+    return b;
 }
 
 int runmap_wave_cost(const RoomWave *w) {
@@ -64,52 +119,36 @@ int runmap_connected(const RunMap *m, int a, int b) {
 }
 int runmap_exit(const RunMap *m) { return m->nrooms - 1; }
 
-/* one wave from a point budget (R30): gunslingers from depth 1, drones from depth 2; a forced
- * Razor first; the rest random, but never more than RUN_WAVE_ENEMIES bodies */
-static void fill_wave(RoomWave *w, int budget, int depth, int razor, uint32_t *s) {
+/* one wave from a point budget (R59, R60): the Razors first; then a random mix of punks and
+ * shooters (gunslingers from tier 1, drones from tier 2, at most runmap_wave_shooters), never more
+ * than runmap_wave_bodies bodies; runmap_wave_budget keeps every budget inside what fits */
+static void fill_wave(RoomWave *w, int budget, int tier, int razors, uint32_t *s) {
     memset(w, 0, sizeof(*w));
-    if (razor) { w->n[AI_RAZOR] = 1; budget -= runmap_kind_cost(AI_RAZOR); }
+    w->n[AI_RAZOR] = (uint8_t)razors;
+    budget -= razors * runmap_kind_cost(AI_RAZOR);
+    int bodies = runmap_wave_bodies(tier), shooters = runmap_wave_shooters(tier, razors), nr = 0;
     AiKind allowed[3];
     int na = 0;
     allowed[na++] = AI_STREET_PUNK;
-    if (depth >= 1) allowed[na++] = AI_GUNSLINGER;
-    if (depth >= 2) allowed[na++] = AI_DRONE;
-    int maxc = na > 1 ? 2 : 1;
-    while (budget > 0 && runmap_wave_count(w) < RUN_WAVE_ENEMIES) {
-        int slots = RUN_WAVE_ENEMIES - runmap_wave_count(w);
+    if (tier >= 1) allowed[na++] = AI_GUNSLINGER;
+    if (tier >= 2) allowed[na++] = AI_DRONE;
+    while (budget > 0 && runmap_wave_count(w) < bodies) {
+        int slots = bodies - runmap_wave_count(w);
         AiKind k = allowed[rnd_n(s, na)];
-        if (budget > (slots - 1) * maxc) k = allowed[na - 1];        /* must spend faster to fit */
-        if (runmap_kind_cost(k) > budget) k = AI_STREET_PUNK;
+        int room = slots - 1 + (shooters - nr < slots - 1 ? shooters - nr : slots - 1);   /* points left if a punk now */
+        if (nr < shooters && budget - 1 > room) k = allowed[na - 1];   /* must spend faster to fit */
+        if (nr >= shooters || runmap_kind_cost(k) > budget) k = AI_STREET_PUNK;
+        nr += k != AI_STREET_PUNK;
         w->n[k]++;
         budget -= runmap_kind_cost(k);
     }
 }
 
-static void build_waves(Room *r, uint32_t *s) {
-    int b = runmap_budget((RoomType)r->type, r->depth);
-    r->nwaves = 0;
-    switch (r->type) {
-    case ROOM_SHOP: break;
-    case ROOM_START:
-    case ROOM_ELITE:
-        fill_wave(&r->wave[0], b, r->depth, r->type == ROOM_ELITE, s);
-        r->nwaves = 1;
-        break;
-    case ROOM_EXIT:                      /* R29: two waves, the Razor (boss stand-in) in the second */
-        fill_wave(&r->wave[0], b / 2, r->depth, 0, s);
-        fill_wave(&r->wave[1], b - b / 2, r->depth, 1, s);
-        r->nwaves = 2;
-        break;
-    default:                             /* R28: from depth 2 a combat room has two waves */
-        if (r->depth >= 2) {
-            fill_wave(&r->wave[0], b / 2, r->depth, 0, s);
-            fill_wave(&r->wave[1], b - b / 2, r->depth, 0, s);
-            r->nwaves = 2;
-        } else {
-            fill_wave(&r->wave[0], b, r->depth, 0, s);
-            r->nwaves = 1;
-        }
-    }
+static void build_waves(Room *r, int ncombat, uint32_t *s) {
+    r->nwaves = (uint8_t)runmap_waves_for((RoomType)r->type, ncombat);
+    for (int w = 0; w < r->nwaves; w++)
+        fill_wave(&r->wave[w], runmap_wave_budget((RoomType)r->type, r->tier, w, r->nwaves), r->tier,
+                  runmap_wave_razors((RoomType)r->type, w, r->nwaves), s);
 }
 
 static void add_door(Room *r, RoomWall wall, int to) {
@@ -214,6 +253,11 @@ void runmap_generate(RunMap *m, uint32_t seed) {
         }
     }
 
+    int ncombat = 0, exit_depth = m->room[m->nrooms - 1].depth;
+    for (int r = 0; r < m->nrooms; r++) {
+        ncombat += m->room[r].type == ROOM_COMBAT;
+        m->room[r].tier = (uint8_t)runmap_tier(m->room[r].depth, exit_depth);
+    }
     for (int r = 0; r < m->nrooms; r++) {
         Room *R = &m->room[r];
         uint32_t rs = seed * 2654435761u + (uint32_t)r * 40503u + 17u;
@@ -227,7 +271,7 @@ void runmap_generate(RunMap *m, uint32_t seed) {
         }
         place_doors(m, R, &rs);
         place_pillars(R, &rs);
-        build_waves(R, &rs);
+        build_waves(R, ncombat, &rs);
         R->seed = rs;
     }
 }
