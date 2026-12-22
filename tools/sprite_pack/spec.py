@@ -36,7 +36,8 @@ FRAMES = {
     "npc_merchant": 4, "npc_cyberdoc": 4, "npc_fixer": 4,
     "fx_slash_light": 4, "fx_slash_heavy": 5, "fx_slam_ring": 6, "fx_hit_spark": 4, "fx_parry_flash": 4,
     "fx_muzzle": 2, "fx_bullet": 1, "fx_shock_trail": 4, "fx_hack_glyphs": 6, "fx_od_glitch": 4,
-    "fx_dust": 4, "fx_explosion_small": 6, "fx_oil_splat": 3, "fx_blood_splat": 3, "fx_puddle_ripple": 4, "tex_door_module": 2,
+    "fx_dust": 4, "fx_explosion_small": 6, "fx_oil_splat": 3, "fx_blood_splat": 3, "fx_puddle_ripple": 4,
+    "icon_pickup_credits": 2, "icon_pickup_ram": 2, "icon_pickup_hp": 2, "icon_pickup_item": 2,
     "prop_lantern": 2, "minimap_icons": 6,
 }
 
@@ -101,7 +102,7 @@ def _anchor(name, cell):
     if name.startswith(("player_", "punk_", "gunslinger_", "shield_", "razor_", "npc_")) and cell == (64, 64):
         return (32, 58)                         # feet row 58, centre column 32 (art_rules 2)
     if name.startswith("weapon_"):
-        return (8, 8)                           # the grip (proposal A20)
+        return (16, 8)                          # weapon_grip of the art (player_anchors.json)
     if name.startswith(("prop_", "neon_sign_")):
         return (w // 2, h - 1)                  # bottom centre on the ground
     if name.startswith("fx_"):
@@ -109,11 +110,16 @@ def _anchor(name, cell):
     return (0, 0)                               # UI: top left
 
 
+def anchor_for(name, cell):
+    """Anchor for the cell size a file really has (signs and UI images come in several sizes)."""
+    return _anchor(name, cell)
+
+
 def info(name):
     if name.endswith("_ref"):
         return Spec("ref", None, 1, 0, (0, 0), False)
-    if name in ("ICON0", "PIC0", "PIC1"):
-        return Spec("xmb", CELLS[name], 1, 0, (0, 0), False)
+    if name.upper() in ("ICON0", "PIC0", "PIC1"):
+        return Spec("xmb", CELLS[name.upper()], 1, 0, (0, 0), False)
     cell = CELLS.get(name) or _default_cell(name)
     frames = FRAMES.get(name)
     if name.startswith("tex_"):

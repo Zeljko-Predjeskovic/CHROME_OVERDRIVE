@@ -3,7 +3,8 @@ OBJS   = src/main.o src/core/log.o src/core/log_file.o src/core/arena.o src/core
          src/combat/combat.o src/combat/movesets.o src/combat/ai.o src/combat/hack.o src/combat/status.o src/combat/weapons.o src/combat/rules.o src/input.o \
          src/gfx.o src/game/game.o src/game/draw.o src/game/bot.o src/game/bot_build.o src/game/stats.o \
          src/progress/progress.o src/progress/loot.o src/progress/cyberware.o src/progress/apply.o \
-         src/run/runmap.o src/run/meta.o src/game/run_flow.o src/game/draw_run.o src/game/draw_rules.o src/game/progress_flow.o src/game/ui_progress.o src/core/meta_file.o
+         src/run/runmap.o src/run/meta.o src/game/run_flow.o src/game/draw_run.o src/game/draw_rules.o src/game/progress_flow.o src/game/ui_progress.o src/core/meta_file.o \
+         src/core/pak.o src/core/pak_file.o src/game/anim.o src/game/draw_sprites.o
 
 CFLAGS   = -Isrc -MMD -MP -O2 -G0 -Wall -Wextra -Wdouble-promotion -Wno-unused-parameter -std=gnu11 $(CFLAGS_EXTRA)
 CXXFLAGS = $(CFLAGS) -fno-exceptions -fno-rtti
@@ -16,12 +17,25 @@ CFLAGS += -DAUTOTEST
 OBJS   += src/autotest.o
 endif
 
-EXTRA_TARGETS   = EBOOT.PBP
+# B18: the art archive next to the EBOOT; dist/PSP/GAME/CHROME/ is the folder to copy to ms0:/PSP/GAME/
+PAK      = assets/build/chrome.pak
+DIST     = dist/PSP/GAME/CHROME
+EXTRA_TARGETS   = EBOOT.PBP $(if $(wildcard $(PAK)),$(DIST)/chrome.pak)
 PSP_EBOOT_TITLE = CHROME//OVERDRIVE
 PSP_LARGE_MEMORY = 1
+# XMB images (made by `make assets` from assets/fix/xmb at 144x80, 310x180, 480x272)
+ifneq ($(wildcard assets/build/xmb/ICON0.PNG),)
+PSP_EBOOT_ICON = assets/build/xmb/ICON0.PNG
+endif
+ifneq ($(wildcard assets/build/xmb/PIC0.PNG),)
+PSP_EBOOT_PIC0 = assets/build/xmb/PIC0.PNG
+endif
+ifneq ($(wildcard assets/build/xmb/PIC1.PNG),)
+PSP_EBOOT_PIC1 = assets/build/xmb/PIC1.PNG
+endif
 
-# The PSP build needs the PSPSDK; `make test` does not (CI runners, any Mac or Linux).
-ifeq ($(filter test,$(MAKECMDGOALS)),)
+# The PSP build needs the PSPSDK; the host targets do not (CI runners, any Mac or Linux).
+ifeq ($(filter test test-tools assets sounds,$(MAKECMDGOALS)),)
 PSPSDK = $(shell psp-config --pspsdk-path)
 include $(PSPSDK)/lib/build.mak
 -include $(OBJS:.o=.d)
@@ -31,7 +45,7 @@ endif
 # ---- native unit tests: everything under test is pure C (combat rules, core utilities)
 HOSTCC ?= cc
 TEST_SRC = $(wildcard tests/*.c) $(wildcard src/combat/*.c) $(wildcard src/progress/*.c) $(wildcard src/run/*.c) src/game/run_flow.c src/game/progress_flow.c src/input.c src/game/game.c src/game/bot.c src/game/bot_build.c src/game/stats.c src/core/log.c src/core/arena.c src/core/budget.c src/core/sleep_save.c src/core/framerate.c src/audio/synth.c src/core/pak.c src/game/anim.c
-.PHONY: test sounds
+.PHONY: test sounds test-tools assets
 test:
 	@mkdir -p build
 	$(HOSTCC) -std=c11 -O1 -Wall -Wextra -Werror -Wdouble-promotion -Wimplicit-fallthrough -Isrc -Itests $(TEST_SRC) -lm -o build/unit_tests
@@ -40,6 +54,14 @@ test:
 # Python tools (pixgen, sprite_pack): unit tests on the Mac
 test-tools:
 	python3 -m unittest discover -s tools -p "test_*.py" -t . -q
+
+# B18 sprite pipeline: assets/fix (+ assets/src) -> assets/build/chrome.pak and assets/build/xmb/*.PNG
+assets:
+	python3 -m tools.sprite_pack
+
+$(DIST)/chrome.pak: $(PAK)
+	@mkdir -p $(DIST)
+	cp $(PAK) $@
 
 # every placeholder effect as a WAV in build/sfx, to listen on the Mac
 sounds:

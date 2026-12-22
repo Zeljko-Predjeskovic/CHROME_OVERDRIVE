@@ -28,6 +28,9 @@ def fixture_root():
     t = np.zeros((64, 64, 4), dtype=np.uint8); t[..., 3] = 255
     t[..., :3] = P["night2"]; t[::7, :, :3] = P["metal1"]; t[:, ::9, :3] = P["pink0"]
     write_png(os.path.join(fix, "world", "tex_floor_test_a.png"), t)
+    import json
+    with open(os.path.join(fix, "player", "player_anchors.json"), "w") as f:
+        json.dump({"cell": 64, "player_idle": {"e": [{"L": [30, 34], "R": [40, 33], "gun": [40 + k, 33]} for k in range(4)]}}, f)
     return d
 
 
@@ -66,6 +69,13 @@ class PakRoundTripTest(unittest.TestCase):
                 self.assertTrue(np.array_equal(got[..., 3] > 0, want[..., 3] > 0), (it.name, it.dir, k))
                 m = want[..., 3] > 0
                 self.assertTrue(np.array_equal(got[m][:, :3], want[m][:, :3]), (it.name, it.dir, k))
+
+    def test_gun_hand_anchors_from_the_art_json(self):
+        s = self.pak.find("player_idle", "e")
+        self.assertEqual([self.pak.frames[s.first_frame + k].hand for k in range(4)],
+                         [(40 + k) | (33 << 8) for k in range(4)])
+        s = self.pak.find("player_idle", "s")
+        self.assertEqual(self.pak.frames[s.first_frame].hand, pak.NO_HAND)
 
     def test_formats_t4_for_characters_t8_for_textures(self):
         s = self.pak.find("player_idle", "s"); f = self.pak.frames[s.first_frame]
@@ -106,3 +116,24 @@ class PakRoundTripTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ColourBinTest(unittest.TestCase):
+    def test_t4_pages_never_hold_more_than_15_colours(self):
+        """Two strips of one family with 10 different colours each cannot share a 16-entry CLUT."""
+        d = tempfile.mkdtemp()
+        os.makedirs(os.path.join(d, "fix", "enemy"))
+        keys = sorted(P)   # palette colours: fix files are snapped to the A7 palette
+        for n, dname in enumerate(("s", "e")):
+            a = np.zeros((64, 64, 4), dtype=np.uint8)
+            for k in range(10):
+                a[10 + 4 * k:14 + 4 * k, 20:44] = P[keys[n * 10 + k]] + (255,)
+            write_png(os.path.join(d, "fix", "enemy", "punk_idle_%s.png" % dname), a)
+        items = build.collect(os.path.join(d, "fix"), os.path.join(d, "src"))
+        pk = pak.read(build.build_pak(items))
+        pages = {pk.frames[pk.find("punk_idle", dn).first_frame].page for dn in ("s", "e")}
+        self.assertEqual(len(pages), 2)
+        for it in items:
+            got = pak.decode_frame(pk, pk.find(it.name, it.dir), 0)
+            m = it.img[..., 3] > 0
+            self.assertTrue(np.array_equal(got[m][:, :3], it.img[m][:, :3]))

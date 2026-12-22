@@ -26,6 +26,8 @@ static const FakeSprite k_all_e[] = {
     { "gunslinger_aim", PAK_DIR_E, 2 }, { "gunslinger_shoot", PAK_DIR_E, 3 }, { "gunslinger_idle", PAK_DIR_E, 4 },
     { "drone_fly", PAK_DIR_E, 4 }, { "drone_low", PAK_DIR_E, 2 }, { "drone_shoot", PAK_DIR_E, 3 },
     { "razor_idle", PAK_DIR_E, 4 }, { "razor_od", PAK_DIR_E, 2 },
+    { "miniboss_attack_a", PAK_DIR_E, 6 }, { "miniboss_attack_c", PAK_DIR_E, 6 }, { "miniboss_walk", PAK_DIR_E, 6 },
+    { "boss_p1_attack_b", PAK_DIR_E, 6 }, { "boss_p1_phase", PAK_DIR_E, 8 }, { "boss_p1_idle", PAK_DIR_E, 4 },
     { 0, 0, 0 },
 };
 
@@ -39,6 +41,7 @@ static void actor(const Moveset *m, ActionId act, int frame) {
     s_c.set = ANIM_SET_PLAYER; s_c.dead_t = -1;
 }
 static AnimPick s_p;
+static const FakeSprite k_only_s[] = { { "player_idle", PAK_DIR_S, 4 }, { 0, 0, 0 } };
 static int pick(void) { s_fake = k_all_e; return anim_pick(&s_a, &s_c, 1.0f, 0.0f, fake_frames, 0, &s_p); }
 
 TEST(anim_spread_lines_the_windup_up_with_the_startup) {
@@ -177,6 +180,11 @@ TEST(anim_pick_loops_mirrors_and_falls_back) {
     EXPECT(anim_pick(&s_a, &s_c, 0.0f, -1.0f, fake_frames, 0, &s_p));
     EXPECT(strcmp(s_p.name, "player_death") == 0); EXPECT_EQ(s_p.mirror, 0);
     EXPECT(s_p.dir == PAK_DIR_E || s_p.dir == PAK_DIR_S);
+    EXPECT(anim_pick(&s_a, &s_c, -0.2f, 1.0f, fake_frames, 0, &s_p));   /* s, a little left: never mirrored */
+    EXPECT_EQ(s_p.dir, PAK_DIR_S); EXPECT_EQ(s_p.mirror, 0);
+    actor(&g_katana, ACT_IDLE, 0); s_fake = k_only_s;                  /* sw, only s drawn: not mirrored */
+    EXPECT(anim_pick(&s_a, &s_c, -1.0f, 1.0f, fake_frames, 0, &s_p));
+    EXPECT_EQ(s_p.dir, PAK_DIR_S); EXPECT_EQ(s_p.mirror, 0);
     s_c.dead_t = 500; pick(); EXPECT_EQ(s_p.frame, 5);               /* holds the last frame */
     actor(&g_katana, ACT_IDLE, 0); s_c.parry_t = 12;                  /* no parry art: guard */
     EXPECT(pick()); EXPECT(strcmp(s_p.name, "player_guard") == 0);
@@ -197,6 +205,14 @@ TEST(anim_pick_enemy_sets) {
     s_a.low_left = 10 * FX_ONE; pick(); EXPECT(strcmp(s_p.name, "drone_low") == 0);
     actor(&g_katana, ACT_IDLE, 0); s_a.is_player = 0; s_c.set = ANIM_SET_RAZOR; s_c.od_warn = 1;
     EXPECT(pick()); EXPECT(strcmp(s_p.name, "razor_od") == 0);
+    actor(&g_katana, ACT_LIGHT1, 1); s_a.is_player = 0; s_c.set = ANIM_SET_MINIBOSS;
+    EXPECT(pick()); EXPECT(strcmp(s_p.name, "miniboss_attack_a") == 0);
+    s_a.act = ACT_HEAVY; pick(); EXPECT(strcmp(s_p.name, "miniboss_attack_c") == 0);
+    s_a.act = ACT_IDLE; s_c.moving = 1; pick(); EXPECT(strcmp(s_p.name, "miniboss_walk") == 0);
+    actor(&g_katana, ACT_LIGHT2, 1); s_a.is_player = 0; s_c.set = ANIM_SET_BOSS;          /* phase 1 names */
+    EXPECT(pick()); EXPECT(strcmp(s_p.name, "boss_p1_attack_b") == 0);
+    s_a.act = ACT_STAGGER; s_a.act_len = 30 * FX_ONE; pick(); EXPECT(strcmp(s_p.name, "boss_p1_phase") == 0);  /* no stagger art */
+    s_a.act = ACT_RECOIL; s_a.act_len = 12 * FX_ONE; pick(); EXPECT(strcmp(s_p.name, "boss_p1_phase") == 0);  /* no hit art */
     actor(&g_katana, ACT_LIGHT1, 1); s_a.is_player = 0; s_c.set = ANIM_SET_SHIELD;   /* no shield art at all */
     EXPECT(!pick());
 }

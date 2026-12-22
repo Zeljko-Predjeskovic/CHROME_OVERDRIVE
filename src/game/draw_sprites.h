@@ -1,0 +1,13 @@
+/* Pixel-art sprites from chrome.pak (B18). Everything here is optional: without the pak, or for
+ * any sprite that is missing, draw.c keeps drawing its graybox shapes. Only reads the Game state. */
+#ifndef GAME_DRAW_SPRITES_H
+#define GAME_DRAW_SPRITES_H
+#include "game/game.h"
+
+void draw_sprites_init(void);                    /* after gfx_init: load the pak, pages, floor */
+int  draw_sprites_floor(void);                   /* textured floor; 1 = drawn (skip the graybox floor) */
+int  draw_sprites_actor(const Game *g, int i);   /* queue actor i; 1 = drawn as a sprite */
+int  draw_sprites_ghosts(const Game *g, int i);  /* Overdrive afterimages; 1 = handled */
+void draw_sprites_flush(const Game *g);          /* corpses, slash effects, then the queue by page */
+void draw_sprites_stats(int *sprites, int *pages_bound);
+#endif

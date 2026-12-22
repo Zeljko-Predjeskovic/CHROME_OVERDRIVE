@@ -30,6 +30,9 @@ const char *pak_error(int code) {
     case PAK_ERR_CHECKSUM: return "checksum mismatch";
     case PAK_ERR_RANGE: return "entry out of range";
     case PAK_ERR_ALIGN: return "buffer not aligned";
+    case -100: return "no chrome.pak next to the EBOOT";
+    case -101: return "out of memory";
+    case -102: return "read failed";
     }
     return "?";
 }

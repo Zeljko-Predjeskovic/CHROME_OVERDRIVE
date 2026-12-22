@@ -9,6 +9,7 @@
 #define PAK_VERSION      1
 #define PAK_HEADER_BYTES 64
 #define PAK_NAME_MAX     31
+#define PAK_NO_HAND      0xFFFF
 
 enum { PAK_OK = 0, PAK_ERR_SHORT = -1, PAK_ERR_MAGIC = -2, PAK_ERR_VERSION = -3, PAK_ERR_SIZE = -4,
        PAK_ERR_CHECKSUM = -5, PAK_ERR_RANGE = -6, PAK_ERR_ALIGN = -7 };
@@ -36,7 +37,7 @@ typedef struct {
 typedef struct {
     uint16_t page, u, v, w, h;    /* trimmed rectangle on the page; w == 0: empty frame */
     int16_t ox, oy;               /* where the rectangle sits in the cell */
-    uint16_t reserved;
+    uint16_t hand;                /* x | y << 8 in the cell: the hand that holds a gun; PAK_NO_HAND */
 } PakFrame;
 
 typedef struct {

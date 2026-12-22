@@ -21,6 +21,7 @@
 #include "gfx.h"
 #include "input.h"
 #include "game/game.h"
+#include "game/draw_sprites.h"
 #include "game/draw.h"
 #ifdef AUTOTEST
 #include "autotest.h"
@@ -201,6 +202,7 @@ int main(int argc, char **argv) {
     sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
     gfx_init();
     draw_init();
+    draw_sprites_init();   /* B18: chrome.pak; graybox without it */
     game_init(&g_game);
 #ifdef AUTOTEST
     autotest_init(&g_game);
@@ -266,6 +268,9 @@ int main(int argc, char **argv) {
             LOG_I("  cost: update avg %u us worst %u, draw avg %u us worst %u, GE wait avg %u us, list peak %d KB, dropped %d",
                   sumU / 600, worstU, sumD / 600, worstD, sumG / 600, gfx_list_peak() / 1024, gfx_dropped_batches());
             LOG_I("  sound: %u effects played, %u dropped (queue full)", audio_played(), audio_dropped());
+            int nspr, nbind;
+            draw_sprites_stats(&nspr, &nbind);
+            LOG_I("  sprites: %d drawn, %d texture binds in the last frame", nspr, nbind);
             fr_reset_window(&fr_log);
             frames = sumU = sumD = sumG = worstU = worstD = 0;
         }

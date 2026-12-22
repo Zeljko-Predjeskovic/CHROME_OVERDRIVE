@@ -58,10 +58,13 @@ TEST(pak_finds_sprites_by_name_and_direction) {
         const PakFrame *f = pak_frame(&p, s, 0);
         EXPECT(f != 0);
         if (f) { EXPECT_EQ(f->page, 0); EXPECT_EQ(f->oy + f->h, 59); EXPECT(f->w > 0); }
+        const PakFrame *f2 = pak_frame(&p, s, 2);       /* the gun hand from player_anchors.json */
+        EXPECT(f2 != 0 && f2->hand == (42 | (33 << 8)));
         EXPECT(pak_frame(&p, s, 4) == 0);
         EXPECT(pak_frame(&p, s, -1) == 0);
     }
     EXPECT(pak_find(&p, "player_idle", PAK_DIR_S) != 0);
+    if (pak_find(&p, "player_idle", PAK_DIR_S)) EXPECT_EQ(pak_frame(&p, pak_find(&p, "player_idle", PAK_DIR_S), 0)->hand, PAK_NO_HAND);
     EXPECT(pak_find(&p, "player_idle", PAK_DIR_N) == 0);       /* not drawn: the caller falls back */
     EXPECT(pak_find(&p, "player_idl", PAK_DIR_E) == 0);
     EXPECT(pak_find(&p, "player_idle_e", PAK_DIR_NONE) == 0);
@@ -95,7 +98,10 @@ TEST(pak_rejects_entries_out_of_range_even_with_a_good_checksum) {
     if (!p.sprites) return;
     uint32_t osp = (uint32_t)((const uint8_t *)p.sprites - s_buf), ofr = (uint32_t)((const uint8_t *)p.frames - s_buf);
     uint32_t opg = (uint32_t)((const uint8_t *)p.pages - s_buf);
+    uint8_t too_many = (uint8_t)(p.nframes - p.sprites[0].first_frame + 1);
     work_copy(n); s_work[osp + 44] = 200; reseal(n);                /* first frame past the table */
+    EXPECT_EQ(pak_open(&p, s_work, n), PAK_ERR_RANGE);
+    work_copy(n); s_work[osp + 34] = too_many; reseal(n);   /* one frame too many */
     EXPECT_EQ(pak_open(&p, s_work, n), PAK_ERR_RANGE);
     work_copy(n); s_work[ofr + 2] = 250; reseal(n);                 /* frame 0 u beyond its page */
     EXPECT_EQ(pak_open(&p, s_work, n), PAK_ERR_RANGE);

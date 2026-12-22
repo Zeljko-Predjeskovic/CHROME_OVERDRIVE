@@ -30,13 +30,18 @@ static const AnimRow k_rows[] = {
     { ANIM_SET_DRONE,    AK_AIM,         M_LOOP,   0, 0, 4,  "fly" },
     { ANIM_SET_DRONE,    AK_STAGGER,     M_SPREAD, 0, 0, 0,  "hit|low" },
     { ANIM_SET_MINIBOSS, AK_MOVE,        M_LOOP,   0, 0, 6,  "walk|run" },
-    { ANIM_SET_MINIBOSS, AK_LIGHT1,      M_SPREAD, 2, 2, 0,  "attack1" },
-    { ANIM_SET_MINIBOSS, AK_LIGHT2,      M_SPREAD, 2, 2, 0,  "attack2|attack1" },
-    { ANIM_SET_MINIBOSS, AK_HEAVY,       M_SPREAD, 2, 2, 0,  "attack3|attack1" },
-    { ANIM_SET_BOSS,     AK_MOVE,        M_LOOP,   0, 0, 6,  "walk|run" },
-    { ANIM_SET_BOSS,     AK_LIGHT1,      M_SPREAD, 2, 2, 0,  "attack1" },
-    { ANIM_SET_BOSS,     AK_LIGHT2,      M_SPREAD, 2, 2, 0,  "attack2|attack1" },
-    { ANIM_SET_BOSS,     AK_HEAVY,       M_SPREAD, 2, 2, 0,  "attack3|attack1" },
+    { ANIM_SET_MINIBOSS, AK_LIGHT1,      M_SPREAD, 2, 2, 0,  "attack_a" },
+    { ANIM_SET_MINIBOSS, AK_LIGHT2,      M_SPREAD, 2, 2, 0,  "attack_b|attack_a" },
+    { ANIM_SET_MINIBOSS, AK_LIGHT3,      M_SPREAD, 2, 2, 0,  "attack_b|attack_a" },
+    { ANIM_SET_MINIBOSS, AK_HEAVY,       M_SPREAD, 2, 2, 0,  "attack_c|attack_a" },
+    { ANIM_SET_BOSS,     AK_MOVE,        M_LOOP,   0, 0, 6,  "walk|run" },   /* boss_p1_* (prefix) */
+    { ANIM_SET_BOSS,     AK_LIGHT1,      M_SPREAD, 2, 2, 0,  "attack_a" },
+    { ANIM_SET_BOSS,     AK_LIGHT2,      M_SPREAD, 2, 2, 0,  "attack_b|attack_a" },
+    { ANIM_SET_BOSS,     AK_LIGHT3,      M_SPREAD, 2, 2, 0,  "attack_b|attack_a" },
+    { ANIM_SET_BOSS,     AK_HEAVY,       M_SPREAD, 2, 2, 0,  "attack_c|attack_a" },
+    { ANIM_SET_BOSS,     AK_HIT,         M_SPREAD, 0, 0, 0,  "hit|phase|idle" },     /* no boss hit art */
+    { ANIM_SET_BOSS,     AK_STAGGER,     M_SPREAD, 0, 0, 0,  "stagger|phase|idle" },
+    { ANIM_SET_BOSS,     AK_DEATH,       M_HOLD,   0, 0, 6,  "death|phase" },
     { ANY, AK_IDLE,        M_LOOP,   0, 0, 8,  "idle" },
     { ANY, AK_MOVE,        M_LOOP,   0, 0, 5,  "run|walk" },
     { ANY, AK_DASH,        M_SPREAD, 0, 0, 0,  "dash|run|walk" },
@@ -62,7 +67,7 @@ static const AnimRow k_rows[] = {
 #define NROWS ((int)(sizeof(k_rows) / sizeof(k_rows[0])))
 
 static const char *const k_prefix[ANIM_SET_COUNT] = {
-    "player", "punk", "gunslinger", "drone", "razor", "shield", "miniboss", "boss",
+    "player", "punk", "gunslinger", "drone", "razor", "shield", "miniboss", "boss_p1",   /* later phases: p2, p3 */
 };
 const char *anim_set_prefix(AnimSet s) { return (unsigned)s < ANIM_SET_COUNT ? k_prefix[s] : "?"; }
 

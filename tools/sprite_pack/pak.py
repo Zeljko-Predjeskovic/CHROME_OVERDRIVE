@@ -17,8 +17,9 @@ All numbers little-endian; every block starts on 16 bytes (textures and CLUTs ne
     sprite   48 bytes: char[32] name (NUL padded), u8 direction (0 none, 1 s, 2 se, 3 e, 4 ne, 5 n),
                        u8 flags (SF_*), u16 frame count, u16 cell w, u16 cell h, i16 anchor x, i16 anchor y,
                        u32 first frame; sorted by (name, direction)
-    frame    16 bytes: u16 page, u16 u, u16 v, u16 w, u16 h, i16 ox, i16 oy, u16 0
-                       (the trimmed rectangle on the page and where it sits in the cell; w = 0: empty)
+    frame    16 bytes: u16 page, u16 u, u16 v, u16 w, u16 h, i16 ox, i16 oy, u16 hand
+                       (the trimmed rectangle on the page and where it sits in the cell; w = 0: empty;
+                       hand = x | y << 8 in the cell, the hand that holds a gun, 0xFFFF = none)
 """
 import struct, zlib
 from collections import namedtuple
@@ -36,7 +37,8 @@ DIR_NAMES = (None, "s", "se", "e", "ne", "n")
 
 Page = namedtuple("Page", "fmt kind clut_entries w h off_pixels pixel_bytes off_clut pixels clut")
 Sprite = namedtuple("Sprite", "name dir flags n_frames cell anchor first_frame")
-Frame = namedtuple("Frame", "page u v w h ox oy")
+Frame = namedtuple("Frame", "page u v w h ox oy hand")
+NO_HAND = 0xFFFF
 
 
 def checksum(data):
@@ -81,7 +83,7 @@ def write(pages, sprites, frames):
     _align(body)
     off_frames = len(body)
     for f in flat:
-        body += struct.pack("<HHHHHhhH", f.page, f.u, f.v, f.w, f.h, f.ox, f.oy, 0)
+        body += struct.pack("<HHHHHhhH", f.page, f.u, f.v, f.w, f.h, f.ox, f.oy, f.hand)
     _align(body)
     struct.pack_into("<4sHHII HHI III I", body, 0, MAGIC, VERSION, HEADER_BYTES, len(body), 0,
                      len(pages), len(sprites), len(flat), off_pages, off_sprites, off_frames, 0)
@@ -124,7 +126,7 @@ def read(data):
         inside(op, pb); inside(oc, ce * 4)
         pages.append(Page(fmt, kind, ce, w, h, op, pb, oc, data[op:op + pb],
                           struct.unpack_from("<%dI" % ce, data, oc)))
-    frames = [Frame(*struct.unpack_from("<HHHHHhh", data, ofr + i * FRAME_BYTES)) for i in range(nfr)]
+    frames = [Frame(*struct.unpack_from("<HHHHHhhH", data, ofr + i * FRAME_BYTES)) for i in range(nfr)]
     for f in frames:
         if f.page >= npg or f.u + f.w > pages[f.page].w or f.v + f.h > pages[f.page].h:
             raise ValueError("pak frame out of its page")
