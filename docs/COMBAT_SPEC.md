@@ -1,0 +1,366 @@
+# CHROME//OVERDRIVE – Combat-Spezifikation
+
+**Version 1.1** · 2026-12-22 · gehört zu GDD v0.3 · Status: **freigegeben** (F1–F6 wie vorgeschlagen)
+
+Diese Spezifikation beschreibt den Kampf von Prototyp 1a und 1b so genau, dass er ohne Rückfragen
+umgesetzt und getestet werden kann. Alle Zahlen sind **Startwerte** zum Ausprobieren auf der PSP; sie
+werden im Prototyp über das Debug-Menü verändert und hier nachgetragen.
+
+Markierungen wie im GDD: **[B]** bestätigt, **[V]** Vorschlag, **[F]** frühere Frage, entschieden in Abschnitt 14.
+
+## Versionsverlauf
+
+| Version | Datum | Änderung |
+|---|---|---|
+| 1.0 | 2026-12-22 | Erster vollständiger Entwurf für Prototyp 1a/1b |
+| 1.1 | 2026-12-22 | Freigegeben. F1–F6 wie vorgeschlagen entschieden; Laufgeschwindigkeit ergänzt (1.8 E pro Frame) |
+
+---
+
+## 1. Grundregeln und Einheiten
+
+| Begriff | Festlegung |
+|---|---|
+| Frame | 1/60 s. Die Kampflogik läuft immer mit 60 Schritten pro Sekunde, unabhängig von der Bildrate. |
+| Einheit (E) | Weltmaß am Boden. 1 E = 1 Bildschirmpixel bei Standard-Zoom. Eine Bodenkachel = 32 E. |
+| Figurengröße | Kollisionsradius 9 E, Sprite 40–48 px hoch. |
+| Laufen | 1.8 E pro Frame (108 E/s), beim Blocken 40 %. |
+| Richtung | 360° intern (Stick analog), Sprites in 5 gezeichneten Richtungen + Spiegelung. |
+| Zufall | Ein eigener, mit dem Run-Seed gestarteter Zufallsgenerator für die Kampflogik; Effekte haben einen eigenen. Gleiche Eingaben = gleicher Kampf (Replays, Tests). |
+| Code | Kampflogik als reines C ohne PSP-Aufrufe (`src/combat/`), auf dem Mac unit-getestet. |
+
+**Ein System für alle [B].** Jede Figur ist ein `Actor` mit denselben Feldern (HP, Haltung, RAM,
+Overdrive, Fähigkeiten, Statuseffekte). Spieler-Eingabe und KI schreiben beide nur in den
+**Intent-Puffer** des Actors; was danach passiert, entscheidet dieselbe Logik.
+
+## 2. Ablauf eines Kampf-Frames
+
+Feste Reihenfolge, damit gleichzeitige Ereignisse immer gleich ausgehen:
+
+1. Intents lesen (Eingabe bzw. KI), in den Eingabepuffer legen.
+2. Zeit pro Actor vorrücken (Abschnitt 8): Hitstop, Overdrive-Faktor.
+3. Aktionen fortsetzen oder neue starten (Abbruchregeln, Abschnitt 3.3).
+4. Bewegung und Kollision.
+5. Treffer sammeln: alle aktiven Hitboxen gegen alle Hurtboxen, **noch nichts anwenden**.
+6. Treffer auflösen (Abschnitt 5.6): Parieren vor Blocken vor Ausweichen vor Schaden.
+   Zwei Actors, die sich im selben Frame treffen, bekommen beide den Treffer (Trade).
+7. Projektile bewegen und treffen (gleiche Auflösung).
+8. Statuseffekte und Ressourcen ticken, Tode, Ereignisse für Sound/VFX/Kamera ausgeben.
+
+## 3. Eingabe
+
+### 3.1 Belegung auf der PSP [V, GDD 5.7]
+
+| Aktion | Taste |
+|---|---|
+| Bewegen | Analogstick (Totzone 0,30) |
+| Leichter Angriff | □ |
+| Schwerer Angriff | △ (halten = aufladen) |
+| Dash | × |
+| Schießen | ○ |
+| Guard (blocken/parieren) | L |
+| Lock-on / Ziel wechseln | R / R + Stick antippen |
+| Overdrive | L + R innerhalb von 4 Frames [B, F6] |
+| Quickhack | Steuerkreuz ↑ (Hack 1), ↑ halten 12 Frames = Auswahl 1–3 |
+| Cyberware 1 / 2 | ← / → |
+| Waffenwechsel | ↓ |
+
+### 3.2 Eingabepuffer
+
+- Jeder Tastendruck bleibt **8 Frames** im Puffer und wird ausgeführt, sobald die laufende Aktion ihn
+  zulässt. Danach verfällt er (kein "Geister-Angriff" eine Sekunde später).
+- Kommen mehrere Eingaben im selben Frame, gilt diese Priorität:
+  **Guard > Dash > Overdrive > Finisher > Schwer > Leicht > Schießen > Hack > Cyberware**.
+  Verteidigung gewinnt immer, damit sich das Spiel nie "verschluckt", wenn man in Panik drückt.
+- L und R im selben 4-Frame-Fenster = Overdrive, nicht Guard. Guard startet deshalb erst nach 4 Frames
+  ohne R, **außer** der Parier-Druck wäre damit zu spät: Parieren wird rückwirkend ab dem ersten Frame
+  gewertet (das Fenster beginnt beim Druck, nicht nach der Wartezeit).
+
+### 3.3 Abbruchregeln (Cancel)
+
+Jede Aktion hat drei Phasen: **Anlauf** (startup) → **Aktiv** (Hitbox an) → **Erholung** (recovery).
+Ob eine neue Aktion eine laufende abbrechen darf, steht in der Frame-Tabelle in der Spalte "Abbruch".
+Allgemein:
+
+- Dash und Guard brechen jede eigene Angriffs-**Erholung** ab, nie den Anlauf
+  (ein angefangener Angriff ist eine Verpflichtung).
+- Schießen bricht die Erholung von Nahkampfangriffen ab, ohne die Combo-Zählung zu verlieren
+  (Abschnitt 4.4, "Waffen weben").
+- Während **Stagger** und **Finisher** ist nichts abbrechbar.
+
+## 4. Spieler-Aktionen und Frame-Daten
+
+Spalten: Anlauf / Aktiv / Erholung in Frames, Schaden in HP, Haltungsschaden (Abschnitt 5.2),
+Bewegung = Vorwärtsschritt während der Aktion.
+
+### 4.1 Katana (Startwaffe Nahkampf)
+
+| Aktion | Anl. | Akt. | Erh. | Abbruch in | Schaden | Haltung | Bewegung | Reichweite / Bogen |
+|---|---|---|---|---|---|---|---|---|
+| Leicht 1 | 5 | 3 | 14 | Leicht 2 ab Erh. 4; Dash/Guard/Schuss ab Erh. 1 | 10 | 8 | 6 E | 34 E / 120° |
+| Leicht 2 | 5 | 3 | 14 | Leicht 3 ab Erh. 4; wie oben | 10 | 8 | 6 E | 34 E / 120° |
+| Leicht 3 | 8 | 4 | 22 | Dash/Guard ab Erh. 8 | 16 | 15 | 10 E | 38 E / 160° |
+| Schwer | 16 + bis 40 Laden | 5 | 24 | Dash ab Erh. 10 | 24–38 | 30–48 | 14 E | 40 E / 140° |
+| Schwer nach Leicht 1/2 | 10 | 5 | 24 | Dash ab Erh. 10 | 28 | 40 | 16 E | 40 E / 140° |
+| Dash-Angriff | 3 | 4 | 16 | Dash/Guard ab Erh. 6 | 12 | 10 | 20 E | 30 E / 90° |
+| Finisher | 6 | – | 34 | nichts | Abschnitt 5.5 | – | an das Ziel | 32 E |
+
+- Combo-Fenster: Wird Leicht 2 nicht bis zum Ende von Leicht 1 gedrückt, beginnt die Combo von vorn.
+- Laden des schweren Angriffs: Schaden und Haltung steigen linear über 40 Frames; bei voller Ladung
+  kurzes Aufblitzen am Spieler. Laden kann mit Dash abgebrochen werden.
+- **Treffer-Magnetismus:** Zielt die Figur ohne Lock-on, dreht sie sich beim Anlauf um bis zu 30° zum
+  nächsten Gegner im Bogen. Mit Lock-on immer zum Ziel.
+
+### 4.2 Dash und perfektes Ausweichen
+
+| Wert | Startwert |
+|---|---|
+| Dauer | 14 Frames, Strecke 64 E (Geschwindigkeit fällt zum Ende ab) |
+| Unverwundbar | Frames 2–10 |
+| Erholung | 6 Frames, abbrechbar in Angriff ab Frame 10 (Dash-Angriff) |
+| Ladungen | 2, eine Ladung lädt in 45 Frames nach [B, F4] |
+| Perfektes Ausweichen | Ein Treffer hätte in Frames 2–6 getroffen → Overdrive +15, Nachbild, die Welt läuft 20 Frames mit Faktor 0,5 (nur Darstellung von "Zeit dehnt sich", Regeln in Abschnitt 8) |
+| Nicht ausweichbar | Flächenangriffe am Boden, die beim Dash-Ende noch aktiv sind; Griffe (Bosse) |
+
+### 4.3 Guard: Blocken und Parieren
+
+L drücken öffnet das **Parier-Fenster**; L weiter halten geht danach in **Blocken** über.
+
+| Phase | Frames ab Druck | Ergebnis bei Treffer von vorn (180°-Bogen) |
+|---|---|---|
+| Perfektes Parieren | 1–4 | kein Schaden; Angreifer: 50 Haltung + 24 Frames Rückstoß-Erstarrung; Overdrive +20; Hitstop 12 |
+| Parieren | 5–10 | kein Schaden; Angreifer: 25 Haltung; Overdrive +10; Hitstop 8 |
+| Blocken | ab 11, solange L gehalten | 20 % Schaden (Chip) [B, F3]; Haltungsschaden 100 % beim Blockenden |
+| Fehlgeschlagen | L innerhalb der Frames 1–10 losgelassen, kein Treffer | 16 Frames Erholung, verwundbar ("Parieren raten" wird bestraft) |
+
+- Wird die Haltung beim Blocken auf 0 gebracht: **Guard Break** = Stagger 75 Frames.
+- Rote (nicht parierbare) Angriffe lassen sich weder parieren noch blocken.
+- **Projektile parieren:** Parieren und perfektes Parieren zerstören das Projektil. Zurückwerfen nur mit
+  dem Upgrade *Bullet Reflection* [B].
+- Bewegung beim Blocken: 40 % Laufgeschwindigkeit.
+
+### 4.4 Fernkampf: Pistole (Startwaffe)
+
+| Wert | Startwert |
+|---|---|
+| Schuss | Anlauf 3, Erholung 10 (frühester nächster Schuss nach 13 Frames) |
+| Schaden / Haltung | 6 / 4; kritisch ×1,5 (Chance 10 %) |
+| Projektil | 7 E pro Frame, Reichweite 260 E, Radius 3 E |
+| Magazin | 12, Nachladen 45 Frames, automatisch bei leerem Magazin oder nach 90 Frames ohne Schuss [B, F5] |
+| Zielen | Lock-on-Ziel; ohne Lock-on Blickrichtung mit 15° Zielhilfe |
+| Waffen weben | Schießen aus der Erholung eines Nahkampfangriffs hält die Combo 24 Frames offen: Leicht 1 → Schuss → Leicht 2 ist eine Combo |
+
+### 4.5 Lock-on
+
+- R wählt den nächsten Gegner im 120°-Bogen vor der Figur, maximal 220 E; ohne Treffer im Bogen den
+  nächsten im Kreis.
+- R + Stick antippen (über 0,8 Auslenkung, innerhalb 10 Frames zurück) wechselt zum nächsten Ziel in
+  diese Richtung.
+- Lock endet bei Tod, über 300 E Abstand oder 60 Frames ohne Sichtlinie. Erneutes R löst den Lock.
+
+### 4.6 Waffenwechsel
+
+↓ wechselt zwischen zwei ausgerüsteten Nahkampfwaffen (ab Prototyp 2). Die Pistole ist immer auf ○.
+Wechsel dauert 8 Frames und ist aus jeder Erholung möglich.
+
+## 5. Schadensmodell
+
+### 5.1 Werte jeder Figur
+
+| Wert | Spieler (Start) | Bedeutung |
+|---|---|---|
+| HP | 100 | 0 = tot |
+| Haltung (Poise) | 60 | 0 = Stagger |
+| Panzerung | 0 | verringert Schaden, siehe 5.3 |
+| RAM | 10 | für Quickhacks |
+| Overdrive | 100 | Energie, siehe Abschnitt 8 |
+
+### 5.2 Haltung und Stagger
+
+- Jeder Treffer zieht Haltungsschaden ab.
+- Nach 90 Frames ohne Haltungsschaden lädt die Haltung mit 30 pro Sekunde nach.
+- Haltung 0 → **Stagger**: Gegner 60 Frames, Spieler 30 Frames. Danach Haltung wieder voll.
+- Während Stagger nimmt das Ziel 25 % mehr Schaden und ist **finisherbar**.
+- **Superrüstung:** Bestimmte Gegnerangriffe (gelb umrandet) halbieren den Haltungsschaden, den der
+  Gegner währenddessen nimmt; er wird von leichten Treffern nicht unterbrochen.
+- **Unterbrechen [B]:** Ein Treffer mit Haltungsschaden ≥ 10 während des gegnerischen Anlaufs bricht
+  dessen Angriff ab (außer Superrüstung).
+
+### 5.3 Schadensformel
+
+```
+effektive_panzerung = max(0, panzerung - durchdringung)
+schaden = basis × ladefaktor × (krit ? 1,5 : 1) × (stagger ? 1,25 : 1) × 100 / (100 + effektive_panzerung)
+```
+
+Gerundet auf ganze HP, mindestens 1. Kritisch: Chance der Waffe + Implantate; Treffer auf eine sichtbare
+Schwachstelle sind immer kritisch.
+
+### 5.4 Trefferreaktion
+
+| Treffer | Rückstoß | Eigener Hitstop (Angreifer und Ziel) |
+|---|---|---|
+| Leicht | 4 E | 3 Frames |
+| Leicht 3 / Dash-Angriff | 10 E | 5 Frames |
+| Schwer | 18 E | 7 Frames (voll geladen 9) |
+| Schuss | 2 E | 1 Frame (nur Ziel) |
+| Parieren / perfekt | Angreifer 12 / 20 E | 8 / 12 Frames |
+| Finisher | – | 15 Frames |
+
+Hitstop friert nur die beiden Beteiligten ein, nicht die Welt.
+
+### 5.5 Finisher
+
+- Möglich gegen ein gestaggertes Ziel innerhalb 32 E: Leicht-Taste (Hinweis "□ FINISH" über dem Ziel).
+- Der Spieler ist während des Finishers unverwundbar.
+- Normale Gegner sterben, wenn ihre HP ≤ 40 % sind, sonst verlieren sie 40 % ihrer Max-HP.
+  Elite: 20 % der Max-HP, kein Sofort-Tod. Bosse: eigener Finisher pro Phase.
+- Belohnung: Overdrive +25, RAM +2.
+
+## 6. Quickhacks
+
+- Ziel ist das Lock-on-Ziel (ohne Lock-on: kein Hack, kurzer Hinweis).
+- **Upload:** Fortschrittsring über dem Ziel. Die Upload-Zeit läuft in der Zeit des Hackers, im eigenen
+  Overdrive also fünfmal schneller relativ zur Welt.
+- Upload bricht ab, wenn der Hacker einen Treffer mit Haltungsschaden nimmt oder das Ziel 30 Frames
+  ohne Sichtlinie ist. Bereits bezahltes RAM geht zur Hälfte verloren.
+- Der Spieler kann sich während des Uploads bewegen und kämpfen (Hacks sind kein Stillstand).
+- RAM lädt 1 pro 120 Frames nach; Finisher +2.
+
+| Hack | RAM | Upload | Wirkung |
+|---|---|---|---|
+| Waffe blockieren | 3 | 30 | Ziel kann 240 Frames nicht schießen; Drohnen/Türme: Waffe aus |
+| Kurzschluss | 4 | 45 | 20 Schaden, 40 Haltung; gegen Maschinen doppelt |
+| Overdrive unterbrechen | 5 | 15 | beendet das Overdrive des Ziels, halbiert seine Energie, Ziel 30 Frames erstarrt; auch ohne aktives Overdrive: blockiert es 300 Frames |
+
+Prototyp 1b baut nur "Waffe blockieren"; die anderen beiden folgen in Prototyp 2.
+
+## 7. Gegnerisches Hacken des Spielers
+
+- Ankündigung: violetter Ring über dem Spieler + Ton, Upload mindestens **60 Frames**.
+- Gegenmittel: Sichtlinie brechen (hinter Deckung), den Hacker treffen (Haltungsschaden bricht ab),
+  eigener Hack "Overdrive unterbrechen" auf den Hacker. Ausweichen hilft nicht.
+- Wirkung im Prototyp: "Optik stören" = Lock-on und Zielhilfe 180 Frames aus.
+
+## 8. Overdrive und Zeit pro Figur
+
+### 8.1 Zeitregeln
+
+Jeder Actor hat einen Zeitfaktor `zeit`. Alle seine Zähler (Frames einer Aktion, Cooldowns,
+Bewegung, Upload) rücken pro Kampf-Frame um `zeit` vor (Festkomma, 1/256 Frame genau). Projektile,
+Partikel und Umgebung benutzen den **Weltfaktor**.
+
+```
+weltfaktor = 0,25, wenn irgendein Actor im Overdrive ist, sonst 1,0
+zeit(actor) = overdrive_faktor(actor), wenn er im Overdrive ist
+            = weltfaktor × resistenz(actor), sonst        (resistenz 1,0; Bosse Phase 3: 2,0)
+```
+
+- Zwei Actors im Overdrive laufen beide mit ihrem Overdrive-Faktor (Start 1,0) und kämpfen normal
+  gegeneinander, während der Rest der Welt mit 0,25 läuft [B].
+- Hitstop setzt `zeit` des betroffenen Actors für die Hitstop-Dauer auf 0.
+- **Asymmetrie zugunsten des Spielers [B, F1]:** Ist nur ein Gegner im Overdrive, läuft der Spieler mit
+  0,5 statt 0,25. Gegner-Overdrive soll Druck machen, aber den Spieler nicht hilflos machen.
+
+### 8.2 Energie
+
+| Wert | Startwert |
+|---|---|
+| Maximum | 100 |
+| Aktivieren | mindestens 30 Energie nötig; Aktivierung 6 Frames (Glitch-Effekt), währenddessen unverwundbar |
+| Verbrauch | 40 pro Sekunde in Spielerzeit (volle Leiste = 2,5 s, gefühlt 10 s Welt) |
+| Beenden | L + R erneut, Energie 0, oder Stagger |
+| Nachladen | perfektes Parieren +20, Parieren +10, perfektes Ausweichen +15, Kill +10, Finisher +25, sonst +2 pro Sekunde |
+| Cooldown | 60 Frames nach dem Ende, bevor es wieder aktiviert werden kann |
+
+### 8.3 Im Overdrive anders
+
+- Nachbilder des Spielers (jedes 4. Frame ein Abbild, 12 Frames sichtbar).
+- Projektile sind deutlich sichtbar (verlängerte Leuchtspur) und können pariert werden.
+- Implantate (Reflex, Phantom, Reaper, Singularity, Black Chrome [B]) verändern genau diese Werte:
+  Faktor, Verbrauch, Dash im Overdrive, Verlängerung durch Kills. Siehe Master-Prompt Abschnitt 9.
+
+## 9. Gegner-Signale (Pflicht für jeden Angriff)
+
+Die Ankündigung muss mindestens so lange sichtbar sein, bevor der Angriff aktiv wird
+(in Zeit des Angreifers; im Spieler-Overdrive also länger):
+
+| Signal | Bedeutung | Mindestdauer | Antwort |
+|---|---|---|---|
+| Weißes Aufblitzen der Waffe | normaler Nahkampfangriff, parierbar | 14 Frames | Parieren, Ausweichen, Unterbrechen |
+| Rotes Aufblitzen + Ton | nicht parierbar, nicht blockbar | 24 Frames | Ausweichen |
+| Rote Bodenfläche | Flächenangriff | 40 Frames | Fläche verlassen |
+| Laserlinie zum Spieler | gezielter Schuss | 30 Frames | Ausweichen, Deckung, Parieren (Timing beim Schuss) |
+| Gelber Rand um den Gegner | Superrüstung aktiv | während des Angriffs | nicht wegschlagen, ausweichen |
+| Cyan-Glitch um den Gegner | Gegner startet Overdrive | 30 Frames | eigenes Overdrive, Hack, Abstand |
+| Violetter Ring über dem Spieler | Spieler wird gehackt | 60 Frames | Sichtlinie brechen, Hacker treffen |
+
+## 10. KI-Grundregeln
+
+- KI entscheidet alle 10 Frames neu und schreibt Intents, wie ein Spieler Tasten drückt. Sie darf nur
+  Aktionen benutzen, die ihr Actor besitzt, mit denselben Frame-Daten und Kosten.
+- **Reaktionszeit:** Die KI sieht Spieleraktionen erst nach 12–20 Frames (je nach Gegner). Damit
+  pariert ein Gegner nie "perfekt aus dem Nichts".
+- **Angriffs-Tokens:** Höchstens 2 Gegner greifen den Spieler gleichzeitig im Nahkampf an, höchstens
+  2 schießen gleichzeitig. Die übrigen umkreisen, flankieren oder laden nach. Das hält Gruppen fair.
+- **Abstand halten:** Fernkämpfer halten 120–180 E Abstand und suchen Sichtlinie.
+
+## 11. Gegner für Prototyp 1a/1b
+
+| Gegner | Fraktion | HP | Haltung | Fähigkeiten | Besonderheit |
+|---|---|---|---|---|---|
+| Street Punk | Chrome Jackals | 40 | 30 | Messer: 2er-Combo (Anl. 16, Signal weiß), Dash nach hinten | kommt in Gruppen, Reaktionszeit 20 |
+| Gunslinger | Chrome Jackals | 35 | 25 | Pistole: 3er-Salve (Laserlinie 30 Frames), Dash zur Seite | hält Abstand, flieht vor Nahkampf |
+| Wachdrohne | Machine Division | 30 | – | Einzelschuss alle 90 Frames, schwebt | keine Haltung; Stagger nur durch Kurzschluss oder 2 Paraden; Nahkampf trifft nur, wenn sie tief fliegt (nach dem Schuss) |
+| Razor (Elite) | Chrome Jackals | 120 | 80 | Katana mit denselben Frame-Daten wie der Spieler, pariert 30 % der leichten Angriffe nach dem zweiten Treffer (Signal: Klinge leuchtet), Overdrive 90 Frames einmal pro 20 s | Testfall für "Gegner benutzt dasselbe System" und Overdrive-Duelle |
+
+## 12. Feedback (nur Darstellung, keine Regeln)
+
+| Ereignis | Bild | Kamera | Ton |
+|---|---|---|---|
+| Treffer leicht | Ziel 2 Frames weiß, Funken | – | kurzer Schnitt |
+| Treffer schwer | Ziel 3 Frames weiß, Funkenkegel | Shake 3 px, 8 Frames | tiefer Schlag |
+| Parieren / perfekt | Funkenstern / + Ring, Klinge blitzt | Shake 2 / 4 px | Metallklang / heller |
+| Stagger | Ziel taumelt, Sterne-Glitch | – | Brechgeräusch |
+| Finisher | Bild 15 Frames eingefroren, Zoom 10 % | Shake 5 px | eigener Klang |
+| Overdrive an | Farbverschiebung, Rauschen, Nachbilder | – | Ton fällt eine Oktave |
+| Spieler getroffen | Rand rot, Spieler blinkt 30 Frames | Shake 3 px | Schmerzton |
+
+Kein Effekt darf ein Gegner-Signal aus Abschnitt 9 verdecken (Signale zuletzt zeichnen).
+
+## 13. Testbare Szenarien (werden zu Unit-Tests)
+
+Jedes Szenario läuft auf dem Mac in der reinen C-Kampflogik, mit festen Eingaben pro Frame, und wird
+Red/Green geprüft.
+
+1. Leicht 1 trifft einen stehenden Street Punk: 10 HP Schaden, 8 Haltung, Hitstop 3 bei beiden.
+2. Leicht 1 → Leicht 2 innerhalb des Fensters ist eine Combo; zu spät gedrückt beginnt wieder Leicht 1.
+3. Eingabe 8 Frames vor Ende der Erholung wird ausgeführt; 9 Frames vorher verfällt sie.
+4. Guard-Druck und Leicht-Druck im selben Frame: Guard gewinnt.
+5. Parieren in Frame 3 nach Druck: perfekt (kein Schaden, Angreifer −50 Haltung, Overdrive +20).
+6. Parieren in Frame 8: normal (−25 Haltung, +10). In Frame 11: Blocken (20 % Schaden).
+7. Rot markierter Angriff wird weder pariert noch geblockt.
+8. Dash: Treffer in Frame 4 verfehlt und zählt als perfektes Ausweichen; Treffer in Frame 12 trifft.
+9. Haltung auf 0 → Stagger 60 Frames, danach volle Haltung; Finisher nur während Stagger möglich.
+10. Treffer mit ≥ 10 Haltung im gegnerischen Anlauf bricht den Angriff ab; mit Superrüstung nicht.
+11. Schießen aus der Erholung von Leicht 1, danach Leicht → wird Leicht 2 (Waffen weben).
+12. Overdrive: Spieler 1,0, Gegner 0,25; ein Gegnerangriff mit 16 Frames Anlauf braucht 64 Kampf-Frames.
+13. Beide im Overdrive: beide 1,0, ein dritter Gegner 0,25.
+14. Nur der Gegner im Overdrive: Spieler 0,5 [B, F1].
+15. Hack-Upload bricht bei Haltungstreffer ab und erstattet die Hälfte des RAMs.
+16. Zwei Actors treffen sich im selben Frame: beide nehmen Schaden (Trade), Reihenfolge egal.
+17. Gleiche Eingaben, gleicher Seed: identischer Zustands-Hash nach 3600 Frames.
+18. KI-Tokens: Bei 4 Street Punks greifen nie mehr als 2 gleichzeitig an.
+
+## 14. Entscheidungen (früher offene Fragen)
+
+Am 2026-12-22 freigegeben, alle wie vorgeschlagen [B]:
+
+| ID | Frage | Entscheidung |
+|---|---|---|
+| F1 | Wie stark soll gegnerisches Overdrive den Spieler verlangsamen? | 0,5 (Spieler im Vorteil), die Welt 0,25 |
+| F2 | Werden parierte Projektile ohne Upgrade zurückgeworfen? | Nein, nur mit *Bullet Reflection* [B] |
+| F3 | Nimmt man beim Blocken etwas Schaden (Chip)? | 20 % |
+| F4 | Wie viele Dash-Ladungen? | 2, je 45 Frames Nachladen |
+| F5 | Nachladen automatisch oder per Taste? | automatisch (es gibt keine freie Taste) |
+| F6 | Overdrive auf L+R oder auf eine eigene Taste (↓, Waffenwechsel dann auf Select)? | L+R, im Prototyp testen |

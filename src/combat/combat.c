@@ -1,0 +1,551 @@
+/* Combat rules, docs/COMBAT_SPEC.md. Section numbers of the spec are in the comments.
+ *
+ * Step order (spec 2): inputs into the buffer, overdrive switches, time per actor, actions
+ * (start, per-frame logic, collect hits), resolve all hits at once, resources, advance time. */
+#include <math.h>
+#include <string.h>
+#include "combat/combat.h"
+
+/* ---- constants from the spec */
+#define WALK_SPEED        1.8f            /* E per frame (1) */
+#define GUARD_WALK        0.4f            /* (4.3) */
+#define MOVE_DEADZONE     0.3f
+#define PARRY_PERFECT_END 4               /* guard frames 1-4 (4.3) */
+#define PARRY_END         10              /* guard frames 5-10 */
+#define WHIFF_FRAMES      16
+#define CHIP_PERCENT      20
+#define GUARD_BREAK_FRAMES 75
+#define RECOIL_FRAMES     24
+#define PERFECT_PARRY_POISE 50
+#define PARRY_POISE       25
+#define PERFECT_PARRY_HITSTOP 12
+#define PARRY_HITSTOP     8
+#define DASH_IFRAME_FIRST 2               /* (4.2) */
+#define DASH_IFRAME_LAST  10
+#define DASH_PERFECT_LAST 6
+#define DASH_ATTACK_FROM  10
+#define DASH_CHARGES      2
+#define DASH_RECHARGE     45
+#define HEAVY_CHARGE_MAX  40              /* (4.1) */
+#define HEAVY_DMG_FULL    38
+#define HEAVY_POISE_FULL  48
+#define FINISHER_RANGE    32.0f           /* (5.5) */
+#define POISE_IDLE        90              /* (5.2) */
+#define POISE_REGEN       (30 * FX_ONE / 60)
+#define INTERRUPT_POISE   10
+#define STAGGER_DAMAGE    125             /* percent */
+#define OD_MAX            (100 * FX_ONE)  /* (8.2) */
+#define OD_MIN            (30 * FX_ONE)
+#define OD_DRAIN_PER_SEC  40
+#define OD_REGEN_PER_SEC  2
+#define OD_COOLDOWN       60
+#define OD_ACTIVATION     6
+#define OD_GAIN_PERFECT_PARRY 20
+#define OD_GAIN_PARRY     10
+#define OD_GAIN_PERFECT_DODGE 15
+#define OD_GAIN_KILL      10
+#define OD_GAIN_FINISHER  25
+#define TIME_WORLD_OD     (FX_ONE / 4)    /* (8.1) */
+#define TIME_PLAYER_VS_OD (FX_ONE / 2)    /* decision F1 */
+
+enum { B_LIGHT, B_HEAVY, B_DASH, B_GUARD, B_SHOOT, B_OVERDRIVE, B_HACK };
+
+typedef struct { int att, def; } Hit;
+
+/* ------------------------------------------------------------------ helpers */
+
+static void emit(Combat *c, CombatEventType t, int src, int dst, int amount) {
+    c->ev_total[t]++;
+    if (c->nev < CB_MAX_EVENTS) c->ev[c->nev++] = (CombatEvent){ t, src, dst, amount };
+}
+
+static const ActionDef *def_of(const Actor *a, ActionId id) { return &a->moves->act[id]; }
+static int exists(const ActionDef *d) { return d->startup || d->active || d->recovery; }
+static int is_attack(ActionId id) { return id >= ACT_LIGHT1 && id <= ACT_DASH_ATTACK; }
+
+static int32_t action_len(const Actor *a) {
+    switch (a->act) {
+    case ACT_IDLE: case ACT_GUARD: return 0;                    /* open-ended */
+    case ACT_STAGGER: case ACT_RECOIL: case ACT_GUARD_WHIFF: return a->act_len;
+    default: {
+        const ActionDef *d = def_of(a, a->act);
+        return (d->startup + d->active + d->recovery) * FX_ONE;
+    }
+    }
+}
+
+static void start(Actor *a, ActionId id, int32_t len) {
+    a->act = id;
+    a->t = 0;
+    a->frame = 0;
+    a->act_len = len;
+    a->hit_mask = 0;
+    a->charge = 0;
+    a->dash_perfect = 0;
+    a->guard_parry_used = 0;
+}
+
+static int buffered(const Actor *a, int bit) { return a->buf_age[bit] != 0; }
+static void consume(Actor *a, int bit) { a->buf_age[bit] = 0; }
+
+static float move_len(const Actor *a) { return sqrtf(a->mx * a->mx + a->my * a->my); }
+
+static void face_move(Actor *a) {
+    float l = move_len(a);
+    if (l > MOVE_DEADZONE) { a->face_x = a->mx / l; a->face_y = a->my / l; }
+}
+
+static void stagger(Combat *c, int i, int frames) {
+    Actor *a = &c->a[i];
+    start(a, ACT_STAGGER, frames * FX_ONE);
+    emit(c, EV_STAGGER, -1, i, frames);
+    if (a->od_active) { a->od_active = 0; a->od_cooldown = OD_COOLDOWN * FX_ONE; emit(c, EV_OVERDRIVE_OFF, i, i, 0); }
+}
+
+static void set_hitstop(Actor *a, int frames) {
+    if (frames * FX_ONE > a->hitstop) a->hitstop = frames * FX_ONE;
+}
+
+static void kill_check(Combat *c, int att, int def) {
+    Actor *d = &c->a[def];
+    if (d->hp > 0 || !d->alive) return;
+    d->hp = 0;
+    d->alive = 0;
+    emit(c, EV_DEATH, att, def, 0);
+    if (att >= 0) {
+        Actor *a = &c->a[att];
+        a->od += OD_GAIN_KILL * FX_ONE;
+        if (a->od > OD_MAX) a->od = OD_MAX;
+    }
+}
+
+static void gain_od(Actor *a, int amount) {
+    a->od += amount * FX_ONE;
+    if (a->od > OD_MAX) a->od = OD_MAX;
+}
+
+/* ------------------------------------------------------------------ public */
+
+void combat_init(Combat *c) { memset(c, 0, sizeof(*c)); }
+
+int combat_add(Combat *c, const Moveset *m, int team, int hp, int poise, float x, float y) {
+    if (c->n >= CB_MAX_ACTORS) return -1;
+    Actor *a = &c->a[c->n];
+    memset(a, 0, sizeof(*a));
+    a->alive = 1;
+    a->team = team;
+    a->hp = a->hp_max = hp;
+    a->poise = a->poise_max = poise * FX_ONE;
+    a->x = x; a->y = y;
+    a->face_x = 1;
+    a->moves = m;
+    a->stagger_frames = 60;
+    a->dash_charges = DASH_CHARGES;
+    a->time = FX_ONE;
+    return c->n++;
+}
+
+int combat_count(const Combat *c, CombatEventType t) { return c->ev_total[t]; }
+
+int combat_phase(const Actor *a) {
+    if (!is_attack(a->act) && a->act != ACT_FINISHER) return -1;
+    const ActionDef *d = def_of(a, a->act);
+    if (a->frame <= d->startup) return 0;
+    if (a->frame <= d->startup + d->active) return 1;
+    return 2;
+}
+
+uint32_t combat_hash(const Combat *c) {
+    uint32_t h = 2166136261u;
+#define MIX(v) do { uint32_t m_; int32_t v_ = (int32_t)(v); memcpy(&m_, &v_, 4); \
+                    for (int k_ = 0; k_ < 4; k_++) { h ^= (m_ >> (8 * k_)) & 0xFF; h *= 16777619u; } } while (0)
+#define MIXF(v) do { float f_ = (v); uint32_t bits_; memcpy(&bits_, &f_, 4); MIX(bits_); } while (0)
+    MIX(c->frame);
+    for (int i = 0; i < c->n; i++) {
+        const Actor *a = &c->a[i];
+        MIX(a->alive); MIX(a->hp); MIX(a->poise); MIX(a->act); MIX(a->t); MIX(a->od); MIX(a->od_active);
+        MIX(a->hitstop); MIX(a->dash_charges); MIXF(a->x); MIXF(a->y); MIXF(a->face_x); MIXF(a->face_y);
+    }
+#undef MIX
+#undef MIXF
+    return h;
+}
+
+/* ------------------------------------------------------------------ deciding the next action (3.2, 3.3) */
+
+static int finisher_target(const Combat *c, int i) {
+    const Actor *a = &c->a[i];
+    for (int j = 0; j < c->n; j++) {
+        const Actor *b = &c->a[j];
+        if (j == i || !b->alive || b->team == a->team || b->act != ACT_STAGGER) continue;
+        float dx = b->x - a->x, dy = b->y - a->y;
+        if (dx * dx + dy * dy <= FINISHER_RANGE * FINISHER_RANGE) return j;
+    }
+    return -1;
+}
+
+/* which kinds of new action the current one allows */
+typedef struct { int defend, light, heavy, finisher; ActionId next_light, next_heavy; } Allowed;
+
+static Allowed allowed(const Actor *a) {
+    Allowed r = { 0, 0, 0, 0, ACT_LIGHT1, ACT_HEAVY };
+    int f = a->t / FX_ONE + 1;   /* the frame this step will evaluate */
+    switch (a->act) {
+    case ACT_IDLE:
+        r.defend = r.light = r.heavy = r.finisher = 1;
+        break;
+    case ACT_LIGHT1: case ACT_LIGHT2: case ACT_LIGHT3:
+    case ACT_HEAVY: case ACT_HEAVY_COMBO: case ACT_DASH_ATTACK: {
+        const ActionDef *d = def_of(a, a->act);
+        int rec = f - d->startup - d->active;   /* recovery frame, <= 0 before recovery */
+        if (rec >= 1 && d->cancel && rec >= d->cancel) r.defend = 1;
+        if ((a->act == ACT_LIGHT1 || a->act == ACT_LIGHT2) && rec >= a->moves->light_cancel) {
+            ActionId nx = a->act == ACT_LIGHT1 ? ACT_LIGHT2 : ACT_LIGHT3;
+            if (exists(def_of(a, nx))) { r.light = 1; r.next_light = nx; }
+            if (exists(def_of(a, ACT_HEAVY_COMBO))) { r.heavy = 1; r.next_heavy = ACT_HEAVY_COMBO; }
+        }
+        break;
+    }
+    case ACT_DASH:
+        if (f >= DASH_ATTACK_FROM && exists(def_of(a, ACT_DASH_ATTACK))) {
+            r.light = 1;
+            r.next_light = ACT_DASH_ATTACK;
+        }
+        break;
+    default:   /* guard, whiff, stagger, recoil, finisher: nothing starts */
+        break;
+    }
+    return r;
+}
+
+static void decide(Combat *c, int i) {
+    Actor *a = &c->a[i];
+    Allowed ok = allowed(a);
+    /* priority: guard > dash > finisher > heavy > light (3.2) */
+    if (ok.defend && buffered(a, B_GUARD)) {
+        consume(a, B_GUARD);
+        face_move(a);
+        start(a, ACT_GUARD, 0);
+        return;
+    }
+    if (ok.defend && buffered(a, B_DASH) && a->dash_charges > 0 && exists(def_of(a, ACT_DASH))) {
+        consume(a, B_DASH);
+        face_move(a);
+        a->dash_charges--;
+        start(a, ACT_DASH, 0);
+        return;
+    }
+    if (ok.finisher && buffered(a, B_LIGHT)) {
+        int j = finisher_target(c, i);
+        if (j >= 0) {
+            consume(a, B_LIGHT);
+            start(a, ACT_FINISHER, 0);
+            a->finisher_target = j;
+            float dx = c->a[j].x - a->x, dy = c->a[j].y - a->y, l = sqrtf(dx * dx + dy * dy);
+            if (l > 0.001f) { a->face_x = dx / l; a->face_y = dy / l; }
+            return;
+        }
+    }
+    if (ok.heavy && buffered(a, B_HEAVY) && exists(def_of(a, ok.next_heavy))) {
+        consume(a, B_HEAVY);
+        face_move(a);
+        start(a, ok.next_heavy, 0);
+        return;
+    }
+    if (ok.light && buffered(a, B_LIGHT) && exists(def_of(a, ok.next_light))) {
+        consume(a, B_LIGHT);
+        face_move(a);
+        start(a, ok.next_light, 0);
+    }
+}
+
+/* ------------------------------------------------------------------ one actor's frame */
+
+static int in_reach(const Actor *a, const Actor *b, const ActionDef *d) {
+    float dx = b->x - a->x, dy = b->y - a->y;
+    float dist2 = dx * dx + dy * dy;
+    if (dist2 > d->range * d->range) return 0;
+    if (d->arc >= 360.0f || dist2 < 1.0f) return 1;
+    float l = sqrtf(dist2);
+    float cosang = (dx * a->face_x + dy * a->face_y) / l;
+    return cosang >= cosf(d->arc * 0.5f * 3.14159265f / 180.0f);
+}
+
+/* returns 1 if time must not advance this step (heavy charge, guard turned into whiff) */
+static int frame_logic(Combat *c, int i, Hit *hits, int *nhits) {
+    Actor *a = &c->a[i];
+    float dt = (float)a->time / FX_ONE;
+    a->frame = a->t / FX_ONE + 1;
+    int f = a->frame;
+
+    switch (a->act) {
+    case ACT_IDLE: {
+        float l = move_len(a);
+        if (l > MOVE_DEADZONE) {
+            float s = (l > 1 ? 1 / l : 1) * WALK_SPEED * dt;
+            a->x += a->mx * s; a->y += a->my * s;
+            face_move(a);
+        }
+        return 0;
+    }
+    case ACT_GUARD: {
+        int held = (a->held & IN_GUARD) != 0;
+        if (f >= PARRY_END && !held) {
+            if (f == PARRY_END && !a->guard_parry_used) { start(a, ACT_GUARD_WHIFF, WHIFF_FRAMES * FX_ONE); return 1; }
+            if (f > PARRY_END || a->guard_parry_used) { start(a, ACT_IDLE, 0); return 1; }
+        }
+        float l = move_len(a);
+        if (f > PARRY_END && l > MOVE_DEADZONE) {
+            float s = (l > 1 ? 1 / l : 1) * WALK_SPEED * GUARD_WALK * dt;
+            a->x += a->mx * s; a->y += a->my * s;
+        }
+        return 0;
+    }
+    case ACT_DASH: {
+        const ActionDef *d = def_of(a, ACT_DASH);
+        if (f <= d->active) {
+            float s = d->step / (float)d->active * dt;
+            a->x += a->face_x * s; a->y += a->face_y * s;
+        }
+        return 0;
+    }
+    case ACT_FINISHER: {
+        const ActionDef *d = def_of(a, ACT_FINISHER);
+        if (f == d->startup + 1 && a->hit_mask == 0) {
+            a->hit_mask = 1;
+            int j = a->finisher_target;
+            Actor *b = &c->a[j];
+            if (b->alive) {
+                int lethal = b->elite ? 0 : (b->hp * 100 <= b->hp_max * 40);
+                int dmg = lethal ? b->hp : b->hp_max * (b->elite ? 20 : 40) / 100;
+                b->hp -= dmg;
+                emit(c, EV_FINISHER, i, j, dmg);
+                set_hitstop(a, d->hitstop);
+                set_hitstop(b, d->hitstop);
+                gain_od(a, OD_GAIN_FINISHER);
+                a->ram += 2;
+                kill_check(c, i, j);
+                if (b->alive) { start(b, ACT_IDLE, 0); b->poise = b->poise_max; }
+            }
+        }
+        return 0;
+    }
+    default:
+        break;
+    }
+
+    if (!is_attack(a->act)) return 0;   /* stagger, recoil, whiff: just time */
+
+    const ActionDef *d = def_of(a, a->act);
+    if (a->act == ACT_HEAVY && f == d->startup && (a->held & IN_HEAVY) && a->charge < HEAVY_CHARGE_MAX * FX_ONE) {
+        a->charge += a->time;              /* charging holds the attack at its last startup frame */
+        return 1;
+    }
+    if (f <= d->startup + d->active) {
+        float s = d->step / (float)(d->startup + d->active) * dt;
+        a->x += a->face_x * s; a->y += a->face_y * s;
+    }
+    if (f > d->startup && f <= d->startup + d->active && d->damage > 0) {
+        for (int j = 0; j < c->n; j++) {
+            Actor *b = &c->a[j];
+            if (j == i || !b->alive || b->team == a->team || (a->hit_mask & (1u << j))) continue;
+            if (!in_reach(a, b, d)) continue;
+            a->hit_mask |= 1u << j;
+            if (*nhits < CB_MAX_ACTORS * 2) hits[(*nhits)++] = (Hit){ i, j };
+        }
+    }
+    return 0;
+}
+
+/* ------------------------------------------------------------------ hit resolution (5.3 - 5.6) */
+
+static void resolve(Combat *c, Hit h) {
+    Actor *a = &c->a[h.att], *b = &c->a[h.def];
+    if (!b->alive) return;
+    const ActionDef *d = def_of(a, a->act);
+    if (!is_attack(a->act)) return;            /* the attacker was interrupted in the same step */
+
+    int dmg = d->damage, pd = d->poise;
+    if (a->act == ACT_HEAVY && a->charge > 0) {
+        dmg += (HEAVY_DMG_FULL - d->damage) * a->charge / (HEAVY_CHARGE_MAX * FX_ONE);
+        pd += (HEAVY_POISE_FULL - d->poise) * a->charge / (HEAVY_CHARGE_MAX * FX_ONE);
+    }
+
+    /* invulnerable: finisher, overdrive activation */
+    if (b->act == ACT_FINISHER || b->od_invuln > 0) return;
+
+    /* dash i-frames (4.2) */
+    if (b->act == ACT_DASH && b->frame >= DASH_IFRAME_FIRST && b->frame <= DASH_IFRAME_LAST) {
+        if (b->frame <= DASH_PERFECT_LAST && !b->dash_perfect) {
+            b->dash_perfect = 1;
+            gain_od(b, OD_GAIN_PERFECT_DODGE);
+            emit(c, EV_PERFECT_DODGE, h.att, h.def, 0);
+        } else {
+            emit(c, EV_DODGE, h.att, h.def, 0);
+        }
+        return;
+    }
+
+    /* guard (4.3): only against hits from the front half, never against red attacks */
+    float fx = a->x - b->x, fy = a->y - b->y;
+    int front = fx * b->face_x + fy * b->face_y >= 0;
+    if (b->act == ACT_GUARD && front && !(d->flags & AF_UNPARRYABLE)) {
+        if (b->frame <= PARRY_END) {
+            int perfect = b->frame <= PARRY_PERFECT_END;
+            b->guard_parry_used = 1;
+            gain_od(b, perfect ? OD_GAIN_PERFECT_PARRY : OD_GAIN_PARRY);
+            a->poise -= (perfect ? PERFECT_PARRY_POISE : PARRY_POISE) * FX_ONE;
+            a->poise_idle = -a->time;   /* the hit frame itself is not quiet */
+            set_hitstop(a, perfect ? PERFECT_PARRY_HITSTOP : PARRY_HITSTOP);
+            set_hitstop(b, perfect ? PERFECT_PARRY_HITSTOP : PARRY_HITSTOP);
+            emit(c, perfect ? EV_PERFECT_PARRY : EV_PARRY, h.def, h.att, 0);
+            if (a->poise <= 0) stagger(c, h.att, a->stagger_frames);
+            else if (perfect) start(a, ACT_RECOIL, RECOIL_FRAMES * FX_ONE);
+            return;
+        }
+        int chip = (dmg * CHIP_PERCENT + 50) / 100;
+        if (chip < 1) chip = 1;
+        b->hp -= chip;
+        b->poise -= pd * FX_ONE;
+        b->poise_idle = -b->time;   /* the hit frame itself is not quiet */
+        set_hitstop(a, d->hitstop);
+        set_hitstop(b, d->hitstop);
+        emit(c, EV_BLOCK, h.att, h.def, chip);
+        if (b->poise <= 0) { emit(c, EV_GUARD_BREAK, h.att, h.def, 0); stagger(c, h.def, GUARD_BREAK_FRAMES); }
+        kill_check(c, h.att, h.def);
+        return;
+    }
+
+    /* a clean hit */
+    int was_staggered = b->act == ACT_STAGGER;
+    if (was_staggered) dmg = dmg * STAGGER_DAMAGE / 100;
+    int armor = b->armor > 0 ? b->armor : 0;
+    dmg = (dmg * 100 + (100 + armor) / 2) / (100 + armor);
+    if (dmg < 1) dmg = 1;
+    b->hp -= dmg;
+    emit(c, EV_HIT, h.att, h.def, dmg);
+
+    int superarmor = 0, in_startup = 0;
+    if (is_attack(b->act)) {
+        const ActionDef *bd = def_of(b, b->act);
+        in_startup = b->frame <= bd->startup;
+        superarmor = (bd->flags & AF_SUPERARMOR) && b->frame <= bd->startup + bd->active;
+    }
+    if (superarmor) pd /= 2;
+    b->poise -= pd * FX_ONE;
+    b->poise_idle = -b->time;   /* the hit frame itself is not quiet */
+
+    set_hitstop(a, d->hitstop);
+    set_hitstop(b, d->hitstop);
+    float l = sqrtf(fx * fx + fy * fy);
+    if (l > 0.001f) { b->x -= fx / l * d->knock; b->y -= fy / l * d->knock; }
+
+    kill_check(c, h.att, h.def);
+    if (!b->alive) return;
+    if (b->poise <= 0 && !was_staggered) stagger(c, h.def, b->stagger_frames);
+    else if (in_startup && !superarmor && pd >= INTERRUPT_POISE) {
+        emit(c, EV_INTERRUPT, h.att, h.def, 0);
+        start(b, ACT_IDLE, 0);
+    }
+}
+
+/* ------------------------------------------------------------------ the step */
+
+void combat_step(Combat *c, const Intent *in) {
+    c->nev = 0;
+
+    /* 1. inputs into the buffer; 2. overdrive on/off (8.2) */
+    for (int i = 0; i < c->n; i++) {
+        Actor *a = &c->a[i];
+        if (!a->alive) continue;
+        for (int b = 0; b < 8; b++)
+            if (in[i].pressed & (1u << b)) a->buf_age[b] = 1;
+        a->held = in[i].held;
+        a->mx = in[i].mx; a->my = in[i].my;
+        if (buffered(a, B_OVERDRIVE)) {
+            consume(a, B_OVERDRIVE);
+            if (a->od_active) {
+                a->od_active = 0; a->od_cooldown = OD_COOLDOWN * FX_ONE;
+                emit(c, EV_OVERDRIVE_OFF, i, i, 0);
+            } else if (a->od >= OD_MIN && a->od_cooldown <= 0 && a->act != ACT_STAGGER) {
+                a->od_active = 1; a->od_invuln = OD_ACTIVATION * FX_ONE;
+                emit(c, EV_OVERDRIVE_ON, i, i, 0);
+            }
+        }
+    }
+
+    /* 3. time per actor (8.1) */
+    int any_od = 0;
+    for (int i = 0; i < c->n; i++) any_od |= c->a[i].alive && c->a[i].od_active;
+    c->world_time = any_od ? TIME_WORLD_OD : FX_ONE;
+    for (int i = 0; i < c->n; i++) {
+        Actor *a = &c->a[i];
+        if (!a->alive) continue;
+        if (a->hitstop > 0) { a->time = 0; a->hitstop -= FX_ONE; if (a->hitstop < 0) a->hitstop = 0; }
+        else if (a->od_active) a->time = FX_ONE;
+        else if (any_od && a->is_player) a->time = TIME_PLAYER_VS_OD;
+        else a->time = c->world_time;
+    }
+
+    /* 4. actions */
+    Hit hits[CB_MAX_ACTORS * 2];
+    int nhits = 0;
+    uint8_t hold_time[CB_MAX_ACTORS] = { 0 };
+    for (int i = 0; i < c->n; i++) {
+        Actor *a = &c->a[i];
+        if (!a->alive || a->time == 0) continue;
+        decide(c, i);
+        hold_time[i] = (uint8_t)frame_logic(c, i, hits, &nhits);
+    }
+
+    /* 5. all hits of this step at once: simultaneous hits trade (spec 2, 16) */
+    for (int k = 0; k < nhits; k++) resolve(c, hits[k]);
+
+    /* 6. resources, then advance each actor's own time */
+    for (int i = 0; i < c->n; i++) {
+        Actor *a = &c->a[i];
+        if (!a->alive) continue;
+
+        if (a->od_invuln > 0) a->od_invuln -= FX_ONE;
+        if (a->od_cooldown > 0) a->od_cooldown -= FX_ONE;
+        if (a->od_active) {
+            a->od -= OD_DRAIN_PER_SEC * a->time / 60;
+            if (a->od <= 0) {
+                a->od = 0; a->od_active = 0; a->od_cooldown = OD_COOLDOWN * FX_ONE;
+                emit(c, EV_OVERDRIVE_OFF, i, i, 0);
+            }
+        } else if (a->od < OD_MAX) {
+            a->od += OD_REGEN_PER_SEC * a->time / 60;
+            if (a->od > OD_MAX) a->od = OD_MAX;
+        }
+
+        if (a->dash_charges < DASH_CHARGES) {
+            a->dash_recharge += a->time;
+            if (a->dash_recharge >= DASH_RECHARGE * FX_ONE) { a->dash_charges++; a->dash_recharge -= DASH_RECHARGE * FX_ONE; }
+        } else {
+            a->dash_recharge = 0;
+        }
+
+        if (a->act != ACT_STAGGER) {
+            a->poise_idle += a->time;
+            if (a->poise_idle >= POISE_IDLE * FX_ONE && a->poise < a->poise_max) {
+                a->poise += POISE_REGEN * a->time / FX_ONE;
+                if (a->poise > a->poise_max) a->poise = a->poise_max;
+            }
+        }
+
+        if (a->time > 0) {
+            for (int b = 0; b < 8; b++)
+                if (a->buf_age[b] && ++a->buf_age[b] > CB_BUFFER_FRAMES) a->buf_age[b] = 0;
+            if (!hold_time[i] && a->act != ACT_IDLE) {
+                a->t += a->time;
+                int32_t len = action_len(a);
+                if (len > 0 && a->t >= len) {
+                    if (a->act == ACT_STAGGER) a->poise = a->poise_max;
+                    start(a, ACT_IDLE, 0);
+                }
+            }
+        }
+    }
+    c->frame++;
+}

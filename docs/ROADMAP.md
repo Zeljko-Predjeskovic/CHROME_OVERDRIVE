@@ -1,0 +1,122 @@
+# CHROME//OVERDRIVE – Entwicklungsroadmap
+
+**Version 0.2** · 2026-12-22 · gehört zu GDD v0.2 (PSP, pspdev, C11, allein + Claude)
+
+Jede Phase endet mit einem **Gate**: einer prüfbaren Bedingung. Die nächste Phase beginnt erst, wenn das
+Gate erfüllt ist. Zeitangaben sind grobe Schätzungen für eine Person in Teilzeit und werden nach O4
+(Team und Zeitrahmen) angepasst.
+
+## Phase 0 – Vorproduktion (2–3 Wochen)
+
+- [x] Blockierende Entscheidungen O1–O4: PSP mit pspdev, 3D-Welt + Pixel-Sprites, PSP-Tasten, allein + Claude.
+- [x] Projektgerüst aus ECHO übernommen: Makefile, `make test`, CI, RAM-Log, Arena, Budget (B1).
+- [x] Kampf-Kern als reines C mit 25 Unit-Tests (Spec-Szenarien 1–10, 12–14, 16, 17) (B1).
+- [ ] Messung auf der PSP-3000: Kampf-Benchmark (16 Figuren) aus B1.
+- [ ] Noch offen im Kampf-Kern: Schießen/Waffen weben (11), Quickhacks (15), KI-Tokens (18), Lock-on.
+- [x] Combat-Spezifikation (`COMBAT_SPEC.md`) 1.1 freigegeben am 2026-12-22.
+- [ ] **Technik-Spike 1: Render-Pipeline auf der PSP.** Ein 3D-Graubox-Modul als statische
+      Display-List, isometrische Kamera über die GE, 8 Figuren als Sprite-Billboards, Regen, Neonlicht,
+      Bodenspiegelung. Fragen: Sieht es nach den Konzeptbildern aus? Wie viele ms kosten CPU und GE auf
+      der PSP-3000? Bleibt das Pixelraster beim Kamerafahren ruhig?
+- [ ] **Technik-Spike 2: Zeit pro Figur.** Zwei Figuren, eine mit Faktor 0,2, eine mit 1,0;
+      Projektile, Animationen, Timer, Physik richten sich danach. Frage: Funktioniert Overdrive gegen
+      Overdrive ohne Sonderfälle?
+- **Gate:** Beide Spikes laufen; Combat-Spezifikation v1 ist von dir freigegeben.
+
+## Phase 1a – Prototyp "Kampfgefühl" (3–4 Wochen)
+
+Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Ziel ist ausschließlich, ob sich der Nahkampf gut anfühlt.
+
+- [ ] Bewegung (8 Richtungen, analog), Kamera, Dash mit Unverwundbarkeit
+- [ ] Katana: leichte 3er-Combo, schwerer Angriff, Abbruchfenster in Dash und Guard
+- [ ] Guard: Blocken und Parieren, Haltung und Stagger, Finisher
+- [ ] Trefferfeedback: Hitstop, Kamerashake, Treffer-Blitz, Rückstoß, Sound-Platzhalter
+- [ ] Ein Nahkampfgegner (Street Punk), der dieselben Fähigkeiten benutzt
+- [ ] HP für beide, Tod und Neustart per Taste
+- [ ] Debug-Werkzeuge auf der PSP: Hitboxen anzeigen, Aktion und Frame über jeder Figur, Zeitlupe,
+      Werte über ein Debug-Menü ändern; dieselben Kampfszenarien als Unit-Tests auf dem Mac
+- **Gate:** Testspiel auf der PSP mit 3 Personen. 2 von 3 wollen weiterspielen, ohne dass man sie
+  fragt. Parieren ist nach 5 Minuten lernbar. 60 fps mit 3 Gegnern auf der PSP-3000.
+
+## Phase 1b – Prototyp "Werkzeugkasten" (4–5 Wochen)
+
+- [ ] Pistole, Schießen auch mitten in einer Combo
+- [ ] Overdrive mit Energie, Nachbilder, gegnerisches Overdrive mit Ankündigung
+- [ ] Ein Quickhack (Waffe blockieren) mit RAM und Upload-Zeit
+- [ ] Fernkampfgegner (Gunslinger), einfacher Roboter (Drohne), Elitegegner mit Overdrive
+- [ ] Einfaches HUD: HP, RAM, Overdrive, Waffe, Munition, Gegner-Lebensbalken
+- **Gate:** Die Beispiel-Combo aus dem Master-Prompt (Hack → Overdrive → Dash → Katana → Wechsel →
+  Schuss → Finisher) ist in einem Zug spielbar und fühlt sich wie **ein** System an.
+
+## Phase 2 – Prototyp "Run" (6–8 Wochen)
+
+- [ ] Waffenwechsel, 2. Nahkampf- und 2. Fernkampfwaffe (andere Spielweise, nicht nur andere Werte)
+- [ ] Gemeinsames Fähigkeitssystem vollständig datengetrieben (Waffe, Fähigkeit, Statuseffekt als Daten)
+- [ ] Erfahrungspunkte, Levelaufstieg mit 3 zufälligen Upgrades (8–12 Upgrades im Pool)
+- [ ] Loot, Credits, ein einfacher Händler
+- [ ] Cyberware: 3 Slots, Kapazität, 6 Implantate
+- [ ] 4–6 verbundene Bereiche, zufällig verbunden
+- [ ] Tod → Rückkehr zum Start, eine permanente Freischaltung
+- **Gate:** Ein Run von 15–20 Minuten mit zwei deutlich verschiedenen Builds ist spielbar.
+
+## Phase 3 – Vertical Slice "Undercity" (3–4 Monate)
+
+- [ ] Ein vollständiges Stadtviertel (8–10 Module) mit eigener Pixel-Art, Licht, Regen
+- [ ] Fraktion Chrome Jackals: 4 Gegnertypen + ein Elite-Build-Generator
+- [ ] Pixel-Art-Pipeline: PNG-Sprites (Aseprite o. ä.) → Konverter auf dem Mac → T4/T8-Atlas
+- [ ] Chromeklinik (Cyberdoc), Waffenhändler, Black Market
+- [ ] Miniboss und Boss (Gang-Anführer, 2–3 Phasen)
+- [ ] Musik und Soundeffekte, HUD-Gestaltung nach den Konzeptbildern
+- [ ] Minimal-Hub, Speichern, permanente Progression
+- **Gate:** Externe Testspieler spielen den Slice dreimal hintereinander freiwillig.
+
+## Phase 4 – Produktion
+
+Ebenen 2–5, restliche Fraktionen, Bosse (u. a. AEGIS UNIT-03), Hub-Ausbau, Skill-Richtungen, Balancing.
+Reihenfolge und Umfang werden nach dem Vertical Slice neu geplant.
+
+## Phase 5 – Polish und Veröffentlichung
+
+Leistungsoptimierung, Barrierefreiheit (Farbenblind-Modus für die Signalfarben, Zeitlupen-Option),
+Lokalisierung, Steam-Seite, Demo.
+
+---
+
+## Technische Leitplanken (Vorschlag, gilt ab Phase 0)
+
+### Architektur: ein Kampfsystem, zwei Steuerungen
+
+```
+           Eingabe (Spieler)          KI (Gegner)
+                  \                     /
+                   ->   Intent-Puffer  <-        "will leicht angreifen / dashen / hacken"
+                            |
+                     Actor (gemeinsam)
+     ┌──────────────┬──────────────┬───────────────┬──────────────┐
+     │ Bewegung     │ Fähigkeiten  │ Ressourcen    │ Status-      │
+     │ (Dash, Lauf) │ (Waffen,     │ (HP, Haltung, │ effekte      │
+     │              │  Hacks,      │  RAM, OD,     │ (Stagger,    │
+     │              │  Cyberware)  │  Munition)    │  Blind, ...) │
+     └──────────────┴──────────────┴───────────────┴──────────────┘
+                            |
+                 Treffer-System (Hitbox/Hurtbox, Schaden, Haltung, Parieren)
+                            |
+               Feedback (Hitstop, VFX, Sound, Kamera) – nur Darstellung
+```
+
+- Spieler und Gegner sind derselbe `Actor`. Der einzige Unterschied ist, wer den Intent-Puffer füllt.
+- **Fähigkeiten sind Daten**: Frame-Daten (Anlauf, aktiv, Erholung, Abbruchfenster), Hitbox, Schaden,
+  Haltungsschaden, Kosten. Neue Waffen und Gegner entstehen im Editor, nicht im Code.
+- **Zeit pro Actor**: Jeder Actor hat `time_scale`; alle Timer, Animationen und Bewegungen benutzen
+  `delta * time_scale`. Die Welt (Projektile, Partikel) hat ihren eigenen Faktor.
+- **Kampflogik in festen Schritten** (60 Hz), reines C ohne PSP-Aufrufe (wie `src/sim/` in ECHO),
+  damit sie auf dem Mac getestet werden kann. Darstellung getrennt. Macht Frame-Daten exakt und
+  erlaubt automatische Tests.
+- **Feedback trennt sich von Logik**: Treffer erzeugen Ereignisse; VFX, Sound und Kamera hören zu.
+
+### Tests (ab Phase 1a)
+
+- Unit-Tests für Schadensberechnung, Haltung, Parier-Fenster, Ressourcen, Upgrade-Auswahl.
+- Szenario-Tests: Zwei Actors mit vorgegebenen Eingaben, prüfen, wer nach N Frames welche HP hat
+  (z. B. "Parieren im Frame 3 des Fensters wirft den Gegner in Stagger").
+- Red/Green wie im vorigen Projekt: jeder Test wird einmal gegen den absichtlich kaputten Code rot gesehen.

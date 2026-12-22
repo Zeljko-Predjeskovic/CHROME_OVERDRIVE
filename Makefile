@@ -1,0 +1,29 @@
+TARGET = chrome
+OBJS   = src/main.o src/core/log.o src/core/log_file.o src/core/arena.o src/core/budget.o src/core/sleep_save.o \
+         src/combat/combat.o src/combat/movesets.o
+
+CFLAGS   = -Isrc -MMD -MP -O2 -G0 -Wall -Wextra -Wdouble-promotion -Wno-unused-parameter -std=gnu11 $(CFLAGS_EXTRA)
+CXXFLAGS = $(CFLAGS) -fno-exceptions -fno-rtti
+ASFLAGS  = $(CFLAGS)
+LIBS     = -lpspgu -lpsppower -lm
+
+EXTRA_TARGETS   = EBOOT.PBP
+PSP_EBOOT_TITLE = CHROME//OVERDRIVE
+PSP_LARGE_MEMORY = 1
+
+# The PSP build needs the PSPSDK; `make test` does not (CI runners, any Mac or Linux).
+ifeq ($(filter test,$(MAKECMDGOALS)),)
+PSPSDK = $(shell psp-config --pspsdk-path)
+include $(PSPSDK)/lib/build.mak
+-include $(OBJS:.o=.d)
+EXTRA_CLEAN += $(OBJS:.o=.d)
+endif
+
+# ---- native unit tests: everything under test is pure C (combat rules, core utilities)
+HOSTCC ?= cc
+TEST_SRC = $(wildcard tests/*.c) $(wildcard src/combat/*.c) src/core/log.c src/core/arena.c src/core/budget.c src/core/sleep_save.c
+.PHONY: test
+test:
+	@mkdir -p build
+	$(HOSTCC) -std=c11 -O1 -Wall -Wextra -Werror -Wdouble-promotion -Isrc -Itests $(TEST_SRC) -lm -o build/unit_tests
+	@./build/unit_tests

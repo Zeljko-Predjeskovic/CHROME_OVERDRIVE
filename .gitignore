@@ -1,0 +1,10 @@
+*.o
+*.d
+*.elf
+*.prx
+PARAM.SFO
+EBOOT.PBP
+build/
+dist/
+log.txt
+.DS_Store
