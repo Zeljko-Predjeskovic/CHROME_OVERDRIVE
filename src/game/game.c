@@ -15,6 +15,8 @@
 #define DRONE_PARRIES  2
 #define RAZOR_HP       120         /* COMBAT_SPEC 11: the elite */
 #define RAZOR_POISE    80
+#define PLAYER_RAM     10          /* COMBAT_SPEC 5.1 */
+#define GUN_RAM        4           /* V31: enough for one Jam Optics */
 #define SPAWN_AHEAD    100.0f      /* debug spawn: this far in front of the player */
 #define CAM_FOLLOW     0.12f
 #define BANNER_FRAMES  45
@@ -48,7 +50,8 @@ static int spawn_enemy(Game *g, AiKind kind, float x, float y, uint32_t seed) {
     float dx = c->a[g->player].x - x, dy = c->a[g->player].y - y, l = sqrtf(dx * dx + dy * dy);
     if (l > 0.001f) { c->a[id].face_x = dx / l; c->a[id].face_y = dy / l; }
     combat_give_gun(c, id, gun ? &g_jackal_pistol : drone ? &g_drone_gun : 0);
-    if (drone) { c->a[id].hover = 1; c->a[id].parry_stagger = DRONE_PARRIES; }
+    if (drone) { c->a[id].hover = 1; c->a[id].parry_stagger = DRONE_PARRIES; c->a[id].machine = 1; }
+    if (gun) { c->a[id].ram = c->a[id].ram_max = GUN_RAM; c->a[id].hacks = HACK_BIT(HACK_OPTICS); }
     if (razor) { c->a[id].elite = 1; c->a[id].od = 100 * FX_ONE; }
     ai_add(&g->ai, id, kind, seed);
     memset(g->trail[id], 0, sizeof(g->trail[id]));
@@ -83,6 +86,8 @@ static void new_run(Game *g) {
     Actor *p = &g->cb.a[g->player];
     p->is_player = 1;
     p->stagger_frames = PLAYER_STAGGER;
+    p->ram = p->ram_max = PLAYER_RAM;
+    p->hacks = HACK_BIT(HACK_WEAPON_BLOCK) | HACK_BIT(HACK_SHORT_CIRCUIT) | HACK_BIT(HACK_OD_BREAK);
     combat_give_gun(&g->cb, g->player, &g_pistol);   /* 4.4: the pistol is always on circle */
     ai_init(&g->ai, g->player);
     g->ai.bound = ARENA_HALF;
@@ -144,6 +149,13 @@ static void feedback_sound(Game *g, const CombatEvent *e) {
     case EV_DEATH:          if (e->dst == g->player) sfx(g, SFX_DEATH); break;
     case EV_SHOT:           sfx(g, SFX_SHOT); break;
     case EV_RELOAD:         if (e->src == g->player) sfx(g, SFX_RELOAD); break;   /* an enemy dying: its hit already sounded */
+    case EV_HACK_START:     /* own upload: a chirp; an enemy's on the player: the warning of spec 7 */
+        if (e->src == g->player) sfx(g, SFX_HACK_UP);
+        else if (e->dst == g->player) sfx(g, SFX_HACK_WARN);
+        break;
+    case EV_HACK_DONE:      if (e->src == g->player || e->dst == g->player) sfx(g, SFX_HACK_DONE); break;
+    case EV_HACK_ABORT:
+    case EV_HACK_FAIL:      if (e->src == g->player || e->dst == g->player) sfx(g, SFX_HACK_ABORT); break;
     default: break;
     }
 }
@@ -163,6 +175,20 @@ void game_feedback(Game *g, const CombatEvent *e) {
     case EV_GUARD_BREAK:    banner(g, e->dst == g->player ? "GUARD BROKEN" : "GUARD BREAK"); break;
     case EV_OVERDRIVE_ON:   banner(g, e->src == g->player ? "OVERDRIVE" : "ENEMY OVERDRIVE"); break;
     case EV_DEATH:          if (e->dst != g->player) g->kills++; break;
+    case EV_HACK_START:     if (e->dst == g->player && e->src != g->player) banner(g, "ENEMY HACK"); break;
+    case EV_HACK_DONE:
+        if (e->src == g->player)
+            banner(g, e->amount == HACK_WEAPON_BLOCK ? "WEAPON BLOCKED" : e->amount == HACK_SHORT_CIRCUIT ? "SHORT CIRCUIT" : "OVERDRIVE BROKEN");
+        else if (e->dst == g->player) banner(g, "ENEMY HACK: OPTICS JAMMED");
+        break;
+    case EV_HACK_ABORT:
+        if (e->src == g->player) banner(g, "HACK ABORTED");
+        else if (e->dst == g->player) banner(g, "HACK BROKEN");
+        break;
+    case EV_HACK_FAIL:      /* spec 6: no lock, no hack - a short hint */
+        if (e->src == g->player)
+            banner(g, e->amount == HACK_FAIL_NO_TARGET ? "NO TARGET" : e->amount == HACK_FAIL_NO_RAM ? "NO RAM" : "UPLOAD RUNNING");
+        break;
     default: break;
     }
 }

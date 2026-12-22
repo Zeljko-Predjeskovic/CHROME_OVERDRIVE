@@ -19,11 +19,16 @@ enum {
 
 #define INPUT_DEADZONE   0.30f
 #define INPUT_CHORD      4      /* frames in which L and R count as pressed together */
+#define INPUT_HACK_HOLD  12     /* up held this long opens the hack choice (spec 3.1) */
+#define INPUT_HACKS      3
 
 typedef struct {
     int l_age, r_age;           /* frames since L / R went down, 0 = up */
     int chord_used;             /* this L+R hold already fired Overdrive */
     int lock_sent;              /* this R hold already asked for a lock */
+    int up_age;                 /* frames up is held, 0 = up */
+    int hack_menu;              /* up held 12 frames: left / right pick the hack (V24) */
+    int hack_sel;               /* 0..2: hack 1-3, uploaded by the next tap */
 } InputState;
 
 typedef struct {
@@ -33,6 +38,8 @@ typedef struct {
 } PadOut;
 
 void   input_init(InputState *s);
+/* the hack a tap of up uploads now (HackId) */
+int    input_hack(const InputState *s);
 /* held/pressed: button masks; lx, ly: analog stick 0..255, 128 = centre;
  * cam_yaw_deg turns the stick so "up" is up on the screen */
 PadOut input_map(InputState *s, unsigned held, unsigned pressed, int lx, int ly, float cam_yaw_deg);

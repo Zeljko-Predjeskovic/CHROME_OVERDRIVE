@@ -27,6 +27,10 @@ enum {
     SFX_SHOT,           /* pistol (4.4) */
     SFX_RELOAD,
     SFX_LASER,          /* Gunslinger starts aiming (spec 9) */
+    SFX_HACK_UP,        /* the player's upload starts (spec 6) */
+    SFX_HACK_DONE,      /* an upload lands */
+    SFX_HACK_ABORT,     /* an upload breaks, or no hack (hint) */
+    SFX_HACK_WARN,      /* violet ring: an enemy hacks the player (spec 7, 9) */
     SFX_COUNT
 };
 

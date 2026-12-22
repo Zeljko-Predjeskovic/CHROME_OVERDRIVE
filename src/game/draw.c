@@ -36,6 +36,18 @@
 #define C_HP        RGBA(255, 70, 110, 255)
 #define C_RAM       RGBA(80, 140, 255, 255)
 #define C_OD        RGBA(40, 230, 255, 255)
+#define C_VIOLET    RGBA(190, 80, 255, 255)   /* enemy hack on the player (spec 7, 9) */
+
+/* upload ring (spec 6): dim full circle, bright arc clockwise from the top for the progress */
+static void progress_ring(float x, float y, float r, int pct, uint32_t c) {
+    gfx_ring2(x, y, r, 2, col_a(c, 60));
+    const int seg = 24;
+    int n = pct * seg / 100;
+    for (int k = 0; k < n; k++) {
+        float a0 = -1.5708f + 6.2832f * (float)k / (float)seg, a1 = -1.5708f + 6.2832f * (float)(k + 1) / (float)seg;
+        gfx_line(x + cosf(a0) * r, y + sinf(a0) * r, x + cosf(a1) * r, y + sinf(a1) * r, 2.5f, c);
+    }
+}
 
 /* ------------------------------------------------------------------ static arena */
 
@@ -319,6 +331,24 @@ static void draw_world_hud(const Game *g) {
             if (p->alive && dx * dx + dy * dy < 40 * 40) gfx_text_c(sx, sy - 22, "[] FINISH", C_WHITE, 1);
         }
         if (a->od_active) gfx_glow(sx, sy + 20, 26, col_a(C_NEON_CYAN, 90));
+        float ix = sx - 12;
+        if (a->gun_block > 0) {   /* hack: weapon blocked - a small gun, crossed out */
+            gfx_rect(ix, sy - 11, 8, 3, C_YELLOW); gfx_rect(ix, sy - 9, 3, 4, C_YELLOW);
+            gfx_line(ix - 1, sy - 12, ix + 9, sy - 4, 1.5f, C_RED);
+            ix += 12;
+        }
+        if (a->od_block > 0) {    /* hack: no Overdrive - a crossed cyan bolt */
+            gfx_line(ix + 4, sy - 12, ix + 1, sy - 8, 1.5f, C_OD); gfx_line(ix + 1, sy - 8, ix + 6, sy - 8, 1.5f, C_OD);
+            gfx_line(ix + 6, sy - 8, ix + 3, sy - 4, 1.5f, C_OD);
+            gfx_line(ix - 1, sy - 12, ix + 8, sy - 4, 1.5f, C_RED);
+        }
+    }
+    /* the player's upload: a blue ring over the target (spec 6) */
+    if (p->alive && p->hack != HACK_NONE) {
+        const Actor *t = &g->cb.a[p->hack_target];
+        float sx, sy;
+        gfx_project(t->x, t->y, BODY_TALL + HEAD + 22, &sx, &sy);
+        progress_ring(sx, sy, 7, hack_progress_pct(p), C_RAM);
     }
     if (p->lock >= 0 && p->alive) {
         const Actor *t = &g->cb.a[p->lock];
@@ -364,6 +394,59 @@ static void draw_shots_2d(const Game *g) {
     }
 }
 
+/* hack row of the top panel: the hack a tap of up uploads and its cost, or the running upload;
+ * holding up opens the choice of 3 below the panel (V24) */
+static void draw_hack_hud(const Game *g) {
+    const Actor *p = &g->cb.a[g->player];
+    char s[40];
+    gfx_text(10, 54, "^", C_RAM, 1);
+    if (p->hack != HACK_NONE) {
+        bar(20, 55, 96, 5, (float)hack_progress_pct(p) / 100.0f, C_RAM);
+        gfx_text(120, 54, "UPL", C_RAM, 1);
+    } else {
+        int h = input_hack(&g->in);
+        snprintf(s, sizeof(s), "%s %d", g_hacks[h].name, g_hacks[h].ram);
+        uint32_t c = p->ram >= g_hacks[h].ram ? C_RAM : col_a(C_RAM, 110);
+        gfx_text(20, 54, s, p->lock < 0 ? col_a(c, 140) : c, 1);
+    }
+    if (!g->in.hack_menu) return;
+    gfx_rect(4, 70, 150, 50, RGBA(10, 12, 30, 220));
+    gfx_frame(4, 70, 150, 50, 1, C_RAM);
+    for (int k = 0; k < INPUT_HACKS; k++) {
+        int h = HACK_WEAPON_BLOCK + k;
+        float y = 74 + (float)k * 11;
+        if (k == g->in.hack_sel) gfx_rect(6, y - 2, 146, 11, col_a(C_RAM, 80));
+        snprintf(s, sizeof(s), "%d %-15s %d", k + 1, g_hacks[h].name, g_hacks[h].ram);
+        gfx_text(10, y, s, p->ram >= g_hacks[h].ram ? C_WHITE : RGBA(140, 140, 170, 255), 1);
+    }
+    gfx_text(10, 108, "<- -> PICK  LET GO: UPLOAD", RGBA(150, 150, 180, 255), 1);
+}
+
+/* weapon panel, bottom left: two melee slots (the second fills in Prototype 2, switched with down)
+ * and the pistol on circle with its rounds or the reload (4.4, 4.6) */
+static void draw_weapons(const Game *g) {
+    const Actor *p = &g->cb.a[g->player];
+    const float x = 4, y = SCR_H - 52;
+    gfx_grad(x, y, 150, 40, RGBA(10, 12, 30, 120), RGBA(10, 12, 30, 200));
+    gfx_rect(x, y, 2, 40, C_NEON_PINK);
+    gfx_frame(x + 6, y + 4, 62, 14, 1, C_WHITE);
+    gfx_text(x + 10, y + 7, "[] KATANA", C_WHITE, 1);
+    gfx_frame(x + 72, y + 4, 40, 14, 1, RGBA(120, 120, 150, 140));
+    gfx_text(x + 78, y + 7, "v ---", RGBA(120, 120, 150, 200), 1);
+    if (!p->gun) return;
+    gfx_text(x + 10, y + 24, "O PISTOL", p->gun_block > 0 ? C_RED : C_YELLOW, 1);
+    if (p->gun_block > 0) {
+        gfx_text(x + 66, y + 24, "BLOCKED", C_RED, 1);
+    } else if (p->reload > 0) {
+        float done = 1.0f - (float)p->reload / (float)(p->gun->reload * FX_ONE);
+        bar(x + 66, y + 26, 54, 5, done, C_YELLOW);
+        gfx_text(x + 124, y + 24, "RLD", C_YELLOW, 1);
+    } else {
+        for (int k = 0; k < p->gun->mag; k++)
+            gfx_rect(x + 66 + (float)k * 6.5f, y + 26, 4.5f, 5, k < p->ammo ? C_YELLOW : col_a(C_YELLOW, 45));
+    }
+}
+
 static void draw_hud(const Game *g, const DrawStats *st) {
     const Actor *p = &g->cb.a[g->player];
     char s[96];
@@ -373,24 +456,25 @@ static void draw_hud(const Game *g, const DrawStats *st) {
     gfx_text(10, 8, "HP", C_HP, 1);
     bar(32, 8, 116, 7, (float)p->hp / (float)p->hp_max, C_HP);
     gfx_text(10, 20, "RAM", C_RAM, 1);
-    for (int k = 0; k < 10; k++) gfx_rect(32 + (float)k * 11.6f, 20, 9, 7, k < p->ram ? C_RAM : col_a(C_RAM, 50));
+    {   /* one pip per RAM; the pips the chosen hack would spend are outlined; the next one fills up */
+        int cost = g_hacks[input_hack(&g->in)].ram, rmax = p->ram_max > 0 ? p->ram_max : 10;
+        float pw = 116.0f / (float)rmax;
+        for (int k = 0; k < rmax; k++) {
+            float x = 32 + (float)k * pw;
+            gfx_rect(x, 20, pw - 2.6f, 7, k < p->ram ? C_RAM : col_a(C_RAM, 50));
+            if (k >= p->ram - cost && k < p->ram) gfx_frame(x - 1, 19, pw - 0.6f, 9, 1, C_WHITE);
+        }
+        if (p->ram < rmax)
+            gfx_rect(32 + (float)p->ram * pw, 27, (pw - 2.6f) * (float)p->ram_regen / (120.0f * FX_ONE), 1, C_WHITE);
+    }
     gfx_text(10, 32, "OD", C_OD, 1);
     float od = (float)p->od / (100.0f * FX_ONE);
     bar(32, 32, 116, 7, od, p->od_active ? C_WHITE : C_OD);
     gfx_rect(32 + 116 * 0.3f, 31, 1, 9, RGBA(255, 255, 255, 160));
     if (od >= 0.3f && !p->od_active && (g->frame / 20) % 2) gfx_text(112, 43, "L+R", C_OD, 1);
     for (int k = 0; k < 2; k++) gfx_rect(32 + (float)k * 12, 44, 9, 5, k < p->dash_charges ? C_WHITE : RGBA(255, 255, 255, 50));
-    if (p->gun) {   /* 4.4: rounds, or the reload running */
-        gfx_text(10, 54, "GUN", C_YELLOW, 1);
-        if (p->reload > 0) {
-            float done = 1.0f - (float)p->reload / (float)(p->gun->reload * FX_ONE);
-            bar(32, 55, 84, 5, done, C_YELLOW);
-            gfx_text(120, 54, "RLD", C_YELLOW, 1);
-        } else {
-            for (int k = 0; k < p->gun->mag; k++)
-                gfx_rect(32 + (float)k * 7, 55, 5, 5, k < p->ammo ? C_YELLOW : col_a(C_YELLOW, 45));
-        }
-    }
+    draw_hack_hud(g);
+    draw_weapons(g);
 
     snprintf(s, sizeof(s), "WAVE %d", g->wave);
     gfx_text(SCR_W - 6 - (float)gfx_text_w(s, 1), 8, s, C_NEON_PINK, 1);
@@ -399,12 +483,19 @@ static void draw_hud(const Game *g, const DrawStats *st) {
 
     if (g->banner_frames > 0 && g->banner) {
         int a = g->banner_frames > 10 ? 255 : g->banner_frames * 25;
-        uint32_t c = strstr(g->banner, "ENEMY") || strstr(g->banner, "BROKEN") ? C_RED : C_NEON_CYAN;
+        uint32_t c = strstr(g->banner, "HACK") && strstr(g->banner, "ENEMY") ? C_VIOLET :
+                     strstr(g->banner, "ENEMY") || strstr(g->banner, "BROKEN") ? C_RED : C_NEON_CYAN;
         gfx_text_c(SCR_W / 2 + 1, 37, g->banner, col_a(RGBA(0, 0, 0, 255), a), 2);
         gfx_text_c(SCR_W / 2, 36, g->banner, col_a(c, a), 2);
     }
+    if (p->jammed > 0 && p->alive) {   /* spec 7: optics jammed - lock-on and aim help are off */
+        float left = (float)p->jammed / (180.0f * FX_ONE);
+        gfx_rect(SCR_W / 2 - 62, 58, 124, 18, RGBA(30, 6, 50, 200));
+        gfx_text_c(SCR_W / 2, 61, "OPTICS JAMMED", (g->frame / 8) % 2 ? C_VIOLET : C_WHITE, 1);
+        gfx_rect(SCR_W / 2 - 58, 71, 116 * left, 2, C_VIOLET);
+    }
     if (g->frame < 360 && g->state == GS_FIGHT)
-        gfx_text_c(SCR_W / 2, SCR_H - 16, "[] LIGHT  /\\ HEAVY  X DASH  O SHOOT  L GUARD  R LOCK  L+R OD", RGBA(200, 200, 220, 200), 1);
+        gfx_text_c(SCR_W / 2, SCR_H - 16, "[] LIGHT  /\\ HEAVY  X DASH  O SHOOT  L GUARD  R LOCK  L+R OD  ^ HACK", RGBA(200, 200, 220, 200), 1);
 
     if (g->red_edge > 0) {
         int a = g->red_edge * 6;
@@ -423,6 +514,7 @@ static void draw_hud(const Game *g, const DrawStats *st) {
         gfx_text_c(SCR_W / 2, 110, "[] LIGHT ATTACK   /\\ HEAVY (HOLD TO CHARGE)", C_WHITE, 1);
         gfx_text_c(SCR_W / 2, 124, "X DASH   O SHOOT   L GUARD / PARRY", C_WHITE, 1);
         gfx_text_c(SCR_W / 2, 138, "R LOCK-ON   L+R OVERDRIVE", C_WHITE, 1);
+        gfx_text_c(SCR_W / 2, 166, "UP HACK THE LOCK TARGET (HOLD: CHOOSE)", C_WHITE, 1);
         gfx_text_c(SCR_W / 2, 152, "[] ON A STAGGERED ENEMY: FINISHER", C_WHITE, 1);
         gfx_text_c(SCR_W / 2, 180, "START: CONTINUE", C_NEON_PINK, 1);
         snprintf(s, sizeof(s), "TESTER %d   SELECT: NEXT TESTER (%d)", g->stats.tester, g->stats.tester + 1);
@@ -471,6 +563,19 @@ static void draw_signals(const Game *g) {
             }
             gfx_glow(sx, sy, 22, col_a(C_NEON_CYAN, 90));
         }
+    }
+    /* violet ring over the player while an enemy uploads a hack to them (spec 7, 9) */
+    for (int i = 0; i < g->cb.n; i++) {
+        const Actor *a = &g->cb.a[i];
+        if (!a->alive || a->is_player || a->hack == HACK_NONE || a->hack_target != g->player) continue;
+        const Actor *p = &g->cb.a[g->player];
+        float sx, sy, hx, hy;
+        gfx_project(p->x, p->y, BODY_TALL + HEAD + 18, &sx, &sy);
+        float pulse = 0.8f + 0.2f * sinf((float)g->frame * 0.5f);
+        gfx_glow(sx, sy, 14 * pulse, col_a(C_VIOLET, 120));
+        progress_ring(sx, sy, 9, hack_progress_pct(a), C_VIOLET);
+        gfx_project(a->x, a->y, BODY_TALL + HEAD + 4, &hx, &hy);   /* and who it is */
+        gfx_glow(hx, hy, 6, col_a(C_VIOLET, 200));
     }
     /* laser line of an aiming gun (9): thin while it follows, thick and blinking once frozen (V12) */
     for (int i = 0; i < g->cb.n; i++) {

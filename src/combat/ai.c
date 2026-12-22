@@ -28,6 +28,8 @@
 #define GS_WALL           28.0f     /* this close to the arena edge it stops backing into it */
 #define DRONE_REACT       12        /* V19: a machine reacts faster */
 #define DRONE_PERIOD      90        /* spec 11: one shot every 90 frames, start to start */
+#define GS_HACK_FIRST     300       /* V31: Jam Optics not before 5 s after it appears ... */
+#define GS_HACK_EVERY     600       /* ... then at most every 10 s */
 
 /* Razor, the elite (spec 11; V20-V22) */
 #define RZ_REACT          12
@@ -67,6 +69,7 @@ void ai_add(Ai *ai, int actor, AiKind kind, uint32_t seed) {
     b->circle = (rnd(b) & 1) ? 1 : -1;
     b->think = (int32_t)(rnd(b) % AI_THINK) * FX_ONE;   /* spread the decisions over the frames */
     if (kind == AI_RAZOR) b->od_cd = RZ_OD_FIRST * FX_ONE;
+    if (kind == AI_GUNSLINGER) b->hack_cd = GS_HACK_FIRST * FX_ONE;
 }
 
 int ai_tokens_in_use(const Ai *ai) {
@@ -153,7 +156,7 @@ static void think_gunslinger(Ai *ai, const Combat *c, int i, float sx, float sy,
     float tx = dx, ty = dy;
     norm(&tx, &ty);
     float mx = 0, my = 0;
-    int ready = a->gun && a->ammo > 0 && a->reload <= 0 && b->cooldown <= 0;
+    int ready = a->gun && a->ammo > 0 && a->reload <= 0 && a->gun_block <= 0 && b->cooldown <= 0;
     /* near a wall: dash and slide to the side that leads back into the room */
     float lim = ai->bound - GS_WALL;
     int at_wall = ai->bound > 0 && (fabsf(a->x) > lim || fabsf(a->y) > lim);
@@ -189,11 +192,34 @@ static void think_gunslinger(Ai *ai, const Combat *c, int i, float sx, float sy,
     b->mx = mx; b->my = my;
 }
 
+/* V31: Jam Optics on the player from shooting range, while it keeps moving and shooting. Only one
+ * enemy uploads to the player at a time, and never while the player's optics are already jammed. */
+static void maybe_hack(Ai *ai, const Combat *c, int i, Intent *out) {
+    AiBrain *b = &ai->b[i];
+    const Actor *a = &c->a[i];
+    const Actor *p = &c->a[ai->player];
+    if (b->hack_cd > 0) b->hack_cd -= a->time;
+    if (b->hack_cd > 0 || a->hack != HACK_NONE || !(a->hacks & HACK_BIT(HACK_OPTICS)) ||
+        a->ram < g_hacks[HACK_OPTICS].ram || !p->alive || p->jammed > 0 || a->act == ACT_STAGGER)
+        return;
+    for (int j = 0; j < c->n; j++)
+        if (c->a[j].alive && c->a[j].hack != HACK_NONE && c->a[j].hack_target == ai->player) return;
+    if (ai->hack_press && ai->frames - ai->hack_press <= CB_BUFFER_FRAMES) return;   /* a press still in a buffer */
+    float dx = p->x - a->x, dy = p->y - a->y, d2 = dx * dx + dy * dy;
+    if (d2 < GS_SHOOT_MIN * GS_SHOOT_MIN || d2 > GS_SHOOT_MAX * GS_SHOOT_MAX) return;
+    out->pressed |= IN_HACK;
+    out->hack = HACK_OPTICS;
+    out->hack_at = (int8_t)(ai->player + 1);
+    b->hack_cd = GS_HACK_EVERY * FX_ONE;
+    ai->hack_press = ai->frames;
+}
+
 static void step_gunslinger(Ai *ai, const Combat *c, int i, Intent *out) {
     AiBrain *b = &ai->b[i];
     const Actor *a = &c->a[i];
     if (b->cooldown > 0) b->cooldown -= a->time;
     if (b->dash_cd > 0) b->dash_cd -= a->time;
+    if (b->kind == AI_GUNSLINGER) maybe_hack(ai, c, i, out);
     if (a->act == ACT_SHOOT) { b->phase = 2; out->mx = out->my = 0; return; }
     if (b->phase != 0) {                       /* the burst ended, was broken, or never started */
         b->gun_token = 0;

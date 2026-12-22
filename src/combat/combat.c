@@ -129,6 +129,13 @@ static void kill_check(Combat *c, int att, int def) {
     }
 }
 
+/* shared with hack.c */
+void cb_emit(Combat *c, CombatEventType t, int src, int dst, int amount) { emit(c, t, src, dst, amount); }
+void cb_stagger(Combat *c, int i, int frames) { stagger(c, i, frames); }
+void cb_idle(Actor *a) { start(a, ACT_IDLE, 0); }
+void cb_freeze(Actor *a, int frames) { start(a, ACT_RECOIL, frames * FX_ONE); }
+void cb_kill_check(Combat *c, int att, int def) { kill_check(c, att, def); }
+
 static void gain_od(Actor *a, int amount) {
     a->od += amount * FX_ONE;
     if (a->od > OD_MAX) a->od = OD_MAX;
@@ -158,6 +165,7 @@ int combat_add(Combat *c, const Moveset *m, int team, int hp, int poise, float x
     a->time = FX_ONE;
     a->lock = -1;
     a->aim_target = -1;
+    a->hack_target = -1;
     return c->n++;
 }
 
@@ -178,7 +186,7 @@ static int enemy_of(const Actor *a, const Actor *b) { return b != a && b->alive 
 
 int combat_lock(Combat *c, int i) {
     Actor *a = &c->a[i];
-    if (a->lock >= 0) { a->lock = -1; return -1; }
+    if (a->lock >= 0 || a->jammed > 0) { a->lock = -1; return -1; }   /* spec 7: jammed optics cannot lock */
     int best_arc = -1, best_any = -1;
     float d_arc = LOCK_RANGE * LOCK_RANGE, d_any = d_arc;
     for (int j = 0; j < c->n; j++) {
@@ -203,6 +211,7 @@ static void aim_attack(Combat *c, int i, ActionId id) {
     Actor *a = &c->a[i];
     face_move(a);
     if (a->lock >= 0) { face_to(a, &c->a[a->lock]); return; }
+    if (a->jammed > 0) return;            /* spec 7: no aim help while the optics are jammed */
     const ActionDef *d = def_of(a, id);
     float reach = d->range * MAGNET_REACH, best = reach * reach;
     int t = -1;
@@ -285,6 +294,7 @@ static void aim_shot(Combat *c, int i) {
     Actor *a = &c->a[i];
     a->aim_target = a->lock;
     if (a->lock >= 0) { face_to(a, &c->a[a->lock]); return; }
+    if (a->jammed > 0) return;            /* spec 7: no aim assist */
     int best = -1;
     float best_off = a->gun->assist;
     for (int j = 0; j < c->n; j++) {
@@ -398,7 +408,7 @@ static void decide(Combat *c, int i) {
         a->weave_left = 0;
         return;
     }
-    if (ok.shoot && buffered(a, B_SHOOT) && a->gun && a->ammo > 0 && a->reload <= 0) {
+    if (ok.shoot && buffered(a, B_SHOOT) && a->gun && a->ammo > 0 && a->reload <= 0 && a->gun_block <= 0) {
         consume(a, B_SHOOT);
         aim_shot(c, i);
         /* V9: a shot from a light's recovery keeps the chain open until `weave` frames after the shot */
@@ -500,7 +510,8 @@ static int frame_logic(Combat *c, int i, Hit *hits, int *nhits) {
                 set_hitstop(a, d->hitstop);
                 set_hitstop(b, d->hitstop);
                 gain_od(a, OD_GAIN_FINISHER);
-                a->ram += 2;
+                a->ram += 2;                      /* 5.5, capped by the actor's memory */
+                if (a->ram > a->ram_max) a->ram = a->ram_max;
                 kill_check(c, i, j);
                 if (b->alive) { start(b, ACT_IDLE, 0); b->poise = b->poise_max; }
             }
@@ -739,12 +750,13 @@ void combat_step(Combat *c, const Intent *in) {
             if (in[i].pressed & (1u << b)) a->buf_age[b] = 1;
         a->held = in[i].held;
         a->mx = in[i].mx; a->my = in[i].my;
+        hack_intent(a, &in[i]);
         if (buffered(a, B_OVERDRIVE)) {
             consume(a, B_OVERDRIVE);
             if (a->od_active) {
                 a->od_active = 0; a->od_cooldown = OD_COOLDOWN * FX_ONE;
                 emit(c, EV_OVERDRIVE_OFF, i, i, 0);
-            } else if (a->od >= OD_MIN && a->od_cooldown <= 0 && a->act != ACT_STAGGER) {
+            } else if (a->od >= OD_MIN && a->od_cooldown <= 0 && a->od_block <= 0 && a->act != ACT_STAGGER) {
                 a->od_active = 1; a->od_invuln = OD_ACTIVATION * FX_ONE;
                 if (a->act == ACT_GUARD && a->t < OD_GUARD_CANCEL * FX_ONE) start(a, ACT_IDLE, 0);
                 emit(c, EV_OVERDRIVE_ON, i, i, 0);
@@ -777,8 +789,11 @@ void combat_step(Combat *c, const Intent *in) {
     }
 
     /* 5. all hits of this step at once: simultaneous hits trade (spec 2, 16) */
+    int32_t poise_before[CB_MAX_ACTORS];
+    for (int i = 0; i < c->n; i++) poise_before[i] = c->a[i].poise;
     for (int k = 0; k < nhits; k++) resolve(c, hits[k]);
     move_projectiles(c);
+    hack_update(c, poise_before);   /* spec 6: aborts by this step's hits, then uploads and effects */
 
     /* 6. resources, then advance each actor's own time */
     for (int i = 0; i < c->n; i++) {

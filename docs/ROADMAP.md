@@ -56,11 +56,11 @@ Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Zie
 
 - [x] Pistole, Schießen auch mitten in einer Combo (B6; V8–V11 in COMBAT_SPEC 16 freigegeben)
 - [x] Overdrive mit Energie, Nachbilder, gegnerisches Overdrive mit Ankündigung (B10: alle Energieregeln aus 8.2 getestet, Nachbild jeden 4. Frame, Aktivierungs-Glitch; Ankündigung über Razor in B9)
-- [ ] Ein Quickhack (Waffe blockieren) mit RAM und Upload-Zeit
+- [x] Ein Quickhack (Waffe blockieren) mit RAM und Upload-Zeit (B11; alle drei Hacks aus COMBAT_SPEC 6 und gegnerisches Hacken aus 7 gebaut; Vorschläge V24–V33 warten auf Freigabe)
 - [x] Fernkampfgegner Gunslinger (B7; V12–V15 in COMBAT_SPEC 17 freigegeben)
 - [x] einfacher Roboter: Wachdrohne (B8; V16–V19 in COMBAT_SPEC 18 freigegeben)
 - [x] Elitegegner mit Overdrive: Razor (B9; V20–V23 in COMBAT_SPEC 19 freigegeben); Debug-Menü kann jeden Gegner spawnen
-- [ ] Einfaches HUD: HP, RAM, Overdrive, Waffe, Munition, Gegner-Lebensbalken
+- [x] Einfaches HUD: HP, RAM, Overdrive, Waffe, Munition, Gegner-Lebensbalken (B11; Vorschläge V24–V33 warten auf Freigabe)
 - **Gate:** Die Beispiel-Combo aus dem Master-Prompt (Hack → Overdrive → Dash → Katana → Wechsel →
   Schuss → Finisher) ist in einem Zug spielbar und fühlt sich wie **ein** System an.
 

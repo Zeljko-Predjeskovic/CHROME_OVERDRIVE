@@ -6,7 +6,8 @@
 
 static const char *k_name[SFX_COUNT] = { "none", "hit_light", "hit_heavy", "hit_heavy_low", "block", "parry",
     "perfect_parry", "perfect_ring", "dodge", "perfect_dodge", "stagger", "finisher", "finisher_low", "od_on",
-    "od_off", "player_hurt", "death", "danger", "wave_clear", "shot", "reload", "laser" };
+    "od_off", "player_hurt", "death", "danger", "wave_clear", "shot", "reload", "laser",
+    "hack_up", "hack_done", "hack_abort", "hack_warn" };
 /* what the game plays together for one event */
 static const int k_layer[SFX_COUNT] = { [SFX_HIT_HEAVY] = SFX_HIT_HEAVY_LOW, [SFX_PERFECT_PARRY] = SFX_PERFECT_RING,
                                         [SFX_FINISHER] = SFX_FINISHER_LOW };
