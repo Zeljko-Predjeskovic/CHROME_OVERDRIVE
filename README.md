@@ -275,3 +275,15 @@ the rules live in `src/combat/rules.c` and read only the carrier's modifiers, so
 Controls: D-pad left = arm blade (with the Scythe implant; while up is held, left still picks the hack).
 Debug menu (Select) -> UPGRADE RULES: OFF / PARRY HEAL / SHOCK TRAIL / BULLET REFLECT / HEAVY WAVE /
 WEAK SPOTS / ARM BLADE / ALL switches the rules on the player for testing.
+
+## Art: world textures, props, NPCs and neon (Phase 3)
+
+Code-drawn pixel art at final size (docs/ASSETS.md 5.4 and 5.5), regenerated with
+`python3 -m tools.art.world` and `python3 -m tools.art.prop` (output in `assets/fix/world/` and
+`assets/fix/prop/`, contact sheets in `docs/previews/world.png` and `docs/previews/prop.png`).
+Textures are drawn with wrap-around (`tools/art/world_common.py`), so they tile seamlessly; the world
+preview shows every tile 3×3. Files with two states use suffixes: `tex_door_module_closed` /
+`_open`, `tex_skyline_far_a` / `_b`, `neon_sign_<x>` / `neon_sign_<x>_off`. `prop_lantern` is a
+2-frame strip, `npc_*_s` are 4-frame idle strips (64×64 cells, feet on row 58).
+`tex_floor_asphalt_a` stays a ChatGPT source in `assets/src/world/` for the converter.
+Tests: `make test-tools`.
