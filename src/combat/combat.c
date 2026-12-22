@@ -297,7 +297,8 @@ static void decide(Combat *c, int i) {
     /* priority: guard > dash > finisher > heavy > light (3.2) */
     if (ok.defend && buffered(a, B_GUARD)) {
         consume(a, B_GUARD);
-        if (a->lock >= 0) face_to(a, &c->a[a->lock]); else face_move(a);
+        /* V6: the stick decides; without stick input the guard faces the lock target */
+        if (move_len(a) > MOVE_DEADZONE || a->lock < 0) face_move(a); else face_to(a, &c->a[a->lock]);
         start(a, ACT_GUARD, 0);
         return;
     }

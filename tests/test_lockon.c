@@ -161,3 +161,20 @@ TEST(bodies_at_the_same_spot_separate) {
     float dx = s_c.a[e].x - s_c.a[P].x, dy = s_c.a[e].y - s_c.a[P].y;
     EXPECT(sqrtf(dx * dx + dy * dy) >= 2 * CB_BODY_RADIUS - 0.01f);
 }
+
+/* V6 (approved): with a lock, the guard faces the stick; without stick input, the lock target */
+TEST(locked_guard_follows_the_stick_else_the_target) {
+    setup();
+    enemy(100, 0);                    /* lock target in front */
+    combat_lock(&s_c, P);
+    s_in[P].pressed = s_in[P].held = IN_GUARD;
+    s_in[P].mx = -1;                  /* stick toward an attacker behind */
+    step();
+    EXPECT(fabsf(face_deg()) > 179.0f);
+    setup();
+    enemy(0, 100);                    /* lock target below */
+    combat_lock(&s_c, P);
+    s_in[P].pressed = s_in[P].held = IN_GUARD;
+    step();
+    EXPECT(fabsf(face_deg() - 90.0f) < 1.0f);
+}

@@ -1,6 +1,6 @@
 # CHROME//OVERDRIVE – Combat-Spezifikation
 
-**Version 1.2** · 2026-12-22 · gehört zu GDD v0.3 · Status: **1.1 freigegeben**; Abschnitt 15 sind Vorschläge aus Prototyp 1a, noch nicht freigegeben
+**Version 1.3** · 2026-12-22 · gehört zu GDD v0.3 · Status: **freigegeben** (F1–F6, V1–V7)
 
 Diese Spezifikation beschreibt den Kampf von Prototyp 1a und 1b so genau, dass er ohne Rückfragen
 umgesetzt und getestet werden kann. Alle Zahlen sind **Startwerte** zum Ausprobieren auf der PSP; sie
@@ -15,6 +15,7 @@ Markierungen wie im GDD: **[B]** bestätigt, **[V]** Vorschlag, **[F]** frühere
 | 1.0 | 2026-12-22 | Erster vollständiger Entwurf für Prototyp 1a/1b |
 | 1.1 | 2026-12-22 | Freigegeben. F1–F6 wie vorgeschlagen entschieden; Laufgeschwindigkeit ergänzt (1.8 E pro Frame) |
 | 1.2 | 2026-12-22 | Abschnitt 15 neu: Lücken, die der Graubox-Prototyp (B2) zeigte, mit den Vorschlägen, nach denen B2 gebaut ist. Freigegebene Regeln unverändert |
+| 1.3 | 2026-12-22 | V1–V7 freigegeben; V6 entschieden: der Guard folgt dem Stick, ohne Stick dem Lock-Ziel |
 
 ---
 
@@ -366,18 +367,17 @@ Am 2026-12-22 freigegeben, alle wie vorgeschlagen [B]:
 | F5 | Nachladen automatisch oder per Taste? | automatisch (es gibt keine freie Taste) |
 | F6 | Overdrive auf L+R oder auf eine eigene Taste (↓, Waffenwechsel dann auf Select)? | L+R, im Prototyp testen |
 
-## 15. Vorschläge aus Prototyp 1a (Build 2) – zur Freigabe
+## 15. Entscheidungen aus Prototyp 1a (Build 2)
 
-Diese Punkte standen nicht in der Spec, der Prototyp brauchte aber eine Antwort. B2 ist so gebaut;
-jeder Punkt ist ein Vorschlag **[V]**, bis er freigegeben ist. Alle haben Unit-Tests.
+Diese Punkte standen nicht in der Spec, der Prototyp brauchte aber eine Antwort. Am 2026-12-22
+freigegeben [B]; alle haben Unit-Tests. Zahlen sind Startwerte für das Testspiel auf der PSP.
 
-| ID | Lücke | Vorschlag in B2 |
+| ID | Frage | Entscheidung |
 |---|---|---|
-| V1 | Körper: Dürfen sich Figuren durchdringen? | Nein. Körper sind Kreise mit 8 E Radius und halten 16 E Abstand; ein Dash geht hindurch (sonst blockiert ein Gegner jedes Ausweichen) |
-| V2 | Darf ein Gegner einen gestaggerten Spieler mit einem Finisher treffen? | Nein, der Finisher ist nur eine Spieleraktion (5.5 nennt nur den Spieler). Für Razor (Elite) später eigene Entscheidung |
-| V3 | L+R kurz nach L: Der Guard hat schon begonnen | Overdrive in den ersten 5 Frames eines Guards beendet ihn ohne Fehlschlag-Erholung; später gedrückt bleibt der Guard stehen. Damit kostet F6 (L+R) keine Parade |
-| V4 | R allein oder R als Teil von L+R? | R wartet 4 Frames auf ein L; erst dann Lock-on (oder beim schnellen Loslassen). L wirkt sofort |
-| V5 | Treffer-Magnetismus (4.1): Wer zählt als "im Bogen"? | Gegner innerhalb des Angriffsbogens und bis 1,5 × Reichweite; Drehung höchstens 30° |
-| V6 | Mit Lock-on: Wohin zeigt der Guard? | Zum Lock-on-Ziel. Folge: Angriffe von anderen Gegnern treffen von hinten. Sollte der Guard stattdessen dem Stick folgen? (offen) |
-| V7 | Street Punk: Wie weit halten Gegner ohne Angriffs-Token Abstand? | 55–85 E, sie umkreisen den Spieler; nach der Combo 50 % Dash nach hinten, dann 60–120 Frames Pause |
-
+| V1 | Dürfen sich Figuren durchdringen? | Nein. Körper sind Kreise mit 8 E Radius und halten 16 E Abstand; ein Dash geht hindurch |
+| V2 | Darf ein Gegner einen gestaggerten Spieler mit einem Finisher treffen? | Nein, der Finisher ist nur eine Spieleraktion. Gegner treffen den gestaggerten Spieler normal (×1,25). Razor (Elite) und Bosse: später eigene Entscheidung |
+| V3 | L+R kurz nach L: Der Guard hat schon begonnen | Overdrive in den ersten 5 Frames eines Guards beendet ihn ohne Fehlschlag-Erholung; später bleibt der Guard stehen |
+| V4 | R allein oder R als Teil von L+R? | R wartet 4 Frames auf ein L, dann Lock-on (oder beim schnellen Loslassen). L wirkt sofort |
+| V5 | Treffer-Magnetismus: Wer zählt als "im Bogen"? | Gegner im Angriffsbogen bis 1,5 × Reichweite; Drehung höchstens 30° |
+| V6 | Mit Lock-on: Wohin zeigt der Guard? | Zur Stick-Richtung; ohne Stick-Eingabe zum Lock-Ziel. So pariert man auch Angriffe von der Seite |
+| V7 | Street Punk ohne Angriffs-Token | Hält 55–85 E Abstand und umkreist den Spieler; nach der Combo 50 % Dash nach hinten, dann 60–120 Frames Pause |
