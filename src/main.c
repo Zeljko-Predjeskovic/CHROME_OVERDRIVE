@@ -16,6 +16,7 @@
 #include "core/log_file.h"
 #include "core/budget.h"
 #include "core/sleep_save.h"
+#include "core/meta_file.h"
 #include "combat/combat.h"
 #include "gfx.h"
 #include "input.h"
@@ -203,6 +204,14 @@ int main(int argc, char **argv) {
     game_init(&g_game);
 #ifdef AUTOTEST
     autotest_init(&g_game);
+#else
+    {   /* B14: the run mode is the default on the PSP; meta progression from the Memory Stick */
+        int ok = meta_file_load(&g_game.run.meta);
+        LOG_I("meta: %s, %u kills, %u runs, %u won, unlocks %x", ok ? "loaded" : "fresh",
+              (unsigned)g_game.run.meta.total_kills, (unsigned)g_game.run.meta.runs,
+              (unsigned)g_game.run.meta.wins, (unsigned)g_game.run.meta.unlocks);
+        run_start(&g_game, sceKernelGetSystemTimeLow() | 1u);
+    }
 #endif
     int ar = audio_start();
     if (ar < 0) LOG_I("audio: start failed %08x, the game runs without sound", (unsigned)ar);
@@ -269,6 +278,12 @@ int main(int argc, char **argv) {
             log_stats_end(&g_game.stats_prev);
             g_game.tester_done = 0;
             log_save_file();
+        }
+        if (g_game.run.meta_dirty) {      /* B14: a run ended (death or results screen): save the meta */
+            int n = meta_file_save(&g_game.run.meta);
+            LOG_I("run %u ended: meta saved (%d), %u kills total", (unsigned)g_game.run.meta.runs, n,
+                  (unsigned)g_game.run.meta.total_kills);
+            g_game.run.meta_dirty = 0;
         }
         if (save_request_pending(&g_sleepSave)) {
             LOG_I("going to sleep: log saved");

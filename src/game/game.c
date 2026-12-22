@@ -56,6 +56,8 @@ static int spawn_enemy(Game *g, AiKind kind, float x, float y, uint32_t seed) {
     return id;
 }
 
+int game_spawn(Game *g, AiKind kind, float x, float y, uint32_t seed) { return spawn_enemy(g, kind, x, y, seed); }
+
 static float clampf(float v, float lim) { return v < -lim ? -lim : v > lim ? lim : v; }
 
 static void start_wave(Game *g, int wave) {
@@ -91,8 +93,11 @@ static void new_run(Game *g) {
     memset(g->flash, 0, sizeof(g->flash));
     memset(g->last_act, 0, sizeof(g->last_act));
     g->shake_frames = g->shake_px = g->red_edge = g->banner_frames = 0;
-    start_wave(g, 1);
+    if (g->mode == GAME_MODE_RUN) run_begin(g);   /* B14: the start room of a run */
+    else start_wave(g, 1);
 }
+
+void game_new_run(Game *g) { new_run(g); }
 
 void game_init(Game *g) {
     memset(g, 0, sizeof(*g));
@@ -211,6 +216,7 @@ static Item item(Game *g, int i) {
     case DBG_REACT:         return (Item){ "PUNK REACTION", &t->punk_react, 0, 40, 2 };
     case DBG_TOKENS:        return (Item){ "MELEE TOKENS", &t->melee_tokens, 1, 4, 1 };
     case DBG_SPAWN:         return (Item){ "SPAWN ENEMY (X)", &g->dbg.spawn, 0, 3, 1 };
+    case DBG_MODE:          return (Item){ "MODE", &g->mode, GAME_MODE_WAVES, GAME_MODE_RUN, 1 };
     default:                return (Item){ "RESET VALUES (X)", 0, 0, 0, 0 };
     }
 }
@@ -223,12 +229,14 @@ void game_menu_line(int i, const Game *g, char *out, int n) {
     else if (i == DBG_SPEED) snprintf(v, sizeof(v), "1/%d", 1 << *it.v);
     else if (i == DBG_WALK) snprintf(v, sizeof(v), "%d.%d", *it.v / 10, *it.v % 10);
     else if (i == DBG_SPAWN) snprintf(v, sizeof(v), "%s", k_spawn_name[*it.v]);
+    else if (i == DBG_MODE) snprintf(v, sizeof(v), "%s", *it.v == GAME_MODE_RUN ? "RUN" : "WAVES");
     else snprintf(v, sizeof(v), "%d", *it.v);
     snprintf(out, (size_t)n, "%-18s %s", it.name, v);
 }
 
 static void menu(Game *g, unsigned pressed) {
     DebugState *d = &g->dbg;
+    int mode = g->mode;
     if (pressed & PAD_UP) d->sel = (d->sel + DBG_COUNT - 1) % DBG_COUNT;
     if (pressed & PAD_DOWN) d->sel = (d->sel + 1) % DBG_COUNT;
     Item it = item(g, d->sel);
@@ -243,6 +251,10 @@ static void menu(Game *g, unsigned pressed) {
         combat_tuning_reset();
     }
     if (d->sel == DBG_SPAWN && (pressed & PAD_CROSS)) game_debug_spawn(g, k_spawn_kind[d->spawn]);
+    if (g->mode != mode) {   /* B14: MODE starts a fresh run or fresh waves */
+        if (g->mode == GAME_MODE_RUN) run_start(g, run_next_seed(g->run.seed ^ g->frame));
+        else game_new_run(g);
+    }
 }
 
 static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly);
@@ -284,6 +296,7 @@ void game_update(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
 static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
     g->frame++;
     stats_frame(&g->stats, g->wave);
+    if (g->mode == GAME_MODE_RUN && run_frozen(g)) { tick_feedback(g); run_update(g, pressed); return; }   /* B14: fade, screens */
 
     Intent in[CB_MAX_ACTORS];
     memset(in, 0, sizeof(in));
@@ -312,10 +325,12 @@ static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
         a->x = clampf(a->x, ARENA_HALF);
         a->y = clampf(a->y, ARENA_HALF);
     }
+    if (g->mode == GAME_MODE_RUN) run_constrain(g);   /* B14: room walls and pillars */
     tick_feedback(g);
     g->cam_x += (p->x - g->cam_x) * CAM_FOLLOW;
     g->cam_y += (p->y - g->cam_y) * CAM_FOLLOW;
 
+    if (g->mode == GAME_MODE_RUN) { run_update(g, pressed); return; }   /* B14: rooms instead of waves */
     switch (g->state) {
     case GS_FIGHT:
         if (!p->alive) { g->state = GS_DEAD; g->timer = RESTART_FRAMES; }

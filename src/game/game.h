@@ -8,6 +8,7 @@
 #include "combat/ai.h"
 #include "game/stats.h"
 #include "input.h"
+#include "game/run_flow.h"
 
 #define ARENA_HALF      230.0f     /* fighting area: -230..230 E on both axes */
 #define WAVE_FIRST      3          /* punks in wave 1, one more each wave, at most WAVE_MAX */
@@ -28,7 +29,7 @@ typedef struct { float x, y; int age; } Ghost;
 /* debug tools (ROADMAP 1a): Select opens the menu and freezes the fight; D-pad picks and changes
  * values, R steps one frame, X on RESET restores the spec values */
 enum { DBG_HITBOXES, DBG_INFO, DBG_SPEED, DBG_PERFECT_PARRY, DBG_PARRY, DBG_DASH_FROM, DBG_DASH_TO,
-       DBG_PERFECT_DODGE, DBG_HITSTOP, DBG_WALK, DBG_OD_DRAIN, DBG_REACT, DBG_TOKENS, DBG_SPAWN, DBG_RESET, DBG_COUNT };
+       DBG_PERFECT_DODGE, DBG_HITSTOP, DBG_WALK, DBG_OD_DRAIN, DBG_REACT, DBG_TOKENS, DBG_SPAWN, DBG_MODE, DBG_RESET, DBG_COUNT };
 typedef struct {
     int open, sel;
     int hitboxes, info;
@@ -38,7 +39,9 @@ typedef struct {
     unsigned acc_pressed;          /* presses during skipped frames are kept for the next step */
 } DebugState;
 
-typedef struct {
+enum { GAME_MODE_WAVES, GAME_MODE_RUN };   /* debug menu MODE (B14) */
+
+typedef struct Game {
     Combat cb;
     Ai ai;
     InputState in;
@@ -65,6 +68,9 @@ typedef struct {
     /* playtest (ROADMAP 1a gate): Select in the pause screen ends this tester and starts the next */
     PlayStats stats, stats_prev;
     int tester_done;                   /* set when stats_prev was just filled; cleared by the reader */
+    /* run mode (B14, run_flow.h) */
+    int mode;                          /* GAME_MODE_WAVES (game_init) or GAME_MODE_RUN */
+    RunState run;
 } Game;
 
 void game_init(Game *g);
@@ -77,5 +83,8 @@ int  game_enemies_alive(const Game *g);
 int  game_debug_spawn(Game *g, AiKind kind);
 /* one menu line as text ("PERFECT PARRY      4"), for drawing */
 void game_menu_line(int i, const Game *g, char *out, int n);
+/* run mode (run_flow.c) uses these */
+int  game_spawn(Game *g, AiKind kind, float x, float y, uint32_t seed);
+void game_new_run(Game *g);        /* fresh player and fight in the current mode */
 
 #endif

@@ -71,8 +71,8 @@ Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Zie
 - [ ] Erfahrungspunkte, Levelaufstieg mit 3 zufälligen Upgrades (8–12 Upgrades im Pool)
 - [ ] Loot, Credits, ein einfacher Händler
 - [ ] Cyberware: 3 Slots, Kapazität, 6 Implantate
-- [ ] 4–6 verbundene Bereiche, zufällig verbunden
-- [ ] Tod → Rückkehr zum Start, eine permanente Freischaltung
+- [x] 4–6 verbundene Bereiche, zufällig verbunden (B14; Vorschläge R21–R40 warten auf Freigabe)
+- [x] Tod → Rückkehr zum Start, eine permanente Freischaltung (B14; Vorschläge R21–R40 warten auf Freigabe)
 - **Gate:** Ein Run von 15–20 Minuten mit zwei deutlich verschiedenen Builds ist spielbar.
 
 ## Phase 3 – Vertical Slice "Undercity" (3–4 Monate)
