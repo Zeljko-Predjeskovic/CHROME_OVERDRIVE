@@ -29,12 +29,13 @@ typedef struct { float x, y; int age; } Ghost;
 /* debug tools (ROADMAP 1a): Select opens the menu and freezes the fight; D-pad picks and changes
  * values, R steps one frame, X on RESET restores the spec values */
 enum { DBG_HITBOXES, DBG_INFO, DBG_SPEED, DBG_PERFECT_PARRY, DBG_PARRY, DBG_DASH_FROM, DBG_DASH_TO,
-       DBG_PERFECT_DODGE, DBG_HITSTOP, DBG_WALK, DBG_OD_DRAIN, DBG_REACT, DBG_TOKENS, DBG_SPAWN, DBG_MELEE2, DBG_GUN, DBG_STATUS, DBG_MODE, DBG_RESET, DBG_COUNT };
+       DBG_PERFECT_DODGE, DBG_HITSTOP, DBG_WALK, DBG_OD_DRAIN, DBG_REACT, DBG_TOKENS, DBG_SPAWN, DBG_MELEE2, DBG_GUN, DBG_STATUS, DBG_MODE, DBG_RULES, DBG_RESET, DBG_COUNT };
 typedef struct {
     int open, sel;
     int hitboxes, info;
     int spawn;                     /* enemy kind the SPAWN item puts in front of the player */
     int melee2, gun, status;       /* B12: 2nd melee (0 none, 1 hammer), gun (0 pistol, 1 shotgun), status to apply */
+    int rules;                     /* B16: upgrade rules on the player, 0 off, 1-6 one AMF_* rule, 7 all */
     int slow;                      /* 0..3: the fight runs every 1, 2, 4 or 8 frames */
     int slow_tick;
     unsigned acc_pressed;          /* presses during skipped frames are kept for the next step */

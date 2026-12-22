@@ -11,6 +11,7 @@ const StatusDef g_status[ST_COUNT] = {
     [ST_WEAPON_BLOCKED]= { ST_WEAPON_BLOCKED,"NO GUN",  240, STACK_REFRESH,   1, 0,   0,   0,    SF_NO_SHOOT,  0, 0 },
     [ST_OPTICS_JAMMED] = { ST_OPTICS_JAMMED, "JAMMED",  180, STACK_REFRESH,   1, 0,   0,   0,    SF_NO_LOCK,   0, 0 },
     [ST_STUN]          = { ST_STUN,          "STUN",    30,  STACK_IGNORE,    1, 0,   25,  0,    SF_NO_ACT,    0, 0 },
+    [ST_OD_BLOCKED]    = { ST_OD_BLOCKED,    "NO OD",   300, STACK_REFRESH,   1, 0,   0,   0,    SF_NO_OD,     0, 0 },
 };
 
 const StatusDef *status_def(StatusId id) {
@@ -61,6 +62,13 @@ int combat_apply_status(Combat *c, int i, StatusId id, int src) {
         cb_cut_action(a);                      /* V43: a stun cuts what was running */
     cb_emit(c, EV_STATUS_ON, src, i, id);
     return 1;
+}
+
+int cb_apply_status_late(Combat *c, int i, StatusId id, int src) {
+    int r = combat_apply_status(c, i, id, src);
+    ActiveStatus *s = (i >= 0 && i < c->n) ? find(&c->a[i], id) : 0;
+    if (r && s) s->left += c->a[i].time;   /* this step's tick (step 6) must not count */
+    return r;
 }
 
 void cb_status_tick(Combat *c, int i) {

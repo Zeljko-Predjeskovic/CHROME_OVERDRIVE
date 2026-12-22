@@ -12,7 +12,9 @@
 #define CB_MAX_STATUS 4     /* active statuses per actor; when full, the one ending soonest is replaced (V42) */
 
 typedef enum {
-    ST_NONE, ST_BURN, ST_SLOW, ST_WEAPON_BLOCKED, ST_OPTICS_JAMMED, ST_STUN, ST_COUNT
+    ST_NONE, ST_BURN, ST_SLOW, ST_WEAPON_BLOCKED, ST_OPTICS_JAMMED, ST_STUN,
+    ST_OD_BLOCKED,     /* B16, V57: "Overdrive unterbrechen" - no Overdrive for 300 own frames */
+    ST_COUNT
 } StatusId;
 
 typedef enum {
@@ -25,8 +27,9 @@ typedef enum {
 /* flags: what the carrier cannot do */
 enum {
     SF_NO_SHOOT = 1,   /* no new shot; a running burst fires no more bullets */
-    SF_NO_LOCK  = 2,   /* no lock-on (a running lock is dropped) and no gun aim assist */
+    SF_NO_LOCK  = 2,   /* no lock-on (a running lock is dropped), no gun aim assist, no melee magnetism (V56) */
     SF_NO_ACT   = 4,   /* stunned: no new action, no walking, no Overdrive; a running action is cut off */
+    SF_NO_OD    = 8,   /* B16: Overdrive cannot be switched on */
 };
 
 typedef struct {

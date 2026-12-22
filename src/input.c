@@ -55,6 +55,9 @@ PadOut input_map(InputState *s, unsigned held, unsigned pressed, int lx, int ly,
     } else {
         if (s->up_age > 0) o.intent.pressed |= IN_HACK;
         s->up_age = s->hack_menu = 0;
+        /* B16, V55: left is cyberware 1 (3.1) whenever up is not held (V24 lends it to the hack choice) */
+        if (held & PAD_LEFT) o.intent.held |= IN_CYBER;
+        if (pressed & PAD_LEFT) o.intent.pressed |= IN_CYBER;
     }
     o.intent.hack = (uint8_t)input_hack(s);
     o.pause = (pressed & PAD_START) != 0;

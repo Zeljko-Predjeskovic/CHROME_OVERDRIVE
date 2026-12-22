@@ -8,17 +8,16 @@
  *   timers of running effects -> aborts caused by this step's hits -> new uploads -> progress. */
 #include <math.h>
 #include "combat/combat.h"
+#include "combat/combat_internal.h"
 
 #define HACK_SIGHT        300.0f   /* V27: no cover yet; farther than the lock range counts as no sight */
 #define HACK_BLIND_FRAMES 30       /* spec 6 */
 #define RAM_REGEN_FRAMES  120      /* spec 6: 1 RAM per 120 frames */
-#define BLOCK_GUN_FRAMES  240
 #define SHORT_DMG         20
 #define SHORT_POISE       40
 #define MACHINE_FACTOR    2
 #define OD_FREEZE_FRAMES  30
-#define OD_BLOCK_FRAMES   300
-#define JAM_FRAMES        180      /* spec 7 */
+/* the effects' durations (240 / 300 / 180 own frames, V29, V30) are the statuses' in status.c (B16, V57) */
 #define INTERRUPT_POISE   10       /* 5.2, as in combat.c */
 #define STAGGER_DAMAGE    125
 #define B_HACK            6        /* intent bit of IN_HACK */
@@ -62,8 +61,6 @@ static void abort_upload(Combat *c, int i) {
     clear(a);
 }
 
-static void tick(int32_t *v, int32_t dt) { if (*v > 0) { *v -= dt; if (*v < 0) *v = 0; } }
-
 static float dist2(const Actor *a, const Actor *b) {
     float dx = b->x - a->x, dy = b->y - a->y;
     return dx * dx + dy * dy;
@@ -78,7 +75,7 @@ static void short_circuit(Combat *c, int att, int j) {
     /* V28: the damage formula of 5.3 (stagger bonus, armor), no crit; no guard, dodge or hitstop */
     int was_staggered = b->act == ACT_STAGGER;
     if (was_staggered) dmg = dmg * STAGGER_DAMAGE / 100;
-    int armor = b->armor > 0 ? b->armor : 0;
+    int armor = cb_armor(b);   /* B16: armor_bonus counts */
     dmg = (dmg * 100 + (100 + armor) / 2) / (100 + armor);
     if (dmg < 1) dmg = 1;
     b->hp -= dmg;
@@ -104,7 +101,7 @@ static void land(Combat *c, int i) {
     cb_emit(c, EV_HACK_DONE, i, j, h);
     switch (h) {
     case HACK_WEAPON_BLOCK:          /* the gun is dead; a shot being aimed or fired stops (V29) */
-        b->gun_block = BLOCK_GUN_FRAMES * FX_ONE;
+        cb_apply_status_late(c, j, ST_WEAPON_BLOCKED, i);
         if (b->act == ACT_SHOOT) cb_idle(b);
         break;
     case HACK_SHORT_CIRCUIT:
@@ -119,12 +116,11 @@ static void land(Combat *c, int i) {
             cb_emit(c, EV_OVERDRIVE_OFF, j, j, 0);
             cb_freeze(b, OD_FREEZE_FRAMES);
         }
-        b->od_block = OD_BLOCK_FRAMES * FX_ONE;
+        cb_apply_status_late(c, j, ST_OD_BLOCKED, i);
         abort_upload(c, j);          /* spec 7: the counter to an enemy hacker */
         break;
     case HACK_OPTICS:                /* spec 7: lock-on and aim help off */
-        b->jammed = JAM_FRAMES * FX_ONE;
-        b->lock = -1;
+        cb_apply_status_late(c, j, ST_OPTICS_JAMMED, i);   /* drops the lock at once */
         break;
     default:
         break;
@@ -158,12 +154,9 @@ void hack_update(Combat *c, const int32_t *poise_before) {
     for (int i = 0; i < c->n; i++) {
         Actor *a = &c->a[i];
         if (!a->alive) continue;
-        tick(&a->gun_block, a->time);
-        tick(&a->od_block, a->time);
-        tick(&a->jammed, a->time);
-        if (a->jammed > 0) a->lock = -1;
-        if (a->ram < a->ram_max) {
-            a->ram_regen += a->time;
+        if (a->ram < a->ram_max) {   /* B16: ram_regen_pct makes it faster (Daten-Optik +50 %: 80 frames) */
+            int p = a->mods.ram_regen_pct;
+            a->ram_regen += p ? a->time * (100 + p) / 100 : a->time;
             if (a->ram_regen >= RAM_REGEN_FRAMES * FX_ONE) { a->ram++; a->ram_regen -= RAM_REGEN_FRAMES * FX_ONE; }
         } else {
             a->ram_regen = 0;
