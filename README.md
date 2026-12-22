@@ -116,6 +116,20 @@ overdrive for 90 frames while you run at half speed. He appears in waves 6, 9, 1
 Debug menu (Select): the new SPAWN ENEMY item picks Punk, Gunslinger, Drone or Razor with
 left/right; X puts it 100 E in front of you. No need to play through the waves to test an enemy.
 
+## B13-progress: run progression module (Phase 2)
+
+`src/progress/` is a pure C module (no PSP calls, not yet wired into the game) for everything a run
+collects: XP per kill (Punk 10, Gunslinger 14, Drone 12, Razor 60, +5 for a finisher kill, +2 per
+perfect parry), level curve `40 + 20 * (L - 1)` up to level 20, and on each level-up an offer of 3
+different upgrades from a pool of 12 (rarity weights 6/3/1, maxed ones never offered). Kills always
+drop credits, sometimes RAM/HP pickups, rarely a new weapon or implant. A merchant sells a medkit, a
+RAM chip, an implant and a weapon or upgrade chip; rerolls cost 20, +15 each. Cyberware has 3 slots
+(Optik, Koerper, Nervensystem), capacity 12 and 6 implants. `progress_mods()` folds upgrades and
+implants into one `PlayerMods` struct (fixed point, 256 = x1.0) for the player's Actor, and
+`progress_serialize()` stores the run in 64 bytes. Rules and proposals R1-R20:
+`docs/PROGRESSION_SPEC.md`. No controls yet: the game hooks (offer screen, shop, pickups) come with
+the integration.
+
 ## Test in PPSSPP
 
 ```bash
