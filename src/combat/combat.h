@@ -7,26 +7,29 @@
 #ifndef COMBAT_COMBAT_H
 #define COMBAT_COMBAT_H
 #include <stdint.h>
+#include "combat/status.h"
 
 #define FX_ONE 256                 /* one frame in fixed point */
 #define FX(f) ((int32_t)((f) * FX_ONE))
 #define CB_MAX_ACTORS 16
 #define CB_MAX_EVENTS 64
-#define CB_MAX_PROJ 32
+#define CB_MAX_PROJ 48              /* a shotgun blast is several projectiles */
 #define CB_BUFFER_FRAMES 8
 #define CB_BODY_RADIUS 8.0f   /* bodies keep 16 E apart; a dash passes through (prototype rule) */         /* spec 3.2: a press waits this many frames */
 
 /* ---- intents: what an actor wants this frame (pressed = new this frame) */
 enum {
     IN_LIGHT = 1 << 0, IN_HEAVY = 1 << 1, IN_DASH = 1 << 2, IN_GUARD = 1 << 3,
-    IN_SHOOT = 1 << 4, IN_OVERDRIVE = 1 << 5, IN_HACK = 1 << 6,
+    IN_SHOOT = 1 << 4, IN_OVERDRIVE = 1 << 5, IN_HACK = 1 << 6, IN_SWITCH = 1 << 7,
 };
 typedef struct { uint16_t pressed, held; float mx, my; } Intent;
 
 /* ---- actions */
 typedef enum {
     ACT_IDLE, ACT_LIGHT1, ACT_LIGHT2, ACT_LIGHT3, ACT_HEAVY, ACT_HEAVY_COMBO, ACT_DASH_ATTACK,
-    ACT_DASH, ACT_GUARD, ACT_GUARD_WHIFF, ACT_STAGGER, ACT_RECOIL, ACT_FINISHER, ACT_SHOOT, ACT_COUNT
+    ACT_DASH, ACT_GUARD, ACT_GUARD_WHIFF, ACT_STAGGER, ACT_RECOIL, ACT_FINISHER, ACT_SHOOT,
+    ACT_SWITCH,                          /* weapon switch (4.6) */
+    ACT_COUNT
 } ActionId;
 
 enum { AF_UNPARRYABLE = 1, AF_SUPERARMOR = 2 };
@@ -47,7 +50,15 @@ typedef struct {
     ActionDef act[ACT_COUNT];
     int16_t combo_open;     /* frames of recovery during which the next light continues the combo */
     int16_t light_cancel;   /* recovery frame from which the next light may start */
+    /* heavy charge (4.1; B12): hold the heavy at its last startup frame for up to charge_max own frames.
+     * 0 = this moveset cannot charge. charge_levels 0 = damage grows smoothly (katana);
+     * n = in n steps of charge_max / n frames (mono hammer, V36). At full charge the heavy does
+     * charge_dmg / charge_poise; charge_range / charge_arc > 0 also widen its hitbox (360 = all around). */
+    int16_t charge_max, charge_levels;
+    int16_t charge_dmg, charge_poise;
+    float charge_range, charge_arc;
 } Moveset;
+#define SWITCH_FRAMES 8     /* 4.6: a weapon switch takes 8 own frames */
 
 /* a gun (4.4): separate from the moveset, on circle; anybody can carry one */
 typedef struct {
@@ -60,13 +71,34 @@ typedef struct {
     float knock;
     int16_t aim;                        /* frames of laser line before the startup (spec 9), 0 = none */
     int16_t burst, gap;                 /* shots per trigger (0 = 1) and frames between them */
+    int16_t pellets;                    /* projectiles per shot (0 = 1), fanned evenly over `spread` (B12, V38) */
+    float spread;                       /* degrees between the outermost pellets */
 } GunDef;
 extern const GunDef g_pistol;
 extern const GunDef g_jackal_pistol;    /* Gunslinger (spec 11) */
 extern const GunDef g_drone_gun;        /* guard drone (spec 11) */
+extern const GunDef g_shotgun;          /* B12, V38: pellets, close range, high poise */
 
 extern const Moveset g_katana;      /* player and Razor (spec 4.1) */
 extern const Moveset g_punk_knife;  /* Street Punk (spec 11) */
+extern const Moveset g_mono_hammer; /* B12, V35-V37: slow, super armor, charge levels, 360 slam */
+
+/* ---- stat modifiers (B12, V44): the one place upgrades and cyberware change an actor's numbers.
+ * Every field is a percent or a flat bonus ADDED to the base; all zero (what combat_add sets) means
+ * the rules run exactly as without modifiers. Write them with combat_set_mods() (it applies
+ * max_hp_bonus); the other fields are read live by the rules:
+ *   damage_pct      outgoing damage of melee hits and bullets, +% (before stagger bonus and armor)
+ *   poise_dmg_pct   outgoing poise damage of melee hits and bullets, +%
+ *   move_pct        walk and dash distance, +% (adds to status move_pct; the sum is at least -100)
+ *   max_hp_bonus    added to hp_max (and to hp when it grows)
+ *   ram_max_bonus   added to the RAM maximum; read by the RAM owner (quickhack module), not by combat.c
+ *   od_gain_pct     Overdrive gains from parry, dodge, kill and finisher, +% (not the passive regen)
+ *   crit_pct_bonus  crit chance in percent points, added to the gun's; melee hits crit only with it */
+typedef struct {
+    int16_t damage_pct, poise_dmg_pct, move_pct;
+    int16_t max_hp_bonus, ram_max_bonus;
+    int16_t od_gain_pct, crit_pct_bonus;
+} ActorMods;
 
 /* ---- actors */
 typedef struct {
@@ -84,7 +116,11 @@ typedef struct {
     int32_t od_frac;                     /* sixtieths of a fixed unit not yet added or drained */
     int ram;
 
-    const Moveset *moves;
+    const Moveset *moves;                /* the active melee weapon: melee[melee_slot] */
+    const Moveset *melee[2];             /* 4.6: two melee slots, slot 1 may be empty */
+    int melee_slot;
+    ActorMods mods;                      /* neutral = all zero */
+    ActiveStatus st[CB_MAX_STATUS];      /* running statuses (status.h) */
     ActionId act;
     int32_t t;                           /* fixed: actor frames into the action */
     int frame;                           /* action frame evaluated in the last step (1 = first) */
@@ -139,7 +175,12 @@ void combat_tuning_reset(void);
 typedef enum {
     EV_HIT, EV_BLOCK, EV_PARRY, EV_PERFECT_PARRY, EV_DODGE, EV_PERFECT_DODGE, EV_STAGGER,
     EV_INTERRUPT, EV_FINISHER, EV_DEATH, EV_OVERDRIVE_ON, EV_OVERDRIVE_OFF, EV_GUARD_BREAK,
-    EV_SHOT, EV_RELOAD, EV_COUNT
+    EV_SHOT, EV_RELOAD,
+    EV_SWITCH,        /* src switched weapons, amount = new slot */
+    EV_STATUS_ON,     /* src applied status `amount` to dst */
+    EV_STATUS_OFF,    /* status `amount` on dst ran out */
+    EV_STATUS_DMG,    /* DoT: dst lost `amount` HP, src = who applied it */
+    EV_COUNT
 } CombatEventType;
 typedef struct { CombatEventType type; int src, dst, amount; } CombatEvent;
 
@@ -179,5 +220,18 @@ int combat_gun_frames(const GunDef *g); /* one trigger pull, laser to end of rec
 /* R: lock the nearest enemy (4.5) or release the lock; returns the target or -1 */
 int combat_lock(Combat *c, int i);
 uint32_t combat_hash(const Combat *c);
+
+/* ---- weapons (4.6; B12). Equipping never needs a step; a merchant or loot calls these. */
+void combat_equip_melee(Actor *a, int slot, const Moveset *m);  /* slot 0/1; NULL empties slot 1 */
+void combat_equip_gun(Actor *a, const GunDef *g);               /* full magazine; NULL = no gun */
+int  combat_charge_level(const Actor *a);   /* heavy charge: level 0..charge_levels (linear: 0 or 1 = full) */
+void combat_set_mods(Actor *a, const ActorMods *m);
+
+/* ---- status effects (status.h; B12). Returns 1 if the status was added or changed. */
+int  combat_apply_status(Combat *c, int actor, StatusId id, int src);
+int  combat_status_left(const Actor *a, StatusId id);      /* own frames left, rounded up; 0 = not active */
+int  combat_status_stacks(const Actor *a, StatusId id);
+int  combat_status_flags(const Actor *a);                  /* SF_* of everything running */
+void combat_clear_status(Actor *a, StatusId id);
 
 #endif

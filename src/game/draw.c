@@ -8,6 +8,7 @@
 #include <string.h>
 #include "gfx.h"
 #include "game/draw.h"
+#include "combat/weapons.h"
 
 #define ZOOM       1.45f
 #define PITCH_DEG  30.0f
@@ -319,6 +320,17 @@ static void draw_world_hud(const Game *g) {
             if (p->alive && dx * dx + dy * dy < 40 * 40) gfx_text_c(sx, sy - 22, "[] FINISH", C_WHITE, 1);
         }
         if (a->od_active) gfx_glow(sx, sy + 20, 26, col_a(C_NEON_CYAN, 90));
+        for (int k = 0; k < CB_MAX_STATUS; k++) {   /* B12: first running status over the bars */
+            const StatusDef *d = status_def((StatusId)a->st[k].id);
+            if (d) { gfx_text_c(sx, sy - 12, d->name, C_RED, 1); break; }
+        }
+    }
+    if (p->alive && p->act == ACT_HEAVY && combat_charge_level(p) > 0 && p->moves->charge_levels > 0) {
+        char lv[8];   /* B12: hammer charge level over the player */
+        float sx, sy;
+        gfx_project(p->x, p->y, BODY_TALL + HEAD + 8, &sx, &sy);
+        snprintf(lv, sizeof(lv), "LV %d", combat_charge_level(p));
+        gfx_text_c(sx, sy - 10, lv, C_YELLOW, 1);
     }
     if (p->lock >= 0 && p->alive) {
         const Actor *t = &g->cb.a[p->lock];
@@ -368,8 +380,8 @@ static void draw_hud(const Game *g, const DrawStats *st) {
     const Actor *p = &g->cb.a[g->player];
     char s[96];
     /* top left panel, after the concept art: HP, RAM, OVERDRIVE */
-    gfx_grad(4, 4, 150, 62, RGBA(10, 12, 30, 200), RGBA(10, 12, 30, 120));
-    gfx_rect(4, 4, 2, 62, C_NEON_PINK);
+    gfx_grad(4, 4, 160, 84, RGBA(10, 12, 30, 200), RGBA(10, 12, 30, 120));
+    gfx_rect(4, 4, 2, 84, C_NEON_PINK);
     gfx_text(10, 8, "HP", C_HP, 1);
     bar(32, 8, 116, 7, (float)p->hp / (float)p->hp_max, C_HP);
     gfx_text(10, 20, "RAM", C_RAM, 1);
@@ -390,6 +402,26 @@ static void draw_hud(const Game *g, const DrawStats *st) {
             for (int k = 0; k < p->gun->mag; k++)
                 gfx_rect(32 + (float)k * 7, 55, 5, 5, k < p->ammo ? C_YELLOW : col_a(C_YELLOW, 45));
         }
+    }
+
+    /* B12: melee slots (active bright, blinking while switching; down switches) and the gun on circle */
+    const char *m0 = weapon_melee_name(p->melee[p->melee_slot]);
+    int blink = p->act == ACT_SWITCH && (g->frame / 3) % 2;
+    gfx_text(10, 66, m0, blink ? col_a(C_WHITE, 90) : C_WHITE, 1);
+    if (p->melee[1 - p->melee_slot]) {
+        snprintf(s, sizeof(s), "/ %s", weapon_melee_name(p->melee[1 - p->melee_slot]));
+        gfx_text(16 + (float)gfx_text_w(m0, 1), 66, s, RGBA(150, 150, 180, 200), 1);
+    }
+    if (p->gun) { snprintf(s, sizeof(s), "O %s", weapon_gun_name(p->gun)); gfx_text(10, 77, s, C_YELLOW, 1); }
+    /* B12: the player's statuses under the panel */
+    float sx0 = 8;
+    for (int k = 0; k < CB_MAX_STATUS; k++) {
+        const StatusDef *d = status_def((StatusId)p->st[k].id);
+        if (!d) continue;
+        if (p->st[k].stacks > 1) snprintf(s, sizeof(s), "%s x%d", d->name, p->st[k].stacks);
+        else snprintf(s, sizeof(s), "%s %d", d->name, combat_status_left(p, (StatusId)d->id));
+        gfx_text(sx0, 92, s, C_RED, 1);
+        sx0 += (float)gfx_text_w(s, 1) + 8;
     }
 
     snprintf(s, sizeof(s), "WAVE %d", g->wave);
@@ -421,7 +453,7 @@ static void draw_hud(const Game *g, const DrawStats *st) {
         gfx_rect(0, 0, SCR_W, SCR_H, RGBA(0, 0, 10, 160));
         gfx_text_c(SCR_W / 2, 70, "PAUSE", C_NEON_CYAN, 3);
         gfx_text_c(SCR_W / 2, 110, "[] LIGHT ATTACK   /\\ HEAVY (HOLD TO CHARGE)", C_WHITE, 1);
-        gfx_text_c(SCR_W / 2, 124, "X DASH   O SHOOT   L GUARD / PARRY", C_WHITE, 1);
+        gfx_text_c(SCR_W / 2, 124, "X DASH   O SHOOT   L GUARD / PARRY   DOWN SWITCH", C_WHITE, 1);
         gfx_text_c(SCR_W / 2, 138, "R LOCK-ON   L+R OVERDRIVE", C_WHITE, 1);
         gfx_text_c(SCR_W / 2, 152, "[] ON A STAGGERED ENEMY: FINISHER", C_WHITE, 1);
         gfx_text_c(SCR_W / 2, 180, "START: CONTINUE", C_NEON_PINK, 1);

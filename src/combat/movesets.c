@@ -19,6 +19,7 @@ const Moveset g_katana = {
         [ACT_FINISHER]    = FINISHER_DEF,
     },
     .light_cancel = 4,
+    .charge_max = 40, .charge_dmg = 38, .charge_poise = 48,   /* 4.1: grows smoothly over 40 frames */
 };
 
 const Moveset g_punk_knife = {
@@ -34,8 +35,31 @@ const Moveset g_punk_knife = {
 /* 4.4 pistol:     startup rec dmg poise crit speed range radius mag reload idle assist weave knock */
 /* Gunslinger (spec 11, V13): 30 frames of laser, then 3 shots 8 frames apart; slower bullets than the player's */
 /*                               st  rec dmg poise crit speed  range   rad  mag rld idle assist  weave knock aim burst gap */
-const GunDef g_jackal_pistol = { 3,  24, 5,  4,    0,   5.0f, 300.0f, 3.0f, 3,  60,  90, 180.0f, 0,    2.0f, 30, 3,    8 };
+const GunDef g_jackal_pistol = { 3,  24, 5,  4,    0,   5.0f, 300.0f, 3.0f, 3,  60,  90, 180.0f, 0,    2.0f, 30, 3,    8, 1, 0 };
 /* guard drone (spec 11, V16): laser, one shot; the AI pulls the trigger every 90 frames */
 /*                          st  rec dmg poise crit speed  range   rad  mag rld idle assist  weave knock aim burst gap */
-const GunDef g_drone_gun = { 3,  20, 6,  0,    0,   5.0f, 300.0f, 3.0f, 99, 60, 600, 180.0f, 0,    2.0f, 30, 1,    0 };
-const GunDef g_pistol = { 3,     10, 6,  4,    10,  7.0f, 260.0f, 3.0f, 12, 45,    90,  15.0f, 24, 2.0f, 0, 1, 0 };
+const GunDef g_drone_gun = { 3,  20, 6,  0,    0,   5.0f, 300.0f, 3.0f, 99, 60, 600, 180.0f, 0,    2.0f, 30, 1,    0, 1, 0 };
+const GunDef g_pistol = { 3,     10, 6,  4,    10,  7.0f, 260.0f, 3.0f, 12, 45,    90,  15.0f, 24, 2.0f, 0, 1, 0, 1, 0 };
+
+/* B12 mono hammer (V35-V37): slow and committing, but it does not flinch. Two-hit light chain,
+ * super armor on both heavies, the heavy charges in 3 levels (20 / 40 / 60 frames) and at level 3
+ * becomes a slam all around (64 E, 360 degrees).
+ *                         startup active recovery damage poise hitstop step  range arc  flags          cancel knock */
+const Moveset g_mono_hammer = {
+    .act = {
+        [ACT_LIGHT1]      = { 10, 4, 20, 18, 18, 5, 4,  38, 150, 0,             1,  8 },
+        [ACT_LIGHT2]      = { 12, 4, 26, 22, 24, 6, 6,  40, 180, 0,             1,  14 },
+        [ACT_HEAVY]       = { 22, 6, 30, 30, 45, 8, 4,  44, 140, AF_SUPERARMOR, 12, 20 },
+        [ACT_HEAVY_COMBO] = { 16, 6, 30, 34, 50, 8, 6,  44, 160, AF_SUPERARMOR, 12, 20 },
+        [ACT_DASH_ATTACK] = { 6,  5, 22, 16, 20, 6, 16, 36, 120, 0,             8,  12 },
+        [ACT_DASH]        = DASH_DEF,
+        [ACT_FINISHER]    = FINISHER_DEF,
+    },
+    .light_cancel = 8,
+    .charge_max = 60, .charge_levels = 3, .charge_dmg = 60, .charge_poise = 90,
+    .charge_range = 64.0f, .charge_arc = 360.0f,
+};
+
+/* B12 shotgun (V38, V39): 6 pellets over 30 degrees, short range, much poise up close.
+ *                         st rec dmg poise crit speed range   rad   mag rld  idle assist weave knock aim burst gap pellets spread */
+const GunDef g_shotgun = { 5, 24, 4,  7,    0,   8.0f, 110.0f, 2.0f, 4,  75,  120, 20.0f, 24,   1.0f, 0,  1,    0,  6,      30.0f };

@@ -66,8 +66,8 @@ Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Zie
 
 ## Phase 2 – Prototyp "Run" (6–8 Wochen)
 
-- [ ] Waffenwechsel, 2. Nahkampf- und 2. Fernkampfwaffe (andere Spielweise, nicht nur andere Werte)
-- [ ] Gemeinsames Fähigkeitssystem vollständig datengetrieben (Waffe, Fähigkeit, Statuseffekt als Daten)
+- [x] Waffenwechsel, 2. Nahkampf- und 2. Fernkampfwaffe (andere Spielweise, nicht nur andere Werte) (B12; Vorschläge V34–V45 warten auf Freigabe)
+- [x] Gemeinsames Fähigkeitssystem vollständig datengetrieben (Waffe, Fähigkeit, Statuseffekt als Daten) (B12; Vorschläge V34–V45 warten auf Freigabe)
 - [ ] Erfahrungspunkte, Levelaufstieg mit 3 zufälligen Upgrades (8–12 Upgrades im Pool)
 - [ ] Loot, Credits, ein einfacher Händler
 - [ ] Cyberware: 3 Slots, Kapazität, 6 Implantate

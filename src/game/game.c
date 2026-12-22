@@ -3,6 +3,7 @@
 #include <string.h>
 #include "audio/synth.h"
 #include "game/game.h"
+#include "combat/weapons.h"
 
 #define PLAYER_HP      100
 #define PLAYER_POISE   60
@@ -77,6 +78,16 @@ static void start_wave(Game *g, int wave) {
     }
 }
 
+/* B12 debug loadout: kept across runs until a merchant / loot hands weapons out */
+static const WeaponId k_dbg_melee2[2] = { WPN_NONE, WPN_MONO_HAMMER };
+static const WeaponId k_dbg_gun[2] = { WPN_PISTOL, WPN_SHOTGUN };
+static void apply_loadout(Game *g) {
+    Actor *p = &g->cb.a[g->player];
+    if (k_dbg_melee2[g->dbg.melee2] == WPN_NONE) combat_equip_melee(p, 1, 0);
+    else weapon_equip(p, k_dbg_melee2[g->dbg.melee2], 1);
+    if (p->gun != weapon_get(k_dbg_gun[g->dbg.gun])->gun) weapon_equip(p, k_dbg_gun[g->dbg.gun], 0);
+}
+
 static void new_run(Game *g) {
     combat_init(&g->cb);
     g->player = combat_add(&g->cb, &g_katana, 0, PLAYER_HP, PLAYER_POISE, 0, 0);
@@ -84,6 +95,7 @@ static void new_run(Game *g) {
     p->is_player = 1;
     p->stagger_frames = PLAYER_STAGGER;
     combat_give_gun(&g->cb, g->player, &g_pistol);   /* 4.4: the pistol is always on circle */
+    apply_loadout(g);
     ai_init(&g->ai, g->player);
     g->ai.bound = ARENA_HALF;
     g->kills = 0;
@@ -163,6 +175,7 @@ void game_feedback(Game *g, const CombatEvent *e) {
     case EV_GUARD_BREAK:    banner(g, e->dst == g->player ? "GUARD BROKEN" : "GUARD BREAK"); break;
     case EV_OVERDRIVE_ON:   banner(g, e->src == g->player ? "OVERDRIVE" : "ENEMY OVERDRIVE"); break;
     case EV_DEATH:          if (e->dst != g->player) g->kills++; break;
+    case EV_STATUS_DMG:     if (e->dst >= 0 && e->dst < CB_MAX_ACTORS) g->flash[e->dst] = 1; break;
     default: break;
     }
 }
@@ -211,6 +224,9 @@ static Item item(Game *g, int i) {
     case DBG_REACT:         return (Item){ "PUNK REACTION", &t->punk_react, 0, 40, 2 };
     case DBG_TOKENS:        return (Item){ "MELEE TOKENS", &t->melee_tokens, 1, 4, 1 };
     case DBG_SPAWN:         return (Item){ "SPAWN ENEMY (X)", &g->dbg.spawn, 0, 3, 1 };
+    case DBG_MELEE2:        return (Item){ "2ND MELEE", &g->dbg.melee2, 0, 1, 1 };
+    case DBG_GUN:           return (Item){ "GUN", &g->dbg.gun, 0, 1, 1 };
+    case DBG_STATUS:        return (Item){ "STATUS ON LOCK (X)", &g->dbg.status, 0, ST_COUNT - 2, 1 };
     default:                return (Item){ "RESET VALUES (X)", 0, 0, 0, 0 };
     }
 }
@@ -223,6 +239,9 @@ void game_menu_line(int i, const Game *g, char *out, int n) {
     else if (i == DBG_SPEED) snprintf(v, sizeof(v), "1/%d", 1 << *it.v);
     else if (i == DBG_WALK) snprintf(v, sizeof(v), "%d.%d", *it.v / 10, *it.v % 10);
     else if (i == DBG_SPAWN) snprintf(v, sizeof(v), "%s", k_spawn_name[*it.v]);
+    else if (i == DBG_MELEE2) snprintf(v, sizeof(v), "%s", *it.v ? weapon_get(k_dbg_melee2[*it.v])->name : "NONE");
+    else if (i == DBG_GUN) snprintf(v, sizeof(v), "%s", weapon_get(k_dbg_gun[*it.v])->name);
+    else if (i == DBG_STATUS) snprintf(v, sizeof(v), "%s", g_status[*it.v + 1].name);
     else snprintf(v, sizeof(v), "%d", *it.v);
     snprintf(out, (size_t)n, "%-18s %s", it.name, v);
 }
@@ -243,6 +262,11 @@ static void menu(Game *g, unsigned pressed) {
         combat_tuning_reset();
     }
     if (d->sel == DBG_SPAWN && (pressed & PAD_CROSS)) game_debug_spawn(g, k_spawn_kind[d->spawn]);
+    if ((d->sel == DBG_MELEE2 || d->sel == DBG_GUN) && (pressed & (PAD_LEFT | PAD_RIGHT))) apply_loadout(g);
+    if (d->sel == DBG_STATUS && (pressed & PAD_CROSS)) {   /* on the lock target, without one on the player */
+        int t = g->cb.a[g->player].lock;
+        combat_apply_status(&g->cb, t >= 0 ? t : g->player, (StatusId)(d->status + 1), g->player);
+    }
 }
 
 static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly);
