@@ -123,7 +123,23 @@ wertvoll.
 | Spielt weiter | ja |
 | Nicht benutzt | RAM (noch ohne Funktion), Schießen (noch nicht eingebaut) – beides Phase 1b |
 
-Zahlen aus `log.txt`: noch nicht ausgewertet.
+Zahlen aus `log.txt` (`docs/hw/b5_playtest_t1_log.txt`):
+
+| Minute | Angriffe erreicht | pariert | geblockt | ausgewichen | getroffen | Kills | Tode |
+|---|---|---|---|---|---|---|---|
+| 1 | 16 | 1 (6 %) | 0 | 0 | 15 | 10 | 1 |
+| 2 | 12 | 1 (8 %) | 0 | 0 | 11 | 8 | 1 |
+| 3 | 20 | 2 (10 %) | 0 | 0 | 18 | 12 | 1 |
+| 4 | 23 | 1 (4 %) | 1 | 0 | 21 | 10 | 2 |
+
+- Spielzeit 4:03, erste Parade bei **0:27**, alle 5 Paraden perfekt, beste Welle 4, 40 Kills,
+  5 Tode, 13 Finisher, 13 Overdrives. Debug-Menü in Minute 3 geöffnet (`DEBUG USED`).
+- **P1 nicht beurteilbar**: Minute 5 wurde nicht erreicht. Erste Parade vor 3:00 wäre erfüllt.
+- Auffällig: Fast jeder Angriff, der ankommt, trifft (15 von 16 in Minute 1); L wird selten vor
+  einem Angriff gedrückt, Dash zum Ausweichen gar nicht. Gespielt wird offensiv: viele Kills,
+  Finisher und Overdrives. Das passt zu "Parade nicht leicht" und "stirbt in späteren Wellen".
+- Danach liefen zwei kurze Runden als T2 (0:52, mit Debug-Menü) und T3 (1:16). Laut Bogen gab es
+  nur einen Tester; beide zählen nicht.
 
 Hinweise für später (als Vorschläge in der Roadmap, nichts davon ist entschieden):
 - Angriffe an der Animation lesbar machen, nicht nur am Aufblitzen.

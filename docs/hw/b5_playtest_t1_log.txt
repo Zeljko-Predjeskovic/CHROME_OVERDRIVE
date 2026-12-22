@@ -1,0 +1,173 @@
+CHROME log  build 5  frame 30604  dropped 0
+0 I boot: clock reported 333 MHz; timed loop 90807 us = about 333 MHz (90900 us = 333 on the PSP-3000)
+0 I memory budget ok
+0 I   ok heap: need 24576 KB, have 46080 KB
+0 I   ok outside heap: need 1024 KB, have 4096 KB
+0 I combat bench 16 actors 3600 frames: avg 37.87 us, worst 94 us, hash 2b77be96, alive 16
+0 I arena gfx lists: 768 of 768 KB
+0 I audio: synth on channel 0, 12 voices
+600 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 1
+600 I   cost: update avg 53 us worst 739, draw avg 604 us worst 2173, GE wait avg 259 us, list peak 19 KB, dropped 0
+600 I   sound: 13 effects played, 0 dropped (queue full)
+1200 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 2
+1200 I   cost: update avg 50 us worst 236, draw avg 523 us worst 2649, GE wait avg 323 us, list peak 19 KB, dropped 0
+1200 I   sound: 19 effects played, 0 dropped (queue full)
+1800 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 2
+1800 I   cost: update avg 60 us worst 2165, draw avg 742 us worst 3010, GE wait avg 172 us, list peak 19 KB, dropped 0
+1800 I   sound: 34 effects played, 0 dropped (queue full)
+2400 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 3
+2400 I   cost: update avg 55 us worst 731, draw avg 686 us worst 2440, GE wait avg 308 us, list peak 22 KB, dropped 0
+2400 I   sound: 50 effects played, 0 dropped (queue full)
+3000 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 3
+3000 I   cost: update avg 62 us worst 763, draw avg 946 us worst 2256, GE wait avg 100 us, list peak 24 KB, dropped 0
+3000 I   sound: 56 effects played, 0 dropped (queue full)
+3600 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 2
+3600 I   cost: update avg 53 us worst 2156, draw avg 541 us worst 2107, GE wait avg 343 us, list peak 24 KB, dropped 0
+3600 I   sound: 77 effects played, 0 dropped (queue full)
+3600 I T1 min 1: attacks 16, parried 6% (1, perfect 1), blocked 0, dodged 0, hit 15, kills 10, deaths 1
+4200 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 2
+4200 I   cost: update avg 59 us worst 777, draw avg 838 us worst 1976, GE wait avg 195 us, list peak 24 KB, dropped 0
+4200 I   sound: 78 effects played, 0 dropped (queue full)
+4800 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 2
+4800 I   cost: update avg 61 us worst 1170, draw avg 826 us worst 2196, GE wait avg 137 us, list peak 24 KB, dropped 0
+4800 I   sound: 89 effects played, 0 dropped (queue full)
+5400 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 2
+5400 I   cost: update avg 51 us worst 131, draw avg 633 us worst 3025, GE wait avg 284 us, list peak 24 KB, dropped 0
+5400 I   sound: 103 effects played, 0 dropped (queue full)
+6000 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 3
+6000 I   cost: update avg 58 us worst 758, draw avg 766 us worst 2517, GE wait avg 253 us, list peak 24 KB, dropped 0
+6000 I   sound: 119 effects played, 0 dropped (queue full)
+6600 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 3
+6600 I   cost: update avg 57 us worst 235, draw avg 736 us worst 4206, GE wait avg 191 us, list peak 24 KB, dropped 0
+6600 I   sound: 134 effects played, 0 dropped (queue full)
+7200 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 3
+7200 I   cost: update avg 50 us worst 705, draw avg 414 us worst 1567, GE wait avg 454 us, list peak 24 KB, dropped 0
+7200 I   sound: 139 effects played, 0 dropped (queue full)
+7200 I T1 min 2: attacks 12, parried 8% (1, perfect 1), blocked 0, dodged 0, hit 11, kills 8, deaths 1
+7800 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 1
+7800 I   cost: update avg 48 us worst 225, draw avg 490 us worst 1435, GE wait avg 424 us, list peak 24 KB, dropped 0
+7800 I   sound: 154 effects played, 0 dropped (queue full)
+8400 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 2
+8400 I   cost: update avg 56 us worst 789, draw avg 716 us worst 2827, GE wait avg 234 us, list peak 24 KB, dropped 0
+8400 I   sound: 171 effects played, 0 dropped (queue full)
+9000 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 3
+9000 I   cost: update avg 58 us worst 804, draw avg 765 us worst 2548, GE wait avg 235 us, list peak 24 KB, dropped 0
+9000 I   sound: 193 effects played, 0 dropped (queue full)
+9600 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 4
+9600 I   cost: update avg 58 us worst 775, draw avg 636 us worst 1799, GE wait avg 284 us, list peak 24 KB, dropped 0
+9600 I   sound: 203 effects played, 0 dropped (queue full)
+10200 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 1, debug menu
+10200 I   cost: update avg 56 us worst 238, draw avg 886 us worst 3744, GE wait avg 165 us, list peak 26 KB, dropped 0
+10200 I   sound: 212 effects played, 0 dropped (queue full)
+10800 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 1, debug menu
+10800 I   cost: update avg 4 us worst 67, draw avg 1062 us worst 1989, GE wait avg 45 us, list peak 30 KB, dropped 0
+10800 I   sound: 212 effects played, 0 dropped (queue full)
+11400 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 1, debug menu
+11400 I   cost: update avg 4 us worst 65, draw avg 1038 us worst 1645, GE wait avg 28 us, list peak 30 KB, dropped 0
+11400 I   sound: 212 effects played, 0 dropped (queue full)
+12000 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 1, debug menu
+12000 I   cost: update avg 3 us worst 5, draw avg 1038 us worst 1643, GE wait avg 28 us, list peak 30 KB, dropped 0
+12000 I   sound: 212 effects played, 0 dropped (queue full)
+12600 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 1, debug menu
+12600 I   cost: update avg 4 us worst 64, draw avg 1039 us worst 1641, GE wait avg 28 us, list peak 30 KB, dropped 0
+12600 I   sound: 212 effects played, 0 dropped (queue full)
+13200 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 1
+13200 I   cost: update avg 13 us worst 120, draw avg 963 us worst 1712, GE wait avg 68 us, list peak 30 KB, dropped 0
+13200 I   sound: 214 effects played, 0 dropped (queue full)
+13705 I T1 min 3: attacks 20, parried 10% (2, perfect 2), blocked 0, dodged 0, hit 18, kills 12, deaths 1
+13800 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 1
+13800 I   cost: update avg 56 us worst 1173, draw avg 737 us worst 2855, GE wait avg 205 us, list peak 30 KB, dropped 0
+13800 I   sound: 232 effects played, 0 dropped (queue full)
+14400 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 1, paused
+14400 I   cost: update avg 17 us worst 119, draw avg 550 us worst 1491, GE wait avg 548 us, list peak 30 KB, dropped 0
+14400 I   sound: 238 effects played, 0 dropped (queue full)
+15000 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 1, paused
+15000 I   cost: update avg 2 us worst 165, draw avg 497 us worst 1200, GE wait avg 621 us, list peak 30 KB, dropped 0
+15000 I   sound: 238 effects played, 0 dropped (queue full)
+15600 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 1, paused
+15600 I   cost: update avg 2 us worst 66, draw avg 497 us worst 1207, GE wait avg 621 us, list peak 30 KB, dropped 0
+15600 I   sound: 238 effects played, 0 dropped (queue full)
+16200 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 1, paused
+16200 I   cost: update avg 2 us worst 3, draw avg 497 us worst 1198, GE wait avg 623 us, list peak 30 KB, dropped 0
+16200 I   sound: 238 effects played, 0 dropped (queue full)
+16800 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 1, paused
+16800 I   cost: update avg 2 us worst 64, draw avg 496 us worst 1209, GE wait avg 621 us, list peak 30 KB, dropped 0
+16800 I   sound: 238 effects played, 0 dropped (queue full)
+17400 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 1, paused
+17400 I   cost: update avg 2 us worst 4, draw avg 497 us worst 1210, GE wait avg 621 us, list peak 30 KB, dropped 0
+17400 I   sound: 238 effects played, 0 dropped (queue full)
+18000 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 1, paused
+18000 I   cost: update avg 2 us worst 173, draw avg 496 us worst 1199, GE wait avg 623 us, list peak 30 KB, dropped 0
+18000 I   sound: 238 effects played, 0 dropped (queue full)
+18600 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 2
+18600 I   cost: update avg 20 us worst 117, draw avg 475 us worst 2382, GE wait avg 531 us, list peak 30 KB, dropped 0
+18600 I   sound: 244 effects played, 0 dropped (queue full)
+19200 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 2
+19200 I   cost: update avg 60 us worst 2057, draw avg 813 us worst 2842, GE wait avg 145 us, list peak 30 KB, dropped 0
+19200 I   sound: 257 effects played, 0 dropped (queue full)
+19800 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 1
+19800 I   cost: update avg 51 us worst 824, draw avg 525 us worst 1650, GE wait avg 383 us, list peak 30 KB, dropped 0
+19800 I   sound: 268 effects played, 0 dropped (queue full)
+20400 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 1
+20400 I   cost: update avg 51 us worst 740, draw avg 505 us worst 2602, GE wait avg 354 us, list peak 30 KB, dropped 0
+20400 I   sound: 283 effects played, 0 dropped (queue full)
+21000 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 2
+21000 I   cost: update avg 52 us worst 239, draw avg 668 us worst 2273, GE wait avg 269 us, list peak 30 KB, dropped 0
+21000 I   sound: 296 effects played, 0 dropped (queue full)
+21600 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 2
+21600 I   cost: update avg 56 us worst 771, draw avg 666 us worst 2401, GE wait avg 276 us, list peak 30 KB, dropped 0
+21600 I   sound: 313 effects played, 0 dropped (queue full)
+21671 I T1 min 4: attacks 23, parried 4% (1, perfect 1), blocked 1, dodged 0, hit 21, kills 10, deaths 2
+21947 I T1 min 5: attacks 0, parried 0% (0, perfect 0), blocked 0, dodged 0, hit 0, kills 0, deaths 0
+21947 I T1 total 4:03, first parry 0:27, perfect 0:27, best wave 4, kills 40, deaths 5, fin 13, OD 13, min 5 parried -, DEBUG USED
+22200 I 600 frames: 59.8 fps, 1 missed vblanks, longest 2 vblanks, wave 1
+22200 I   cost: update avg 38 us worst 779, draw avg 610 us worst 1585, GE wait avg 362 us, list peak 30 KB, dropped 0
+22200 I   sound: 313 effects played, 0 dropped (queue full)
+22800 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 1
+22800 I   cost: update avg 53 us worst 755, draw avg 582 us worst 1293, GE wait avg 273 us, list peak 30 KB, dropped 0
+22800 I   sound: 322 effects played, 0 dropped (queue full)
+23400 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 2
+23400 I   cost: update avg 53 us worst 716, draw avg 631 us worst 2333, GE wait avg 317 us, list peak 30 KB, dropped 0
+23400 I   sound: 335 effects played, 0 dropped (queue full)
+24000 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 2
+24000 I   cost: update avg 54 us worst 698, draw avg 618 us worst 2094, GE wait avg 275 us, list peak 30 KB, dropped 0
+24000 I   sound: 346 effects played, 0 dropped (queue full)
+24600 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 3
+24600 I   cost: update avg 52 us worst 758, draw avg 558 us worst 2177, GE wait avg 248 us, list peak 30 KB, dropped 0
+24600 I   sound: 355 effects played, 0 dropped (queue full)
+25200 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 3, debug menu
+25200 I   cost: update avg 53 us worst 127, draw avg 872 us worst 2992, GE wait avg 220 us, list peak 30 KB, dropped 0
+25200 I   sound: 364 effects played, 0 dropped (queue full)
+25693 I T2 min 1: attacks 11, parried 0% (0, perfect 0), blocked 3, dodged 0, hit 8, kills 9, deaths 0
+25693 I T2 total 0:52, first parry -, perfect -, best wave 3, kills 9, deaths 0, fin 4, OD 2, min 5 parried -, DEBUG USED
+25800 I 600 frames: 59.8 fps, 1 missed vblanks, longest 2 vblanks, wave 1
+25800 I   cost: update avg 4 us worst 66, draw avg 814 us worst 1631, GE wait avg 289 us, list peak 30 KB, dropped 0
+25800 I   sound: 364 effects played, 0 dropped (queue full)
+26400 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 1
+26400 I   cost: update avg 51 us worst 232, draw avg 543 us worst 2154, GE wait avg 321 us, list peak 30 KB, dropped 0
+26400 I   sound: 378 effects played, 0 dropped (queue full)
+27000 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 2
+27000 I   cost: update avg 56 us worst 795, draw avg 703 us worst 3336, GE wait avg 240 us, list peak 30 KB, dropped 0
+27000 I   sound: 399 effects played, 0 dropped (queue full)
+27600 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 3
+27600 I   cost: update avg 58 us worst 720, draw avg 844 us worst 2056, GE wait avg 182 us, list peak 30 KB, dropped 0
+27600 I   sound: 409 effects played, 0 dropped (queue full)
+28200 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 3
+28200 I   cost: update avg 58 us worst 762, draw avg 619 us worst 2182, GE wait avg 251 us, list peak 30 KB, dropped 0
+28200 I   sound: 425 effects played, 0 dropped (queue full)
+28800 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 4
+28800 I   cost: update avg 64 us worst 1231, draw avg 917 us worst 2457, GE wait avg 187 us, list peak 30 KB, dropped 0
+28800 I   sound: 436 effects played, 0 dropped (queue full)
+29395 I T3 min 1: attacks 11, parried 0% (0, perfect 0), blocked 2, dodged 0, hit 9, kills 14, deaths 0
+29400 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 4
+29400 I   cost: update avg 66 us worst 779, draw avg 913 us worst 2271, GE wait avg 72 us, list peak 30 KB, dropped 0
+29400 I   sound: 448 effects played, 0 dropped (queue full)
+30000 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 4
+30000 I   cost: update avg 61 us worst 777, draw avg 668 us worst 1925, GE wait avg 245 us, list peak 30 KB, dropped 0
+30000 I   sound: 460 effects played, 0 dropped (queue full)
+30600 I 600 frames: 59.9 fps, 0 missed vblanks, longest 1 vblanks, wave 1, paused
+30600 I   cost: update avg 34 us worst 1351, draw avg 576 us worst 6927, GE wait avg 425 us, list peak 30 KB, dropped 0
+30600 I   sound: 469 effects played, 0 dropped (queue full)
+30604 I T3 min 2: attacks 6, parried 0% (0, perfect 0), blocked 3, dodged 0, hit 3, kills 4, deaths 1
+30604 I T3 total 1:16, first parry -, perfect -, best wave 4, kills 18, deaths 1, fin 3, OD 5, min 5 parried -
+30604 I exit
