@@ -102,3 +102,12 @@ TEST(sound_danger_once_when_an_unparryable_attack_starts) {
     game_update(&s_g, 0, 0, 128, 128);
     EXPECT(!has(SFX_DANGER));
 }
+
+TEST(sound_for_shot_and_player_reload) {
+    fresh();
+    int P = s_g.player, E = P == 0 ? 1 : 0;
+    ev(EV_SHOT, P, P, 11);           EXPECT(has(SFX_SHOT));
+    ev(EV_SHOT, E, E, 3);            EXPECT(has(SFX_SHOT));
+    ev(EV_RELOAD, P, P, 0);          EXPECT(has(SFX_RELOAD));
+    ev(EV_RELOAD, E, E, 0);          EXPECT(!has(SFX_RELOAD));   /* enemies reload quietly */
+}

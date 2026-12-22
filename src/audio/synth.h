@@ -24,6 +24,8 @@ enum {
     SFX_DEATH,
     SFX_DANGER,         /* red flash + tone: unparryable attack (COMBAT_SPEC 9) */
     SFX_WAVE_CLEAR,
+    SFX_SHOT,           /* pistol (4.4) */
+    SFX_RELOAD,
     SFX_COUNT
 };
 

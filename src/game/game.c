@@ -64,6 +64,7 @@ static void new_run(Game *g) {
     Actor *p = &g->cb.a[g->player];
     p->is_player = 1;
     p->stagger_frames = PLAYER_STAGGER;
+    combat_give_gun(&g->cb, g->player, &g_pistol);   /* 4.4: the pistol is always on circle */
     ai_init(&g->ai, g->player);
     g->kills = 0;
     memset(g->trail, 0, sizeof(g->trail));
@@ -109,7 +110,9 @@ static void feedback_sound(Game *g, const CombatEvent *e) {
     case EV_FINISHER:       sfx(g, SFX_FINISHER); sfx(g, SFX_FINISHER_LOW); break;
     case EV_OVERDRIVE_ON:   sfx(g, SFX_OD_ON); break;
     case EV_OVERDRIVE_OFF:  if (e->src == g->player) sfx(g, SFX_OD_OFF); break;
-    case EV_DEATH:          if (e->dst == g->player) sfx(g, SFX_DEATH); break;   /* an enemy dying: its hit already sounded */
+    case EV_DEATH:          if (e->dst == g->player) sfx(g, SFX_DEATH); break;
+    case EV_SHOT:           sfx(g, SFX_SHOT); break;
+    case EV_RELOAD:         if (e->src == g->player) sfx(g, SFX_RELOAD); break;   /* an enemy dying: its hit already sounded */
     default: break;
     }
 }

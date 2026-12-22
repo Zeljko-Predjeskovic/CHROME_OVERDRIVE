@@ -204,7 +204,7 @@ static void draw_hitboxes(const Game *g) {
 }
 
 static const char *k_act[ACT_COUNT] = { "IDLE", "L1", "L2", "L3", "HEAVY", "HVY+", "DASH-ATK", "DASH", "GUARD",
-                                        "WHIFF", "STAGGER", "RECOIL", "FINISH" };
+                                        "WHIFF", "STAGGER", "RECOIL", "FINISH", "SHOOT" };
 
 static int action_frames(const Actor *a) {
     if (a->act == ACT_STAGGER || a->act == ACT_RECOIL || a->act == ACT_GUARD_WHIFF) return a->act_len / FX_ONE;
@@ -296,12 +296,43 @@ static void draw_world_hud(const Game *g) {
     }
 }
 
+/* projectiles: a glowing streak, longer while the world is slowed (8.3) */
+static void draw_projectiles(const Game *g) {
+    float len = g->cb.world_time < FX_ONE ? 40.0f : 18.0f;
+    for (int k = 0; k < CB_MAX_PROJ; k++) {
+        const Projectile *p = &g->cb.p[k];
+        if (!p->alive) continue;
+        uint32_t c = p->owner == g->player ? C_YELLOW : C_RED;
+        gfx3d_line(p->x - p->dx * len, p->y - p->dy * len, p->x, p->y, 14, 2.0f, col_a(c, 200));
+    }
+}
+
+/* heads of the projectiles and the muzzle flash, in the 2D pass */
+static void draw_shots_2d(const Game *g) {
+    for (int k = 0; k < CB_MAX_PROJ; k++) {
+        const Projectile *p = &g->cb.p[k];
+        if (!p->alive) continue;
+        float sx, sy;
+        gfx_project(p->x, p->y, 14, &sx, &sy);
+        gfx_glow(sx, sy, 6, col_a(p->owner == g->player ? C_YELLOW : C_RED, 200));
+    }
+    for (int i = 0; i < g->cb.n; i++) {
+        const Actor *a = &g->cb.a[i];
+        if (!a->alive || a->act != ACT_SHOOT || !a->gun) continue;
+        int after = a->frame - a->gun->startup;   /* 1 = the frame the shot left */
+        if (after < 1 || after > 2) continue;
+        float sx, sy;
+        gfx_project(a->x + a->face_x * 12, a->y + a->face_y * 12, 14, &sx, &sy);
+        gfx_glow(sx, sy, after == 1 ? 12 : 7, col_a(C_WHITE, 230));
+    }
+}
+
 static void draw_hud(const Game *g, const DrawStats *st) {
     const Actor *p = &g->cb.a[g->player];
     char s[96];
     /* top left panel, after the concept art: HP, RAM, OVERDRIVE */
-    gfx_grad(4, 4, 150, 50, RGBA(10, 12, 30, 200), RGBA(10, 12, 30, 120));
-    gfx_rect(4, 4, 2, 50, C_NEON_PINK);
+    gfx_grad(4, 4, 150, 62, RGBA(10, 12, 30, 200), RGBA(10, 12, 30, 120));
+    gfx_rect(4, 4, 2, 62, C_NEON_PINK);
     gfx_text(10, 8, "HP", C_HP, 1);
     bar(32, 8, 116, 7, (float)p->hp / (float)p->hp_max, C_HP);
     gfx_text(10, 20, "RAM", C_RAM, 1);
@@ -312,6 +343,17 @@ static void draw_hud(const Game *g, const DrawStats *st) {
     gfx_rect(32 + 116 * 0.3f, 31, 1, 9, RGBA(255, 255, 255, 160));
     if (od >= 0.3f && !p->od_active && (g->frame / 20) % 2) gfx_text(112, 43, "L+R", C_OD, 1);
     for (int k = 0; k < 2; k++) gfx_rect(32 + (float)k * 12, 44, 9, 5, k < p->dash_charges ? C_WHITE : RGBA(255, 255, 255, 50));
+    if (p->gun) {   /* 4.4: rounds, or the reload running */
+        gfx_text(10, 54, "GUN", C_YELLOW, 1);
+        if (p->reload > 0) {
+            float done = 1.0f - (float)p->reload / (float)(p->gun->reload * FX_ONE);
+            bar(32, 55, 84, 5, done, C_YELLOW);
+            gfx_text(120, 54, "RLD", C_YELLOW, 1);
+        } else {
+            for (int k = 0; k < p->gun->mag; k++)
+                gfx_rect(32 + (float)k * 7, 55, 5, 5, k < p->ammo ? C_YELLOW : col_a(C_YELLOW, 45));
+        }
+    }
 
     snprintf(s, sizeof(s), "WAVE %d", g->wave);
     gfx_text(SCR_W - 6 - (float)gfx_text_w(s, 1), 8, s, C_NEON_PINK, 1);
@@ -325,7 +367,7 @@ static void draw_hud(const Game *g, const DrawStats *st) {
         gfx_text_c(SCR_W / 2, 36, g->banner, col_a(c, a), 2);
     }
     if (g->frame < 360 && g->state == GS_FIGHT)
-        gfx_text_c(SCR_W / 2, SCR_H - 16, "[] LIGHT  /\\ HEAVY  X DASH  L GUARD  R LOCK  L+R OVERDRIVE", RGBA(200, 200, 220, 200), 1);
+        gfx_text_c(SCR_W / 2, SCR_H - 16, "[] LIGHT  /\\ HEAVY  X DASH  O SHOOT  L GUARD  R LOCK  L+R OD", RGBA(200, 200, 220, 200), 1);
 
     if (g->red_edge > 0) {
         int a = g->red_edge * 6;
@@ -342,7 +384,7 @@ static void draw_hud(const Game *g, const DrawStats *st) {
         gfx_rect(0, 0, SCR_W, SCR_H, RGBA(0, 0, 10, 160));
         gfx_text_c(SCR_W / 2, 70, "PAUSE", C_NEON_CYAN, 3);
         gfx_text_c(SCR_W / 2, 110, "[] LIGHT ATTACK   /\\ HEAVY (HOLD TO CHARGE)", C_WHITE, 1);
-        gfx_text_c(SCR_W / 2, 124, "X DASH   O SHOOT (LATER)   L GUARD / PARRY", C_WHITE, 1);
+        gfx_text_c(SCR_W / 2, 124, "X DASH   O SHOOT   L GUARD / PARRY", C_WHITE, 1);
         gfx_text_c(SCR_W / 2, 138, "R LOCK-ON   L+R OVERDRIVE", C_WHITE, 1);
         gfx_text_c(SCR_W / 2, 152, "[] ON A STAGGERED ENEMY: FINISHER", C_WHITE, 1);
         gfx_text_c(SCR_W / 2, 180, "START: CONTINUE", C_NEON_PINK, 1);
@@ -395,6 +437,7 @@ void draw_frame(const Game *g, const DrawStats *st) {
     for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive) draw_body(g, i);
     for (int i = 0; i < g->cb.n; i++) draw_ghosts(g, i);
     for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive && g->cb.a[i].is_player) draw_action(g, i);
+    draw_projectiles(g);
     for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive && !g->cb.a[i].is_player) draw_action(g, i);   /* signals last */
     if (g->dbg.hitboxes) draw_hitboxes(g);
     gfx_end3d();
@@ -416,6 +459,7 @@ void draw_frame(const Game *g, const DrawStats *st) {
         gfx_glow(px, py, 30, col_a(C_NEON_CYAN, 120));
         gfx_additive(0);
     }
+    draw_shots_2d(g);
     draw_world_hud(g);
     if (g->dbg.info) draw_info(g);
     draw_hud(g, st);

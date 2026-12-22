@@ -28,6 +28,8 @@ const SfxDef g_sfx[SFX_COUNT] = {
     [SFX_DEATH]         = { W_NOISE,  2500,  40,   1.20f, 0.40f },
     [SFX_DANGER]        = { W_SQUARE, 1200,  1200, 0.18f, 0.22f },
     [SFX_WAVE_CLEAR]    = { W_SQUARE, 500,   1600, 0.35f, 0.20f },
+    [SFX_SHOT]          = { W_NOISE,  9000,  1800, 0.07f, 0.26f },
+    [SFX_RELOAD]        = { W_SQUARE, 900,   1300, 0.09f, 0.14f },
 };
 
 static float s_sin[TAB];

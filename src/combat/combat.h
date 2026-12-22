@@ -12,6 +12,7 @@
 #define FX(f) ((int32_t)((f) * FX_ONE))
 #define CB_MAX_ACTORS 16
 #define CB_MAX_EVENTS 64
+#define CB_MAX_PROJ 32
 #define CB_BUFFER_FRAMES 8
 #define CB_BODY_RADIUS 8.0f   /* bodies keep 16 E apart; a dash passes through (prototype rule) */         /* spec 3.2: a press waits this many frames */
 
@@ -25,7 +26,7 @@ typedef struct { uint16_t pressed, held; float mx, my; } Intent;
 /* ---- actions */
 typedef enum {
     ACT_IDLE, ACT_LIGHT1, ACT_LIGHT2, ACT_LIGHT3, ACT_HEAVY, ACT_HEAVY_COMBO, ACT_DASH_ATTACK,
-    ACT_DASH, ACT_GUARD, ACT_GUARD_WHIFF, ACT_STAGGER, ACT_RECOIL, ACT_FINISHER, ACT_COUNT
+    ACT_DASH, ACT_GUARD, ACT_GUARD_WHIFF, ACT_STAGGER, ACT_RECOIL, ACT_FINISHER, ACT_SHOOT, ACT_COUNT
 } ActionId;
 
 enum { AF_UNPARRYABLE = 1, AF_SUPERARMOR = 2 };
@@ -47,6 +48,18 @@ typedef struct {
     int16_t combo_open;     /* frames of recovery during which the next light continues the combo */
     int16_t light_cancel;   /* recovery frame from which the next light may start */
 } Moveset;
+
+/* a gun (4.4): separate from the moveset, on circle; anybody can carry one */
+typedef struct {
+    int16_t startup, recovery;          /* the shot leaves on frame startup + 1; next shot after both */
+    int16_t damage, poise, crit_pct;    /* crit x1.5 */
+    float speed, range, radius;         /* projectile, E per world frame */
+    int16_t mag, reload, idle_reload;   /* rounds; frames to reload; frames without a shot until it reloads */
+    float assist;                       /* degrees of aim help without lock-on */
+    int16_t weave;                      /* frames the light chain stays open after a woven shot */
+    float knock;
+} GunDef;
+extern const GunDef g_pistol;
 
 extern const Moveset g_katana;      /* player and Razor (spec 4.1) */
 extern const Moveset g_punk_knife;  /* Street Punk (spec 11) */
@@ -82,6 +95,12 @@ typedef struct {
     int finisher_target;
 
     int lock;                    /* lock-on target, -1 = none (4.5) */
+    const GunDef *gun;                   /* NULL: cannot shoot */
+    int ammo;
+    int32_t reload;                      /* fixed: frames left, 0 = ready */
+    int32_t since_shot;                  /* fixed: actor time since the last shot (idle reload) */
+    ActionId weave_next;                 /* light that continues the chain after a woven shot */
+    int32_t weave_left;                  /* fixed */
     int32_t hitstop;                     /* real frames left, fixed */
     int32_t time;                        /* this frame's time factor, fixed (spec 8.1) */
     uint8_t buf_age[8];                  /* per intent bit: frames since press, 0 = none */
@@ -110,8 +129,17 @@ void combat_tuning_reset(void);
 typedef enum {
     EV_HIT, EV_BLOCK, EV_PARRY, EV_PERFECT_PARRY, EV_DODGE, EV_PERFECT_DODGE, EV_STAGGER,
     EV_INTERRUPT, EV_FINISHER, EV_DEATH, EV_OVERDRIVE_ON, EV_OVERDRIVE_OFF, EV_GUARD_BREAK,
+    EV_SHOT, EV_RELOAD, EV_COUNT
 } CombatEventType;
 typedef struct { CombatEventType type; int src, dst, amount; } CombatEvent;
+
+typedef struct {
+    int alive, owner, team;
+    float x, y, dx, dy;                  /* position, unit direction */
+    float left;                          /* range left, E */
+    const GunDef *gun;
+    uint32_t passed;                     /* actors it already went through (dodged, invulnerable) */
+} Projectile;
 
 typedef struct {
     Actor a[CB_MAX_ACTORS];
@@ -120,7 +148,9 @@ typedef struct {
     int32_t world_time;                  /* fixed */
     CombatEvent ev[CB_MAX_EVENTS];       /* this step's events (for effects and sound) */
     int nev;
-    int ev_total[16];                    /* all events since combat_init, per type */
+    int ev_total[24];                    /* all events since combat_init, per type */
+    Projectile p[CB_MAX_PROJ];
+    uint32_t rng;                        /* crits; deterministic */
 } Combat;
 
 void combat_init(Combat *c);
@@ -128,7 +158,9 @@ void combat_init(Combat *c);
 int  combat_add(Combat *c, const Moveset *m, int team, int hp, int poise, float x, float y);
 void combat_step(Combat *c, const Intent *in);     /* in[i] for actor i */
 int  combat_count(const Combat *c, CombatEventType t);   /* events of a type since combat_init */
-int  combat_phase(const Actor *a);                 /* 0 startup, 1 active, 2 recovery, -1 not an attack */
+int  combat_phase(const Actor *a);
+void combat_give_gun(Combat *c, int i, const GunDef *gun);   /* full magazine */
+int  combat_projectiles(const Combat *c);          /* alive projectiles */                 /* 0 startup, 1 active, 2 recovery, -1 not an attack */
 /* R: lock the nearest enemy (4.5) or release the lock; returns the target or -1 */
 int combat_lock(Combat *c, int i);
 uint32_t combat_hash(const Combat *c);

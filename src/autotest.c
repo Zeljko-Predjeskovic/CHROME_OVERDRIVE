@@ -13,7 +13,7 @@ enum { OP_WAIT, OP_PRESS, OP_HOLD, OP_STICK, OP_BOT, OP_SHOT, OP_UNTIL, OP_SET, 
 /* conditions for OP_UNTIL / OP_CHECK */
 enum { C_LOCKED, C_PLAYER_ACTIVE, C_ENEMY_SIGNAL, C_PARRY_BANNER, C_OD_ACTIVE, C_STAGGER_NEAR,
        C_FINISHERS, C_KILLS, C_WAVE, C_DEAD, C_WAVE1_FRESH, C_PAUSED, C_NOT_PAUSED, C_PARRIES,
-       C_MENU_OPEN, C_MENU_FROZEN, C_DEBUG_VIEW, C_SLOW, C_DEBUG_OFF, C_SOUND_PLAYED, C_SOUND_NONE_DROPPED, C_TESTER };
+       C_MENU_OPEN, C_MENU_FROZEN, C_DEBUG_VIEW, C_SLOW, C_DEBUG_OFF, C_SOUND_PLAYED, C_SOUND_NONE_DROPPED, C_TESTER, C_SHOTS, C_AMMO };
 /* setters for OP_SET */
 enum { S_OD_FULL, S_PLAYER_FRAIL, S_PLAYER_TOUGH };
 
@@ -23,14 +23,18 @@ typedef struct { int op, a, b; const char *name; } Step;
 #define TAP(b) { OP_PRESS, (b), 0, 0 }, { OP_WAIT, 1, 0, 0 }
 static const Step k_script[] = {
     { OP_WAIT, 40, 0, 0 }, { OP_SHOT, 0, 0, "01_arena" },
+    TAP(PAD_CIRCLE), { OP_WAIT, 9, 0, 0 }, { OP_SHOT, 0, 0, "20_bullet_flight" },
     { OP_STICK, 128 + 90, 128 - 90, 0 }, { OP_HOLD, 0, 30, 0 }, { OP_SHOT, 0, 0, "02_walk" },
     { OP_PRESS, PAD_R, 0, 0 }, { OP_WAIT, 8, 0, 0 }, { OP_CHECK, C_LOCKED, 1, "r_locks_on" }, { OP_SHOT, 0, 0, "03_lock" },
+    TAP(PAD_CIRCLE), { OP_WAIT, 4, 0, 0 }, { OP_SHOT, 0, 0, "18_shot" },
+    { OP_CHECK, C_SHOTS, 2, "circle_shoots" }, { OP_CHECK, C_AMMO, 10, "two_rounds_used" },
     { OP_SET, S_PLAYER_TOUGH, 0, 0 },
     { OP_UNTIL, C_ENEMY_SIGNAL, 900, "enemy_signal" }, { OP_SHOT, 0, 0, "04_enemy_signal" },
     { OP_UNTIL, C_PLAYER_ACTIVE, 600, "player_swing" }, { OP_SHOT, 0, 0, "05_swing" },
     { OP_UNTIL, C_PARRY_BANNER, 2400, "parry" }, { OP_SHOT, 0, 0, "06_parry" },
     { OP_SET, S_OD_FULL, 0, 0 }, { OP_PRESS, PAD_L | PAD_R, 0, 0 }, { OP_WAIT, 12, 0, 0 },
     { OP_CHECK, C_OD_ACTIVE, 1, "l_plus_r_overdrive" }, { OP_SHOT, 0, 0, "07_overdrive" },
+    TAP(PAD_CIRCLE), { OP_WAIT, 10, 0, 0 }, { OP_SHOT, 0, 0, "19_od_shot" }, { OP_CHECK, C_SHOTS, 3, "shoots_in_overdrive" },
     { OP_UNTIL, C_STAGGER_NEAR, 2400, "stagger_near" }, { OP_SHOT, 0, 0, "08_finish_hint" },
     { OP_PRESS, SQ, 0, 0 }, { OP_WAIT, 10, 0, 0 }, { OP_SHOT, 0, 0, "09_finisher" },
     { OP_CHECK, C_FINISHERS, 1, "finisher_done" },
@@ -122,6 +126,8 @@ static int cond(int c, int arg) {
     case C_DEBUG_VIEW: return g_g->dbg.hitboxes && g_g->dbg.info;
     case C_SLOW: return g_g->dbg.slow == arg;
     case C_TESTER: return g_g->stats.tester == arg && g_g->paused && !g_g->dbg.open && g_g->wave == 1;
+    case C_SHOTS: return combat_count(&g_g->cb, EV_SHOT) >= arg;
+    case C_AMMO: return p->ammo == arg;
     case C_SOUND_PLAYED: return (int)audio_played() >= arg;
     case C_SOUND_NONE_DROPPED: return audio_dropped() == 0;
     case C_DEBUG_OFF: return !g_g->dbg.open && !g_g->dbg.hitboxes && !g_g->dbg.info && g_g->dbg.slow == 0;

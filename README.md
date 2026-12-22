@@ -72,6 +72,15 @@ deaths, first parry, finishers and Overdrives. `log.txt` gets a line per minute 
 tester. Select in the pause screen ends a tester (the log is saved at once) and starts the next one
 with a fresh run. Using the debug menu or slow motion marks the tester `DEBUG USED`.
 
+## Build 6: pistol (Phase 1b)
+
+○ shoots (COMBAT_SPEC 4.4): 12 rounds, reload 45 frames when empty or after 90 frames without a
+shot, aim at the lock target or up to 15° of aim help. Shooting cancels the recovery of a melee
+attack and keeps the light chain open (light → shot → light is light 2). Guard parries or blocks
+bullets from the front, a dash flies through them, and in Overdrive they crawl in world time with
+a long tracer. The HUD shows the rounds or the reload. Enemies can carry the same gun; Street Punks
+don't (the Gunslinger comes next).
+
 ## Test in PPSSPP
 
 ```bash

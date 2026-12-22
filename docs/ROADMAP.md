@@ -42,6 +42,8 @@ Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Zie
 - [x] Testspiel vorbereitet (B5): Spielstatistik pro Tester im Log, Anleitung und Beobachtungsbogen in `docs/PLAYTEST_1A.md`; P1 freigegeben
 - **Gate:** Testspiel auf der PSP mit 3 Personen. 2 von 3 wollen weiterspielen, ohne dass man sie
   fragt. Parieren ist nach 5 Minuten lernbar (P1: erste Parade vor 3:00 und in Minute 5 mindestens 33 % pariert, bei 2 von 3). 60 fps mit 3 Gegnern auf der PSP-3000.
+- **Entscheidung 2026-12-22:** Phase 1a ist nach deinem eigenen Testlauf für dich abgeschlossen ("passt
+  so"), Phase 1b beginnt. Nachzuholen: das Testspiel mit 3 neuen Personen (P1), sobald möglich.
 
 ### Hinweise aus dem Testspiel 1a (Vorschläge, nicht entschieden)
 
@@ -52,7 +54,7 @@ Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Zie
 
 ## Phase 1b – Prototyp "Werkzeugkasten" (4–5 Wochen)
 
-- [ ] Pistole, Schießen auch mitten in einer Combo
+- [x] Pistole, Schießen auch mitten in einer Combo (B6; Vorschläge V8–V11 in COMBAT_SPEC 16 warten auf Freigabe)
 - [ ] Overdrive mit Energie, Nachbilder, gegnerisches Overdrive mit Ankündigung
 - [ ] Ein Quickhack (Waffe blockieren) mit RAM und Upload-Zeit
 - [ ] Fernkampfgegner (Gunslinger), einfacher Roboter (Drohne), Elitegegner mit Overdrive

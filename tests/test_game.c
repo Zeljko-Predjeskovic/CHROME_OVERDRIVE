@@ -209,3 +209,17 @@ TEST(strong_player_wins_by_parrying) {
     }
     EXPECT(parries >= 10);
 }
+
+TEST(player_has_the_pistol_with_a_full_magazine) {
+    game_init(&s_g);
+    const Actor *p = &s_g.cb.a[s_g.player];
+    EXPECT(p->gun == &g_pistol);
+    EXPECT_EQ(p->ammo, 12);
+    for (int i = 0; i < s_g.cb.n; i++) if (i != s_g.player) EXPECT(s_g.cb.a[i].gun == 0);   /* punks: knives only */
+    game_update(&s_g, PAD_CIRCLE, PAD_CIRCLE, 128, 128);
+    idle(5);
+    EXPECT_EQ(s_g.cb.a[s_g.player].ammo, 11);
+    s_g.cb.a[s_g.player].hp = 0; s_g.cb.a[s_g.player].alive = 0;
+    idle(RESTART_FRAMES + 2);
+    EXPECT_EQ(s_g.cb.a[s_g.player].ammo, 12);
+}

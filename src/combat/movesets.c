@@ -30,3 +30,6 @@ const Moveset g_punk_knife = {
     },
     .light_cancel = 6,
 };
+
+/* 4.4 pistol:     startup rec dmg poise crit speed range radius mag reload idle assist weave knock */
+const GunDef g_pistol = { 3,     10, 6,  4,    10,  7.0f, 260.0f, 3.0f, 12, 45,    90,  15.0f, 24, 2.0f };

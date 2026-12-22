@@ -1,6 +1,6 @@
 # CHROME//OVERDRIVE – Combat-Spezifikation
 
-**Version 1.3** · 2026-12-22 · gehört zu GDD v0.3 · Status: **freigegeben** (F1–F6, V1–V7)
+**Version 1.4** · 2026-12-22 · gehört zu GDD v0.3 · Status: **freigegeben** (F1–F6, V1–V7); Abschnitt 16 (V8–V11) sind Vorschläge aus Build 6, noch nicht freigegeben
 
 Diese Spezifikation beschreibt den Kampf von Prototyp 1a und 1b so genau, dass er ohne Rückfragen
 umgesetzt und getestet werden kann. Alle Zahlen sind **Startwerte** zum Ausprobieren auf der PSP; sie
@@ -16,6 +16,7 @@ Markierungen wie im GDD: **[B]** bestätigt, **[V]** Vorschlag, **[F]** frühere
 | 1.1 | 2026-12-22 | Freigegeben. F1–F6 wie vorgeschlagen entschieden; Laufgeschwindigkeit ergänzt (1.8 E pro Frame) |
 | 1.2 | 2026-12-22 | Abschnitt 15 neu: Lücken, die der Graubox-Prototyp (B2) zeigte, mit den Vorschlägen, nach denen B2 gebaut ist. Freigegebene Regeln unverändert |
 | 1.3 | 2026-12-22 | V1–V7 freigegeben; V6 entschieden: der Guard folgt dem Stick, ohne Stick dem Lock-Ziel |
+| 1.4 | 2026-12-22 | Abschnitt 16 neu: Lücken bei der Pistole (Build 6), Vorschläge V8–V11. Freigegebene Regeln unverändert |
 
 ---
 
@@ -381,3 +382,20 @@ freigegeben [B]; alle haben Unit-Tests. Zahlen sind Startwerte für das Testspie
 | V5 | Treffer-Magnetismus: Wer zählt als "im Bogen"? | Gegner im Angriffsbogen bis 1,5 × Reichweite; Drehung höchstens 30° |
 | V6 | Mit Lock-on: Wohin zeigt der Guard? | Zur Stick-Richtung; ohne Stick-Eingabe zum Lock-Ziel. So pariert man auch Angriffe von der Seite |
 | V7 | Street Punk ohne Angriffs-Token | Hält 55–85 E Abstand und umkreist den Spieler; nach der Combo 50 % Dash nach hinten, dann 60–120 Frames Pause |
+
+## 16. Vorschläge aus Build 6 (Pistole), noch nicht freigegeben
+
+Abschnitt 4.4 legt die Pistole fest; diese Punkte waren offen. Build 6 ist nach den Vorschlägen
+gebaut, alle haben Unit-Tests in `tests/test_pistol.c`.
+
+| ID | Frage | Vorschlag |
+|---|---|---|
+| V8 | Was passiert beim Parieren eines Projektils mit dem Schützen? | Nichts: Das Projektil wird zerstört (4.3), der Parierende bekommt Overdrive wie beim Nahkampf (+10 / +20). Kein Haltungsschaden und kein Hitstop für den entfernten Schützen. Blocken: 20 % Chip, voller Haltungsschaden beim Blockenden |
+| V9 | Wann geht nach dem Schuss die Combo weiter ("Waffen weben")? | Leicht bricht die Erholung des Schusses nicht ab. Die Kette bleibt bis 24 Frames nach dem Ende des Schusses offen; das nächste Leicht ist dann Leicht 2 (bzw. 3) |
+| V10 | In welchem Frame verlässt der Schuss die Waffe? Was bricht den Schuss ab? | Frame 4 (nach 3 Frames Anlauf), Länge 13 Frames. Dash und Guard brechen die Erholung des Schusses ab, wie bei Nahkampfangriffen (3.3) |
+| V11 | Kann ein Schuss im Anlauf unterbrochen werden? | Ja, wie ein Nahkampfangriff: Treffer mit mindestens 10 Haltung im Anlauf bricht ihn ab (5.3) |
+
+Weitere Festlegungen ohne Regelcharakter: Ein Projektil prüft seinen Weg in Schritten von höchstens
+4 E (nichts wird übersprungen); es startet 10 E vor der Figur; durch Unverwundbarkeit und Dash fliegt
+es hindurch und kann dahinter noch treffen.
+

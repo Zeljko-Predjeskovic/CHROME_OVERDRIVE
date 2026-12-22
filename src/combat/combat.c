@@ -67,6 +67,7 @@ static int32_t action_len(const Actor *a) {
     switch (a->act) {
     case ACT_IDLE: case ACT_GUARD: return 0;                    /* open-ended */
     case ACT_STAGGER: case ACT_RECOIL: case ACT_GUARD_WHIFF: return a->act_len;
+    case ACT_SHOOT: return a->gun ? (a->gun->startup + a->gun->recovery) * FX_ONE : 0;
     default: {
         const ActionDef *d = def_of(a, a->act);
         return (d->startup + d->active + d->recovery) * FX_ONE;
@@ -131,7 +132,7 @@ static void gain_od(Actor *a, int amount) {
 CombatTuning g_tune = TUNING_DEFAULTS;
 void combat_tuning_reset(void) { g_tune = (CombatTuning)TUNING_DEFAULTS; }
 
-void combat_init(Combat *c) { memset(c, 0, sizeof(*c)); }
+void combat_init(Combat *c) { memset(c, 0, sizeof(*c)); c->rng = 0x9E3779B9u; }
 
 int combat_add(Combat *c, const Moveset *m, int team, int hp, int poise, float x, float y) {
     if (c->n >= CB_MAX_ACTORS) return -1;
@@ -216,8 +217,21 @@ static void aim_attack(Combat *c, int i, ActionId id) {
 
 
 int combat_count(const Combat *c, CombatEventType t) { return c->ev_total[t]; }
+void combat_give_gun(Combat *c, int i, const GunDef *gun) {
+    Actor *a = &c->a[i];
+    a->gun = gun;
+    a->ammo = gun ? gun->mag : 0;
+    a->reload = a->since_shot = 0;
+}
+
+int combat_projectiles(const Combat *c) {
+    int n = 0;
+    for (int k = 0; k < CB_MAX_PROJ; k++) n += c->p[k].alive;
+    return n;
+}
 
 int combat_phase(const Actor *a) {
+    if (a->act == ACT_SHOOT && a->gun) return a->frame <= a->gun->startup ? 0 : 2;
     if (!is_attack(a->act) && a->act != ACT_FINISHER) return -1;
     const ActionDef *d = def_of(a, a->act);
     if (a->frame <= d->startup) return 0;
@@ -236,9 +250,32 @@ uint32_t combat_hash(const Combat *c) {
         MIX(a->alive); MIX(a->hp); MIX(a->poise); MIX(a->act); MIX(a->t); MIX(a->od); MIX(a->od_active);
         MIX(a->hitstop); MIX(a->dash_charges); MIXF(a->x); MIXF(a->y); MIXF(a->face_x); MIXF(a->face_y);
     }
+    for (int k = 0; k < CB_MAX_PROJ; k++)   /* only live ones: fights without guns hash as before */
+        if (c->p[k].alive) { MIX(k); MIX(c->p[k].owner); MIXF(c->p[k].x); MIXF(c->p[k].y); MIXF(c->p[k].left); }
 #undef MIX
 #undef MIXF
     return h;
+}
+
+/* 4.4: the lock target; without a lock the facing, helped toward an enemy within `assist` degrees */
+static void aim_shot(Combat *c, int i) {
+    Actor *a = &c->a[i];
+    if (a->lock >= 0) { face_to(a, &c->a[a->lock]); return; }
+    int best = -1;
+    float best_off = a->gun->assist;
+    for (int j = 0; j < c->n; j++) {
+        const Actor *b = &c->a[j];
+        if (!enemy_of(a, b) || dist2(a, b) > a->gun->range * a->gun->range) continue;
+        float off = off_angle(a, b);
+        if (off <= best_off) { best_off = off; best = j; }
+    }
+    if (best >= 0) face_to(a, &c->a[best]);
+}
+
+static uint32_t next_rng(Combat *c) {
+    uint32_t x = c->rng;
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    return c->rng = x;
 }
 
 /* ------------------------------------------------------------------ deciding the next action (3.2, 3.3) */
@@ -256,20 +293,22 @@ static int finisher_target(const Combat *c, int i) {
 }
 
 /* which kinds of new action the current one allows */
-typedef struct { int defend, light, heavy, finisher; ActionId next_light, next_heavy; } Allowed;
+typedef struct { int defend, light, heavy, finisher, shoot; ActionId next_light, next_heavy, weave; } Allowed;
 
 static Allowed allowed(const Actor *a) {
-    Allowed r = { 0, 0, 0, 0, ACT_LIGHT1, ACT_HEAVY };
+    Allowed r = { 0, 0, 0, 0, 0, ACT_LIGHT1, ACT_HEAVY, ACT_IDLE };
     int f = a->t / FX_ONE + 1;   /* the frame this step will evaluate */
     switch (a->act) {
     case ACT_IDLE:
-        r.defend = r.light = r.heavy = r.finisher = 1;
+        r.defend = r.light = r.heavy = r.finisher = r.shoot = 1;
+        if (a->weave_left > 0 && exists(def_of(a, a->weave_next))) r.next_light = a->weave_next;   /* 4.4 weaving */
         break;
     case ACT_LIGHT1: case ACT_LIGHT2: case ACT_LIGHT3:
     case ACT_HEAVY: case ACT_HEAVY_COMBO: case ACT_DASH_ATTACK: {
         const ActionDef *d = def_of(a, a->act);
         int rec = f - d->startup - d->active;   /* recovery frame, <= 0 before recovery */
-        if (rec >= 1 && d->cancel && rec >= d->cancel) r.defend = 1;
+        if (rec >= 1 && d->cancel && rec >= d->cancel) r.defend = r.shoot = 1;   /* 3.3: shooting cancels melee recovery */
+        if (a->act == ACT_LIGHT1 || a->act == ACT_LIGHT2) r.weave = a->act == ACT_LIGHT1 ? ACT_LIGHT2 : ACT_LIGHT3;
         if ((a->act == ACT_LIGHT1 || a->act == ACT_LIGHT2) && rec >= a->moves->light_cancel) {
             ActionId nx = a->act == ACT_LIGHT1 ? ACT_LIGHT2 : ACT_LIGHT3;
             if (exists(def_of(a, nx))) { r.light = 1; r.next_light = nx; }
@@ -277,6 +316,9 @@ static Allowed allowed(const Actor *a) {
         }
         break;
     }
+    case ACT_SHOOT:
+        if (a->gun && f > a->gun->startup) r.defend = 1;   /* dash and guard cancel the shot's recovery */
+        break;
     case ACT_DASH:
         if (f >= DASH_ATTACK_FROM && exists(def_of(a, ACT_DASH_ATTACK))) {
             r.light = 1;
@@ -328,6 +370,20 @@ static void decide(Combat *c, int i) {
         consume(a, B_LIGHT);
         aim_attack(c, i, ok.next_light);
         start(a, ok.next_light, 0);
+        a->weave_left = 0;
+        return;
+    }
+    if (ok.shoot && buffered(a, B_SHOOT) && a->gun && a->ammo > 0 && a->reload <= 0) {
+        consume(a, B_SHOOT);
+        aim_shot(c, i);
+        /* V9: a shot from a light's recovery keeps the chain open until `weave` frames after the shot */
+        if (ok.weave != ACT_IDLE && exists(def_of(a, ok.weave))) {
+            a->weave_next = ok.weave;
+            a->weave_left = (a->gun->startup + a->gun->recovery + a->gun->weave) * FX_ONE;
+        } else {
+            a->weave_left = 0;
+        }
+        start(a, ACT_SHOOT, 0);
     }
 }
 
@@ -380,6 +436,24 @@ static int frame_logic(Combat *c, int i, Hit *hits, int *nhits) {
             float s = d->step / (float)d->active * dt;
             a->x += a->face_x * s; a->y += a->face_y * s;
         }
+        return 0;
+    }
+    case ACT_SHOOT: {
+        const GunDef *g = a->gun;
+        if (!g || f <= g->startup || a->hit_mask) return 0;   /* V10: the shot leaves on frame startup + 1 */
+        a->hit_mask = 1;
+        if (a->lock >= 0) face_to(a, &c->a[a->lock]);
+        for (int k = 0; k < CB_MAX_PROJ; k++) {
+            Projectile *p = &c->p[k];
+            if (p->alive) continue;
+            float o = CB_BODY_RADIUS + 2;
+            *p = (Projectile){ 1, i, a->team, a->x + a->face_x * o, a->y + a->face_y * o, a->face_x, a->face_y, g->range, g, 0 };
+            break;
+        }
+        a->ammo--;
+        a->since_shot = 0;
+        emit(c, EV_SHOT, i, i, a->ammo);
+        if (a->ammo <= 0) { a->reload = g->reload * FX_ONE; emit(c, EV_RELOAD, i, i, 0); }
         return 0;
     }
     case ACT_FINISHER: {
@@ -503,6 +577,8 @@ static void resolve(Combat *c, Hit h) {
         const ActionDef *bd = def_of(b, b->act);
         in_startup = b->frame <= bd->startup;
         superarmor = (bd->flags & AF_SUPERARMOR) && b->frame <= bd->startup + bd->active;
+    } else if (b->act == ACT_SHOOT && b->gun) {
+        in_startup = b->frame <= b->gun->startup;   /* V11: a shot in its startup breaks like a melee attack */
     }
     if (superarmor) pd /= 2;
     b->poise -= pd * FX_ONE;
@@ -519,6 +595,96 @@ static void resolve(Combat *c, Hit h) {
     else if (in_startup && !superarmor && pd >= INTERRUPT_POISE) {
         emit(c, EV_INTERRUPT, h.att, h.def, 0);
         start(b, ACT_IDLE, 0);
+    }
+}
+
+/* ------------------------------------------------------------------ projectiles (4.3, 4.4, 5.4) */
+
+/* one projectile reaches actor j; returns 1 if the projectile is used up */
+static int resolve_proj(Combat *c, Projectile *p, int j) {
+    Actor *b = &c->a[j];
+    const GunDef *g = p->gun;
+    int att = p->owner;
+    if (b->act == ACT_FINISHER || b->od_invuln > 0) { p->passed |= 1u << j; return 0; }
+    if (b->act == ACT_DASH && b->frame >= g_tune.dash_iframe_first && b->frame <= g_tune.dash_iframe_last) {
+        if (b->frame <= g_tune.dash_perfect_last && !b->dash_perfect) {
+            b->dash_perfect = 1;
+            gain_od(b, OD_GAIN_PERFECT_DODGE);
+            emit(c, EV_PERFECT_DODGE, att, j, 0);
+        } else {
+            emit(c, EV_DODGE, att, j, 0);
+        }
+        p->passed |= 1u << j;
+        return 0;
+    }
+    int front = -p->dx * b->face_x - p->dy * b->face_y >= 0;
+    if (b->act == ACT_GUARD && front) {
+        if (b->frame <= g_tune.parry_end) {   /* V8: the projectile is destroyed; no poise or hitstop for a distant shooter */
+            int perfect = b->frame <= g_tune.perfect_parry_end;
+            b->guard_parry_used = 1;
+            gain_od(b, perfect ? OD_GAIN_PERFECT_PARRY : OD_GAIN_PARRY);
+            emit(c, perfect ? EV_PERFECT_PARRY : EV_PARRY, j, att, 0);
+            return 1;
+        }
+        int chip = (g->damage * CHIP_PERCENT + 50) / 100;
+        if (chip < 1) chip = 1;
+        b->hp -= chip;
+        b->poise -= g->poise * FX_ONE;
+        b->poise_idle = -b->time;
+        emit(c, EV_BLOCK, att, j, chip);
+        if (b->poise <= 0) { emit(c, EV_GUARD_BREAK, att, j, 0); stagger(c, j, GUARD_BREAK_FRAMES); }
+        kill_check(c, att, j);
+        return 1;
+    }
+    int dmg = g->damage;
+    if ((int)(next_rng(c) % 100u) < g->crit_pct) dmg = dmg * 3 / 2;
+    int was_staggered = b->act == ACT_STAGGER;
+    if (was_staggered) dmg = dmg * STAGGER_DAMAGE / 100;
+    int armor = b->armor > 0 ? b->armor : 0;
+    dmg = (dmg * 100 + (100 + armor) / 2) / (100 + armor);
+    if (dmg < 1) dmg = 1;
+    b->hp -= dmg;
+    emit(c, EV_HIT, att, j, dmg);
+    int pd = g->poise, superarmor = 0, in_startup = 0;
+    if (is_attack(b->act)) {
+        const ActionDef *bd = def_of(b, b->act);
+        in_startup = b->frame <= bd->startup;
+        superarmor = (bd->flags & AF_SUPERARMOR) && b->frame <= bd->startup + bd->active;
+    } else if (b->act == ACT_SHOOT && b->gun) {
+        in_startup = b->frame <= b->gun->startup;
+    }
+    if (superarmor) pd /= 2;
+    b->poise -= pd * FX_ONE;
+    b->poise_idle = -b->time;
+    set_hitstop(b, 1);                                   /* 5.4: 1 frame, target only */
+    b->x += p->dx * g->knock; b->y += p->dy * g->knock;
+    kill_check(c, att, j);
+    if (!b->alive) return 1;
+    if (b->poise <= 0 && !was_staggered) stagger(c, j, b->stagger_frames);
+    else if (in_startup && !superarmor && pd >= INTERRUPT_POISE) { emit(c, EV_INTERRUPT, att, j, 0); start(b, ACT_IDLE, 0); }
+    return 1;
+}
+
+/* spec 2, step 7: projectiles move in world time and hit after the melee hits */
+static void move_projectiles(Combat *c) {
+    for (int k = 0; k < CB_MAX_PROJ; k++) {
+        Projectile *p = &c->p[k];
+        if (!p->alive) continue;
+        float mv = p->gun->speed * (float)c->world_time / FX_ONE;
+        int n = (int)(mv / 4.0f) + 1;                    /* sub-steps of at most 4 E: nothing is skipped */
+        float sub = mv / (float)n, reach = CB_BODY_RADIUS + p->gun->radius;
+        for (int s = 0; s < n && p->alive; s++) {
+            p->x += p->dx * sub; p->y += p->dy * sub;
+            p->left -= sub;
+            for (int j = 0; j < c->n && p->alive; j++) {
+                const Actor *b = &c->a[j];
+                if (!b->alive || b->team == p->team || (p->passed & (1u << j))) continue;
+                float dx = b->x - p->x, dy = b->y - p->y;
+                if (dx * dx + dy * dy > reach * reach) continue;
+                if (resolve_proj(c, p, j)) p->alive = 0;
+            }
+            if (p->left <= 0) p->alive = 0;
+        }
     }
 }
 
@@ -574,6 +740,7 @@ void combat_step(Combat *c, const Intent *in) {
 
     /* 5. all hits of this step at once: simultaneous hits trade (spec 2, 16) */
     for (int k = 0; k < nhits; k++) resolve(c, hits[k]);
+    move_projectiles(c);
 
     /* 6. resources, then advance each actor's own time */
     for (int i = 0; i < c->n; i++) {
@@ -592,6 +759,21 @@ void combat_step(Combat *c, const Intent *in) {
             a->od += OD_REGEN_PER_SEC * a->time / 60;
             if (a->od > OD_MAX) a->od = OD_MAX;
         }
+
+        if (a->gun) {   /* 4.4: reload when empty, or after idle_reload frames without a shot */
+            if (a->reload > 0) {
+                a->reload -= a->time;
+                if (a->reload <= 0) { a->reload = 0; a->ammo = a->gun->mag; }
+            } else if (a->ammo < a->gun->mag) {
+                a->since_shot += a->time;
+                if (a->since_shot >= a->gun->idle_reload * FX_ONE) {
+                    a->since_shot = 0;
+                    a->reload = a->gun->reload * FX_ONE;
+                    emit(c, EV_RELOAD, i, i, 0);
+                }
+            }
+        }
+        if (a->weave_left > 0) a->weave_left -= a->time;
 
         if (a->dash_charges < DASH_CHARGES) {
             a->dash_recharge += a->time;
