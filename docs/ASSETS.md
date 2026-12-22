@@ -138,6 +138,30 @@ Testspiel 1a). Das weiße bzw. rote Aufblitzen legt der Code darüber (A4).
 
 Die Angriffe des Bosses legen wir erst in einer Boss-Spezifikation fest; die Liste hier ist der Rahmen.
 
+**Umsetzung als Code-Pixelart (Phase 3, `tools/art/boss.py`, Dateien in `assets/fix/boss/`).**
+Noch nicht freigegeben, deine Entscheidung:
+
+- **Miniboss = "Enforcer"** aus deinem Asset-Sheet A: ein massiger Schläger der Chrome Jackals mit
+  Chrom-Arm (rechts), grauem Flat-Top, Cyber-Auge, Weste mit Jackal-Zeichen. Der schwere Mech
+  ("Aegis Unit-03") aus den Sheets ist **nicht** gebaut; er passt besser zu einer späteren
+  Aegis-Zone.
+- **Boss = Anführer der Chrome Jackals** mit schwerer Cyberware: Chrom-Arm mit eingebauter Kanone
+  (links), Hackmesser (rechts), Chrom-Kiefer, pinker Irokese. **Phase 1** Gang-Mantel (schwarz,
+  orange Kanten, Jackal-Wappen auf dem Rücken). **Phase 2** Mantel abgerissen, Chrom-Brustplatten
+  frei, eine Platte beschädigt. **Phase 3** Overdrive: pinke Neon-Nähte, leuchtender Brustkern,
+  beide Augen pink, geduckte Haltung. Kein Cyan (reserviert). Alle drei Phasen teilen eine
+  Palette mit 16 Farben (eine T4-CLUT).
+- Dateinamen: `miniboss_<anim>_<s|e|n>.png` mit `idle` 4, `walk` 6, `attack_a` 6 (Überkopf-Schlag),
+  `attack_b` 6 (Ansturm), `attack_c` 6 (Bodenschlag mit flachem pinkem Schockring), `hit` 2,
+  `stagger` 4, `death` 8. Boss: `boss_p<1|2|3>_<anim>_<s|e|n>.png` mit `idle` 4, `walk` 6,
+  `attack_a` 6 (Hackmesser-Hieb), `attack_b` 6 (Armkanone, 2 Schüsse), `attack_c` 6 (Phase 1
+  Schulter-Ansturm, Phase 2 Sprung mit Schockring, Phase 3 Drehangriff), `phase` 8 (Phase 1:
+  Auftritt, Phase 2: Mantel ab, Phase 3: Overdrive zündet, mit Schockring).
+- Frame 1 (bzw. 1 und 2) jedes Angriffs ist das Ausholen (H1). Füße auf Zeile 116, Körper auf
+  Spalte 64 in `idle`. Mündungsfeuer und Kugeln kommen aus `fx_*`.
+- Nicht in der Liste und darum nicht gebaut: `boss_*_hit`, `boss_*_stagger`, `boss_death`. Wenn
+  die Boss-Spezifikation sie braucht, kommen sie dazu.
+
 ### 5.4 Welt: Texturen für die 3D-Module (Prio 3)
 
 Die Welt bleibt 3D (Kästen und Flächen), die Texturen liegen darauf. Vorschlag **A10**: **1 Texel ≈
