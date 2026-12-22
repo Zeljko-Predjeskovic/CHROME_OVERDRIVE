@@ -56,6 +56,30 @@ void gfx3d_disc(float x, float y, float h, float r, uint32_t c);
 void gfx3d_fan(float x, float y, float h, float r0, float r1, float a0, float a1, uint32_t c);
 void gfx3d_line(float x0, float y0, float x1, float y1, float h, float w, uint32_t c);
 
+/* ---- textures from chrome.pak (B18): pages are T4/T8 swizzled with a 32-bit CLUT. A page goes
+ * to VRAM while it fits (in the order added), else the GE reads it from RAM. Pixels and CLUT must
+ * stay alive and unchanged (the pak buffer). Binding is tracked: the same page twice costs nothing. */
+#define GFX_PAGES_MAX 96
+enum { GFX_SPR_OPAQUE, GFX_SPR_BLEND, GFX_SPR_FLASH, GFX_SPR_ADD };
+int  gfx_page_add(int fmt, int w, int h, const void *pixels, uint32_t bytes, const uint32_t *clut, int clut_entries, int repeat);
+typedef struct { int pages, vram_pages; uint32_t vram_fixed, vram_pages_bytes, vram_free, ram_bytes; } GfxTexStats;
+void gfx_tex_stats(GfxTexStats *s);
+int  gfx_binds_last(void);        /* texture binds in the last finished frame */
+/* a screen-aligned textured rectangle standing at world point (x, y, h), drawn in the 3D pass and
+ * depth-tested like the world at that point's depth (a camera-facing billboard). (px, py) is the
+ * top-left corner in screen pixels from the point (right, down), w x hh pixels; the point is
+ * snapped to whole pixels so 1 texel = 1 pixel. u1 < u0 mirrors. mode: GFX_SPR_*:
+ * OPAQUE alpha-tested with depth write, BLEND translucent (tint alpha), FLASH white silhouette,
+ * ADD additive (effects). */
+void gfx_billboard(int page, float x, float y, float h, float px, float py, float w, float hh,
+                   int u0, int v0, int u1, int v1, uint32_t c, int mode);
+/* static textured triangles in the 3D pass (built once); UV u16 with 32768 = one texture width */
+typedef struct { uint16_t u, v; uint32_t c; float x, h, y; } TVtx3;
+static inline void gfx_tvtx(TVtx3 *v, float x, float y, float h, uint16_t u, uint16_t tv, uint32_t c) {
+    v->u = u; v->v = tv; v->c = c; v->x = x; v->h = h; v->y = y;
+}
+void gfx_static_tex(int page, const TVtx3 *v, int n);
+
 /* ---- 2D pass (screen pixels) */
 void gfx_rect(float x, float y, float w, float h, uint32_t c);
 void gfx_frame(float x, float y, float w, float h, float t, uint32_t c);
