@@ -36,7 +36,7 @@ Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Zie
 - [x] Lock-on, Treffer-Magnetismus, Overdrive auf L+R (B2)
 - [~] Kampfszenarien als Unit-Tests auf dem Mac (B1, B2). Noch offen auf der PSP: Hitboxen anzeigen,
       Aktion und Frame über jeder Figur, Zeitlupe, Werte über ein Debug-Menü ändern
-- [ ] Messung auf der PSP-3000: B2 schreibt die Frame-Kosten alle 600 Frames in log.txt
+- [x] Messung auf der PSP-3000 (B2): unter 1,5 ms von 16,7 ms pro Frame mit 3–5 Gegnern; Taktmessung und echte Bildrate im Log noch nachrüsten
 - **Gate:** Testspiel auf der PSP mit 3 Personen. 2 von 3 wollen weiterspielen, ohne dass man sie
   fragt. Parieren ist nach 5 Minuten lernbar. 60 fps mit 3 Gegnern auf der PSP-3000.
 

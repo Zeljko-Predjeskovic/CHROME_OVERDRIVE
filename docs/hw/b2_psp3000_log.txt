@@ -1,0 +1,27 @@
+CHROME log  build 2  frame 5562  dropped 0
+0 I boot: clock reported 333 MHz, timing loop says about 99 MHz (rough, calibrate on the PSP)
+0 I memory budget ok
+0 I   ok heap: need 24576 KB, have 46080 KB
+0 I   ok outside heap: need 1024 KB, have 4096 KB
+0 I combat bench 16 actors 3600 frames: avg 37.04 us, worst 94 us, hash 2b77be96, alive 16
+0 I arena gfx lists: 768 of 768 KB
+600 I 600 frames: update avg 44 us worst 70, draw avg 403 us worst 593, GE wait avg 487 us, list peak 18 KB, dropped 0, wave 1
+1200 I 600 frames: update avg 41 us worst 75, draw avg 371 us worst 613, GE wait avg 541 us, list peak 18 KB, dropped 0, wave 1
+1800 I 600 frames: update avg 42 us worst 73, draw avg 400 us worst 661, GE wait avg 454 us, list peak 19 KB, dropped 0, wave 2
+2400 I 600 frames: update avg 47 us worst 78, draw avg 564 us worst 860, GE wait avg 357 us, list peak 21 KB, dropped 0, wave 2
+3000 I 600 frames: update avg 37 us worst 83, draw avg 373 us worst 574, GE wait avg 544 us, list peak 21 KB, dropped 0, wave 1
+3600 I 600 frames: update avg 38 us worst 82, draw avg 413 us worst 775, GE wait avg 519 us, list peak 21 KB, dropped 0, wave 1
+4090 I 600 frames: update avg 34 us worst 71, draw avg 374 us worst 584, GE wait avg 594 us, list peak 21 KB, dropped 0, wave 2
+4090 I 600 frames: update avg 1 us worst 2, draw avg 487 us worst 606, GE wait avg 807 us, list peak 21 KB, dropped 0, wave 2
+4090 I 600 frames: update avg 1 us worst 2, draw avg 487 us worst 555, GE wait avg 807 us, list peak 21 KB, dropped 0, wave 2
+4090 I 600 frames: update avg 1 us worst 2, draw avg 487 us worst 557, GE wait avg 808 us, list peak 21 KB, dropped 0, wave 2
+4090 I 600 frames: update avg 1 us worst 2, draw avg 488 us worst 554, GE wait avg 807 us, list peak 21 KB, dropped 0, wave 2
+4090 I 600 frames: update avg 1 us worst 2, draw avg 488 us worst 554, GE wait avg 807 us, list peak 21 KB, dropped 0, wave 2
+4090 I 600 frames: update avg 1 us worst 2, draw avg 487 us worst 555, GE wait avg 808 us, list peak 21 KB, dropped 0, wave 2
+4270 I 600 frames: update avg 15 us worst 63, draw avg 498 us worst 769, GE wait avg 718 us, list peak 21 KB, dropped 0, wave 2
+4528 I 600 frames: update avg 20 us worst 60, draw avg 512 us worst 763, GE wait avg 510 us, list peak 21 KB, dropped 0, wave 2
+5128 I 600 frames: update avg 48 us worst 75, draw avg 528 us worst 730, GE wait avg 356 us, list peak 21 KB, dropped 0, wave 2
+5562 I 600 frames: update avg 35 us worst 77, draw avg 490 us worst 694, GE wait avg 559 us, list peak 21 KB, dropped 0, wave 2
+5562 I 600 frames: update avg 1 us worst 2, draw avg 493 us worst 572, GE wait avg 823 us, list peak 21 KB, dropped 0, wave 2
+5562 I 600 frames: update avg 1 us worst 2, draw avg 493 us worst 499, GE wait avg 823 us, list peak 21 KB, dropped 0, wave 2
+5562 I exit
