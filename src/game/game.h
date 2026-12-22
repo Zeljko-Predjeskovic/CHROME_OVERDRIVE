@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include "combat/combat.h"
 #include "combat/ai.h"
+#include "game/stats.h"
 #include "input.h"
 
 #define ARENA_HALF      230.0f     /* fighting area: -230..230 E on both axes */
@@ -58,6 +59,9 @@ typedef struct {
     int sfx[GAME_SFX_MAX], nsfx;
     int sfx_pitch;                     /* 100, or 50 while the player's Overdrive runs */
     ActionId last_act[CB_MAX_ACTORS];  /* to hear the start of an unparryable attack */
+    /* playtest (ROADMAP 1a gate): Select in the pause screen ends this tester and starts the next */
+    PlayStats stats, stats_prev;
+    int tester_done;                   /* set when stats_prev was just filled; cleared by the reader */
 } Game;
 
 void game_init(Game *g);

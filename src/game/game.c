@@ -68,12 +68,15 @@ static void new_run(Game *g) {
     g->kills = 0;
     memset(g->trail, 0, sizeof(g->trail));
     memset(g->flash, 0, sizeof(g->flash));
+    memset(g->last_act, 0, sizeof(g->last_act));
+    g->shake_frames = g->shake_px = g->red_edge = g->banner_frames = 0;
     start_wave(g, 1);
 }
 
 void game_init(Game *g) {
     memset(g, 0, sizeof(*g));
     input_init(&g->in);
+    stats_new_tester(&g->stats, 1);
     new_run(g);
 }
 
@@ -205,8 +208,16 @@ static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly);
 
 void game_update(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
     g->nsfx = 0;   /* one list per update: a paused or frozen game asks for nothing */
+    if (g->paused && (pressed & PAD_SELECT)) {   /* playtest: this tester is done, the next one starts fresh */
+        g->stats_prev = g->stats;
+        g->tester_done = 1;
+        stats_new_tester(&g->stats, g->stats_prev.tester + 1);
+        new_run(g);
+        return;                                   /* still paused: the next tester presses Start */
+    }
     if (!g->paused && (pressed & PAD_SELECT)) {
         g->dbg.open = !g->dbg.open;
+        g->stats.debug_used = 1;
         return;
     }
     if (g->dbg.open) {
@@ -219,7 +230,8 @@ void game_update(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
         if (g->paused) return;
     }
     if (g->paused) return;
-    if (g->dbg.slow > 0) {                                  /* slow motion: keep presses for the next step */
+    if (g->dbg.slow > 0) {
+        g->stats.debug_used = 1;                                  /* slow motion: keep presses for the next step */
         g->dbg.acc_pressed |= pressed;
         if (++g->dbg.slow_tick % (1 << g->dbg.slow)) return;
         pressed = g->dbg.acc_pressed;
@@ -230,6 +242,7 @@ void game_update(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
 
 static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
     g->frame++;
+    stats_frame(&g->stats, g->wave);
 
     Intent in[CB_MAX_ACTORS];
     memset(in, 0, sizeof(in));
@@ -241,7 +254,7 @@ static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
     }
     ai_step(&g->ai, &g->cb, in);
     combat_step(&g->cb, in);
-    for (int k = 0; k < g->cb.nev; k++) game_feedback(g, &g->cb.ev[k]);
+    for (int k = 0; k < g->cb.nev; k++) { game_feedback(g, &g->cb.ev[k]); stats_event(&g->stats, &g->cb.ev[k], g->player); }
     for (int i = 0; i < g->cb.n; i++) {   /* COMBAT_SPEC 9: the red flash of an unparryable attack has a tone */
         const Actor *a = &g->cb.a[i];
         if (i != g->player && a->alive && a->act != g->last_act[i] && a->act >= ACT_LIGHT1 && a->act <= ACT_DASH_ATTACK &&

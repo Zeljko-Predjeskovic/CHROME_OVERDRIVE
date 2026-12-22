@@ -64,6 +64,14 @@ Overdrive runs, every effect plays an octave lower. `log.txt` counts effects pla
 
 Listen on the Mac without a PSP: `make sounds` writes every effect to `build/sfx/*.wav`.
 
+## Build 5: playtest numbers
+
+For the Phase 1a playtest (`docs/PLAYTEST_1A.md`). The game counts, per tester and minute, the enemy
+attacks that reached the player and how many were parried, blocked, dodged or hit, plus kills,
+deaths, first parry, finishers and Overdrives. `log.txt` gets a line per minute and a summary per
+tester. Select in the pause screen ends a tester (the log is saved at once) and starts the next one
+with a fresh run. Using the debug menu or slow motion marks the tester `DEBUG USED`.
+
 ## Test in PPSSPP
 
 ```bash

@@ -346,6 +346,8 @@ static void draw_hud(const Game *g, const DrawStats *st) {
         gfx_text_c(SCR_W / 2, 138, "R LOCK-ON   L+R OVERDRIVE", C_WHITE, 1);
         gfx_text_c(SCR_W / 2, 152, "[] ON A STAGGERED ENEMY: FINISHER", C_WHITE, 1);
         gfx_text_c(SCR_W / 2, 180, "START: CONTINUE", C_NEON_PINK, 1);
+        snprintf(s, sizeof(s), "TESTER %d   SELECT: NEXT TESTER (%d)", g->stats.tester, g->stats.tester + 1);
+        gfx_text_c(SCR_W / 2, 200, s, RGBA(150, 150, 180, 255), 1);
     }
     snprintf(s, sizeof(s), "B%d  %d FPS  UPD %d.%02d  DRAW %d.%02d  GE %d.%02d MS", st->build % 1000, st->fps % 1000,
              (st->update_us / 1000) % 100, (st->update_us / 10) % 100, (st->draw_us / 1000) % 100, (st->draw_us / 10) % 100,

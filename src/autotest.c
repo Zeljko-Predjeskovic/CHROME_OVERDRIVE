@@ -13,7 +13,7 @@ enum { OP_WAIT, OP_PRESS, OP_HOLD, OP_STICK, OP_BOT, OP_SHOT, OP_UNTIL, OP_SET, 
 /* conditions for OP_UNTIL / OP_CHECK */
 enum { C_LOCKED, C_PLAYER_ACTIVE, C_ENEMY_SIGNAL, C_PARRY_BANNER, C_OD_ACTIVE, C_STAGGER_NEAR,
        C_FINISHERS, C_KILLS, C_WAVE, C_DEAD, C_WAVE1_FRESH, C_PAUSED, C_NOT_PAUSED, C_PARRIES,
-       C_MENU_OPEN, C_MENU_FROZEN, C_DEBUG_VIEW, C_SLOW, C_DEBUG_OFF, C_SOUND_PLAYED, C_SOUND_NONE_DROPPED };
+       C_MENU_OPEN, C_MENU_FROZEN, C_DEBUG_VIEW, C_SLOW, C_DEBUG_OFF, C_SOUND_PLAYED, C_SOUND_NONE_DROPPED, C_TESTER };
 /* setters for OP_SET */
 enum { S_OD_FULL, S_PLAYER_FRAIL, S_PLAYER_TOUGH };
 
@@ -47,6 +47,7 @@ static const Step k_script[] = {
     { OP_BOT, 0, 1800, 0 }, { OP_SHOT, 0, 0, "10_later_wave" },
     { OP_CHECK, C_KILLS, 4, "bot_kills_4" }, { OP_CHECK, C_WAVE, 2, "reached_wave_2" }, { OP_CHECK, C_PARRIES, 1, "parried_once" },
     { OP_PRESS, PAD_START, 0, 0 }, { OP_WAIT, 4, 0, 0 }, { OP_CHECK, C_PAUSED, 1, "start_pauses" }, { OP_SHOT, 0, 0, "11_pause" },
+    TAP(PAD_SELECT), { OP_CHECK, C_TESTER, 2, "select_in_pause_next_tester" }, { OP_SHOT, 0, 0, "17_tester_2" },
     { OP_PRESS, PAD_START, 0, 0 }, { OP_WAIT, 4, 0, 0 }, { OP_CHECK, C_NOT_PAUSED, 1, "start_resumes" },
     { OP_SET, S_PLAYER_FRAIL, 0, 0 }, { OP_UNTIL, C_DEAD, 2400, "player_dies" }, { OP_WAIT, 30, 0, 0 }, { OP_SHOT, 0, 0, "12_flatlined" },
     { OP_WAIT, 160, 0, 0 }, { OP_CHECK, C_WAVE1_FRESH, 1, "restart_wave_1" }, { OP_SHOT, 0, 0, "13_reboot" },
@@ -120,6 +121,7 @@ static int cond(int c, int arg) {
     case C_MENU_FROZEN: return g_g->dbg.open && (int)(g_g->cb.frame - g_menuFrame) == (arg == 1 ? 1 : 0);
     case C_DEBUG_VIEW: return g_g->dbg.hitboxes && g_g->dbg.info;
     case C_SLOW: return g_g->dbg.slow == arg;
+    case C_TESTER: return g_g->stats.tester == arg && g_g->paused && !g_g->dbg.open && g_g->wave == 1;
     case C_SOUND_PLAYED: return (int)audio_played() >= arg;
     case C_SOUND_NONE_DROPPED: return audio_dropped() == 0;
     case C_DEBUG_OFF: return !g_g->dbg.open && !g_g->dbg.hitboxes && !g_g->dbg.info && g_g->dbg.slow == 0;

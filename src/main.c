@@ -25,7 +25,7 @@
 #include "autotest.h"
 #endif
 
-#define BUILD_NUMBER 4
+#define BUILD_NUMBER 5
 
 PSP_MODULE_INFO("CHROME", 0, 1, 0);
 PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER | THREAD_ATTR_VFPU);
@@ -74,6 +74,23 @@ static void chdir_to_eboot(const char *argv0) {
 /* the CPU clock really running (ARK can run at another clock than the getters report) */
 /* Same loop as B1/B2: its time on the PSP-3000 at stock clock is the reference (core/framerate.h).
  * Best of 3 runs, so a thread switch does not count. */
+static void log_stats_minute(const PlayStats *st, int m) {
+    char line[LOG_LINE_MAX];
+    stats_minute_line(st, m, line, sizeof(line));
+    LOG_I("%s", line);
+}
+
+/* the minute that was still running, then the summary */
+static void log_stats_end(const PlayStats *st) {
+    char line[LOG_LINE_MAX];
+    if (st->frames % STATS_FRAMES_PER_MIN) {
+        int m = st->frames / STATS_FRAMES_PER_MIN;
+        log_stats_minute(st, m < STATS_MINUTES ? m : STATS_MINUTES - 1);
+    }
+    stats_summary(st, line, sizeof(line));
+    LOG_I("%s", line);
+}
+
 static unsigned clock_loop_us(void) {
     unsigned best = ~0u;
     for (int r = 0; r < 3; r++) {
@@ -243,12 +260,23 @@ int main(int argc, char **argv) {
             fr_reset_window(&fr_log);
             frames = sumU = sumD = sumG = worstU = worstD = 0;
         }
+        if (g_game.stats.minute_done) {   /* playtest: one line per minute */
+            int m = g_game.stats.minute_done - 1;
+            log_stats_minute(&g_game.stats, m < STATS_MINUTES ? m : STATS_MINUTES - 1);
+            g_game.stats.minute_done = 0;
+        }
+        if (g_game.tester_done) {         /* playtest: the tester's last minute and summary, saved at once */
+            log_stats_end(&g_game.stats_prev);
+            g_game.tester_done = 0;
+            log_save_file();
+        }
         if (save_request_pending(&g_sleepSave)) {
             LOG_I("going to sleep: log saved");
             log_save_file();
             save_request_ack(&g_sleepSave);
         }
     }
+    log_stats_end(&g_game.stats);
     audio_stop();
     LOG_I("exit");
     log_save_file();
