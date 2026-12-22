@@ -123,7 +123,6 @@ void draw_run_hud(const Game *g) {
         float sx, sy;
         gfx_project(0, -44, 40, &sx, &sy);
         gfx_text_c(sx, sy, "MERCHANT", C_YELLOW, 1);
-        gfx_text_c(sx, sy + 10, "(PLACEHOLDER)", C_DIM, 1);
     }
 
     int fade = 0;

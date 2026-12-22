@@ -363,6 +363,7 @@ static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
     g->frame++;
     stats_frame(&g->stats, g->wave);
     if (g->mode == GAME_MODE_RUN && run_frozen(g)) { tick_feedback(g); run_update(g, pressed); return; }   /* B14: fade, screens */
+    if (g->mode == GAME_MODE_RUN && pf_update(g, &pressed)) return;   /* B15: offer / shop screen, pickups */
 
     Intent in[CB_MAX_ACTORS];
     memset(in, 0, sizeof(in));
@@ -375,6 +376,7 @@ static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
     ai_step(&g->ai, &g->cb, in);
     combat_step(&g->cb, in);
     for (int k = 0; k < g->cb.nev; k++) { game_feedback(g, &g->cb.ev[k]); stats_event(&g->stats, &g->cb.ev[k], g->player); }
+    if (g->mode == GAME_MODE_RUN) pf_events(g);   /* B15: XP, credits, drops */
     for (int i = 0; i < g->cb.n; i++) {   /* COMBAT_SPEC 9: the red flash of an unparryable attack has a tone */
         const Actor *a = &g->cb.a[i];
         if (i != g->player && a->alive && a->act != g->last_act[i] && a->act >= ACT_LIGHT1 && a->act <= ACT_DASH_ATTACK &&

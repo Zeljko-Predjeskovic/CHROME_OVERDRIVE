@@ -118,7 +118,7 @@ left/right; X puts it 100 E in front of you. No need to play through the waves t
 
 ## B13-progress: run progression module (Phase 2)
 
-`src/progress/` is a pure C module (no PSP calls, not yet wired into the game) for everything a run
+`src/progress/` is a pure C module (no PSP calls; wired into the game in B15) for everything a run
 collects: XP per kill (Punk 10, Gunslinger 14, Drone 12, Razor 60, +5 for a finisher kill, +2 per
 perfect parry), level curve `40 + 20 * (L - 1)` up to level 20, and on each level-up an offer of 3
 different upgrades from a pool of 12 (rarity weights 6/3/1, maxed ones never offered). Kills always
@@ -127,8 +127,7 @@ RAM chip, an implant and a weapon or upgrade chip; rerolls cost 20, +15 each. Cy
 (Optik, Koerper, Nervensystem), capacity 12 and 6 implants. `progress_mods()` folds upgrades and
 implants into one `PlayerMods` struct (fixed point, 256 = x1.0) for the player's Actor, and
 `progress_serialize()` stores the run in 64 bytes. Rules and proposals R1-R20:
-`docs/PROGRESSION_SPEC.md`. No controls yet: the game hooks (offer screen, shop, pickups) come with
-the integration.
+`docs/PROGRESSION_SPEC.md`. Controls: see B15-integrate below.
 ## Build 11: quickhacks and HUD (Phase 1b/2)
 
 All three quickhacks of COMBAT_SPEC 6 are in the shared combat core (`src/combat/hack.c`): the
@@ -192,8 +191,35 @@ Build 14 (`B14-run`) turns the arena into a run through 4-6 connected rooms (spe
 
 Controls: as in the arena. Walk into a cyan door to change rooms. X skips the death screen (after 1 s) and starts
 a new run from the results screen. The PSP boots into run mode; Select -> MODE switches between RUN and WAVES
-(the endless waves of 1a). The shop room only shows a placeholder merchant; the shop module hooks into
-`run_on_enter_shop()`.
+(the endless waves of 1a). The shop room has the merchant (B15, below).
+
+## B15-integrate: progression in the run (Phase 2)
+
+The progression module now runs inside run mode (`src/game/progress_flow.c`, drawn by
+`src/game/ui_progress.c`; proposals R41-R55 in `docs/PROGRESSION_SPEC.md` 11). Every run starts at
+level 1 with 0 credits and a fresh state from the run seed; death or a new run resets it. The waves
+mode has no progression.
+
+- **XP**: your kills (Punk 10, Gunslinger 14, Drone 12, Razor 60, +5 by finisher) and perfect parries
+  (+2). A level-up waits for a quiet moment: once the room is cleared and calm for half a second, the
+  game pauses and shows 3 upgrade cards. **Left/right** choose, **X** takes it. Upgrades and implants
+  go onto the player through `progress_apply_mods()` (damage, poise damage, move, max HP, crit, RAM max).
+- **Loot**: credits are added at once ("+12 CR" floats up). RAM/HP pickups and rare weapons or implants
+  fall on the floor: walk over them (they fly to you within 24 E). RAM/HP stay while you are full and
+  vanish after 10 s; items never vanish and come along when you leave the room. A mono hammer goes
+  into the 2nd melee slot (down switches), a shotgun replaces the pistol.
+- **Shop**: in the shop room walk up to the merchant and press **X**. **Up/down** pick, **X** buys,
+  **square** rerolls the implant and special slot, **circle** leaves, **L/R** switches to the
+  **CYBERWARE** tab: **X** installs an owned implant into its slot (Optik, Koerper, Nerven; capacity
+  12) or removes it. Medkit +40 HP, RAM chip +5 RAM, upgrade chip = one more card offer.
+- **HUD**: bottom right: level, XP bar ("LV UP" blinks while one waits), credits, CW installed/owned.
+- **Bot and gate**: the test bot takes the first card, buys what it can afford, installs what fits,
+  shoots hovering drones and walks to the next door (via the shop). `tests/test_run_gate.c` lets it play
+  16 whole runs headless and checks that none stalls; it prints the average run length.
+
+All upgrade and implant effects, including the magazine, dash charges and the rule flags (parry heal,
+shock trail, ...), reach the combat core through `progress_apply_mods()` (B16). Flags set with the
+debug item UPGRADE RULES stay on when the progression applies its mods.
 
 ## Test in PPSSPP
 

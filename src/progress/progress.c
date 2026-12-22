@@ -35,7 +35,7 @@ void progress_init(Progress *p, uint32_t seed) {
     memset(p, 0, sizeof(*p));
     p->level = 1;
     for (int s = 0; s < SLOT_COUNT; s++) p->installed[s] = IMP_NONE;
-    p->weapons_owned = (1u << WPN_KATANA) | (1u << WPN_PISTOL);
+    p->weapons_owned = (1u << PW_KATANA) | (1u << PW_PISTOL);
     p->rng_offer = mix(seed, 0x0FFE5u);
     p->rng_loot  = mix(seed, 0x1007u);
     p->rng_shop  = mix(seed, 0x5409u);
@@ -210,7 +210,7 @@ static int item_ok(ItemRef it) {
     switch (it.type) {
     case ITEM_NONE: case ITEM_MEDKIT: case ITEM_RAMCHIP: case ITEM_UPCHIP: return it.id == 0;
     case ITEM_IMPLANT: return it.id >= 0 && it.id < IMP_COUNT;
-    case ITEM_WEAPON:  return it.id >= 0 && it.id < WPN_COUNT;
+    case ITEM_WEAPON:  return it.id >= 0 && it.id < PW_COUNT;
     default: return 0;
     }
 }
@@ -251,7 +251,7 @@ int progress_deserialize(Progress *out, const uint8_t *b, int len) {
     }
     if (used > PROG_CAPACITY) return 0;
     p.weapons_owned = b[31];
-    if (p.weapons_owned >> WPN_COUNT) return 0;
+    if (p.weapons_owned >> PW_COUNT) return 0;
     p.rng_offer = get32(b + 32);
     p.rng_loot = get32(b + 36);
     p.rng_shop = get32(b + 40);

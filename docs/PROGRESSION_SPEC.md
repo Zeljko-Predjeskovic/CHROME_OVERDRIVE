@@ -114,7 +114,7 @@ Jeder Kill wirft **immer Credits**, manchmal Aufsammelbares, selten einen Gegens
 - Es fallen nur Waffen und Implantate, die der Spieler noch nicht hat. Ist keine mehr übrig, wird der
   Fund zu Credits: Waffe 25, Implantat 50. Dasselbe gilt, wenn ein schon besessenes Stück aufgehoben wird.
 - Waffen im Loot: die 2. Nahkampf- und die 2. Fernkampfwaffe (ROADMAP Phase 2, Punkt 1). Das Modul
-  kennt nur Nummern (`WPN_MELEE2`, `WPN_RANGED2`); die Waffendaten baut der Waffenwechsel.
+  kennt nur Nummern (`PW_MELEE2`, `PW_RANGED2`); die Waffendaten baut der Waffenwechsel.
 
 ## 5. Händler
 
@@ -280,3 +280,32 @@ Ablauf im Spiel (für den Einbau):
 | R18 | Wie werden Upgrades und Implantate zusammengerechnet? | In eine Struktur PlayerMods; Faktoren als Festkomma 256 = ×1,0; Prozente aus mehreren Quellen werden addiert, nicht multipliziert |
 | R19 | Gibt es Obergrenzen? | Ja, nach Tabelle 7.2 (Schaden ×2, Laufen ×0,8–1,3, Verbrauch ≥ ×0,4, Krit +50 %, HP +100, Parier-Fenster +2) |
 | R20 | Wie wird der Run-Zustand gespeichert? | 64 Bytes mit Versionsbyte 1, Little Endian, inklusive der Zufallsströme; ungültige Daten werden abgelehnt, ohne den Zustand zu ändern |
+
+## 11. Vorschläge aus Build 15 (Einbau ins Spiel), noch nicht freigegeben
+
+Build 15 (`B15-integrate`) baut das Modul in den Run-Modus ein: `src/game/progress_flow.c`
+(Logik, auf dem PC getestet), `src/game/ui_progress.c` (Graybox-Bildschirme). Erfahrung zählt nur,
+wenn der Spieler tötet (auch durch seinen eigenen Statuseffekt) oder selbst perfekt pariert.
+Nach jeder Wahl, jedem Kauf, jedem Fund und jedem Ein- oder Ausbau werden `progress_mods()` und
+`progress_apply_mods()` auf den Spieler übertragen.
+
+Hinweis zum Code: Die Waffen-Nummern des Moduls heißen jetzt `PW_KATANA`, `PW_PISTOL`,
+`PW_MELEE2`, `PW_RANGED2` (vorher `WPN_…`), weil `combat/weapons.h` dieselben Namen benutzt.
+
+| ID | Frage | Vorschlag |
+|---|---|---|
+| R41 | Wo lebt der Fortschritt eines Runs? | Im Spielzustand; jeder Run beginnt mit einem frischen Fortschritt aus dem Seed des Runs. Tod oder neuer Run setzen Stufe, XP, Credits, Upgrades, Implantate und Waffen zurück. Nur im Run-Modus; der Wellen-Modus bleibt ohne Fortschritt |
+| R42 | Wann genau erscheint das Level-up-Angebot? | Wenn der Raum geräumt ist (Türen offen), kein Gegner lebt, der Spieler lebt und das seit 30 Frames so ist. Nie in der Pause zwischen zwei Wellen. Das Spiel steht, solange die Karten offen sind; schließen geht nur durch eine Wahl. Mehrere Aufstiege kommen direkt nacheinander |
+| R43 | Wie sehen die Karten aus und wie wählt man? | 3 Karten nebeneinander: Seltenheit (Farbe und Wort), Name, Wirkung in einer Zeile, Stufe x/max. ←/→ wählt (rundum), ✕ nimmt |
+| R44 | Wie kommen die Credits an? | Sofort beim Kill gutgeschrieben; über dem Körper schwebt 45 Frames lang „+12 CR“ |
+| R45 | Wie verhalten sich Pickups am Boden? | RAM und HP liegen im Abstand von 12 E um den Körper, immer im Raum. Ab 24 E fliegen sie mit 2,5 E pro Frame zum Spieler, bei 8 E sind sie aufgenommen. RAM/HP verschwinden nach 600 Frames (10 s, die letzten 2 s blinken); Waffen und Implantate verschwinden nie. Höchstens 16 gleichzeitig |
+| R46 | Was passiert mit liegengebliebenen Funden beim Raumwechsel? | Waffen und Implantate werden automatisch mitgenommen, RAM und HP sind weg |
+| R47 | Nimmt man HP/RAM auf, wenn sie voll sind? | Nein: sie bleiben liegen (und laufen ab), bis man sie braucht |
+| R48 | Wohin kommt eine gefundene oder gekaufte Waffe? | Sofort in die Hand: Mono-Hammer in den 2. Nahkampf-Platz (↓ wechselt), Schrotflinte ersetzt die Pistole. Die Pistole bleibt im Besitz; zurückwechseln erst ab Phase 3 beim Waffenhändler |
+| R49 | Wie öffnet man den Händler? | Die Ware wird beim Betreten des Shop-Raums gewürfelt und beim Verlassen geschlossen. ✕ in höchstens 40 E Abstand zum Händler öffnet den Shop (statt Dash), beliebig oft, solange man im Raum ist. In Phase 2 ist ein Run ein Bereich: Preisaufschlag 0 % |
+| R50 | Wie bedient man den Shop? | L/R wechselt zwischen SHOP und CYBERWARE, ↑/↓ wählt den Platz (rundum), ✕ kauft, □ würfelt neu, ○ verlässt. Kurze Meldungen: GEKAUFT, ZU WENIG CREDITS, AUSVERKAUFT |
+| R51 | Wie baut man Cyberware ein? | Im Tab CYBERWARE stehen alle 6 Implantate (besessen hell, eingebaut cyan). ✕ baut ein oder, wenn schon eingebaut, aus. Belegter Slot: Meldung „erst ausbauen“ (kein stilles Tauschen, R17). Kapazität als Zahl und Balken. In Phase 2 nur beim Händler |
+| R52 | Was tun Medkit, RAM-Chip und Upgrade-Chip? | Medkit +40 HP, RAM-Chip +5 RAM, beides sofort und höchstens bis zum Maximum. Upgrade-Chip: ein zusätzliches Angebot, sobald der Shop-Bildschirm zu ist |
+| R53 | Wer setzt RAM-Maximum, Magazin und Regel-Flags? | Nur `progress_apply_mods()`: seit B16 verschiebt der Kampf-Kern damit RAM-Maximum (10 + Bonus, Daten-Optik +4), Magazin und Dash-Ladungen; beim Ausbau wird gekappt. Das Spiel rechnet nichts dazu. Regel-Flags, die der Fortschritt nicht gesetzt hat (Debug-Menü UPGRADE RULES), bleiben beim Übertragen erhalten |
+| R54 | Wo stehen Stufe und Credits im HUD? | Kleine Leiste unten rechts: Stufe, XP-Balken bis zur nächsten Stufe, „LV UP“ blinkt bei offenem Aufstieg, Credits, CW eingebaut/besessen (pink, wenn ein besessenes Implantat nicht eingebaut ist). Das Panel oben links bleibt unverändert |
+| R55 | Wie prüfen wir das Phase-2-Gate ohne PSP? | Test `tests/test_run_gate.c`: der Bot spielt 16 ganze Runs (Seeds fest), nimmt immer die erste Karte, kauft, was er sich leisten kann, baut ein, was passt, und geht weiter. Stillstand = 20 s ohne jede Änderung oder 25 Minuten ohne Ende. Geprüft: kein Stillstand, jeder Run endet am Ausgang oder mit dem Tod, XP und Aufstiege, Shop besucht, Credits, Pickups. Er meldet die mittlere Run-Länge (heute etwa 0,7 Minuten für den starken Bot: die Räume sind für 15–20 Minuten noch zu klein und zu leer) |
