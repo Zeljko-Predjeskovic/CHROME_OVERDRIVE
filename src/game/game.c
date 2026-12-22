@@ -9,6 +9,8 @@
 #define PLAYER_STAGGER 30          /* COMBAT_SPEC 5.2 */
 #define PUNK_HP        40          /* COMBAT_SPEC 11 */
 #define PUNK_POISE     30
+#define GUN_HP         35          /* COMBAT_SPEC 11: Gunslinger */
+#define GUN_POISE      25
 #define CAM_FOLLOW     0.12f
 #define BANNER_FRAMES  45
 
@@ -23,20 +25,22 @@ static void banner(Game *g, const char *text) {
     g->banner_frames = BANNER_FRAMES;
 }
 
-/* puts a punk into a dead slot, or a new one; the pool never grows past the largest wave */
-static int spawn_punk(Game *g, float x, float y, uint32_t seed) {
+/* puts an enemy into a dead slot, or a new one; the pool never grows past the largest wave */
+static int spawn_enemy(Game *g, AiKind kind, float x, float y, uint32_t seed) {
     Combat *c = &g->cb;
     int slot = -1;
     for (int i = 0; i < c->n; i++)
         if (i != g->player && !c->a[i].alive) { slot = i; break; }
     int keep = c->n;
     if (slot >= 0) c->n = slot;                    /* combat_add writes at index n */
-    int id = combat_add(c, &g_punk_knife, 1, PUNK_HP, PUNK_POISE, x, y);
+    int gun = kind == AI_GUNSLINGER;   /* the Gunslinger has the punk's legs and dash, never its knife */
+    int id = combat_add(c, &g_punk_knife, 1, gun ? GUN_HP : PUNK_HP, gun ? GUN_POISE : PUNK_POISE, x, y);
     if (slot >= 0) c->n = keep;
     if (id < 0) return -1;
     float dx = c->a[g->player].x - x, dy = c->a[g->player].y - y, l = sqrtf(dx * dx + dy * dy);
     if (l > 0.001f) { c->a[id].face_x = dx / l; c->a[id].face_y = dy / l; }
-    ai_add(&g->ai, id, AI_STREET_PUNK, seed);
+    combat_give_gun(c, id, gun ? &g_jackal_pistol : 0);
+    ai_add(&g->ai, id, kind, seed);
     memset(g->trail[id], 0, sizeof(g->trail[id]));
     g->flash[id] = 0;
     return id;
@@ -49,12 +53,13 @@ static void start_wave(Game *g, int wave) {
     g->state = GS_FIGHT;
     int n = WAVE_FIRST + wave - 1;
     if (n > WAVE_MAX) n = WAVE_MAX;
+    int guns = wave >= 3 ? WAVE_GUNS_MAX : wave - 1;   /* V15: none in wave 1, one in wave 2, then two */
     const Actor *p = &g->cb.a[g->player];
     for (int k = 0; k < n; k++) {
         float a = 6.2831853f * (float)k / (float)n + 0.4f * (float)wave;
         float x = clampf(p->x + SPAWN_RING * cosf(a), ARENA_HALF - 10);
         float y = clampf(p->y + SPAWN_RING * sinf(a), ARENA_HALF - 10);
-        spawn_punk(g, x, y, (uint32_t)wave * 31u + (uint32_t)k);
+        spawn_enemy(g, k < guns ? AI_GUNSLINGER : AI_STREET_PUNK, x, y, (uint32_t)wave * 31u + (uint32_t)k);
     }
 }
 
@@ -66,6 +71,7 @@ static void new_run(Game *g) {
     p->stagger_frames = PLAYER_STAGGER;
     combat_give_gun(&g->cb, g->player, &g_pistol);   /* 4.4: the pistol is always on circle */
     ai_init(&g->ai, g->player);
+    g->ai.bound = ARENA_HALF;
     g->kills = 0;
     memset(g->trail, 0, sizeof(g->trail));
     memset(g->flash, 0, sizeof(g->flash));
@@ -263,6 +269,8 @@ static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
         if (i != g->player && a->alive && a->act != g->last_act[i] && a->act >= ACT_LIGHT1 && a->act <= ACT_DASH_ATTACK &&
             (a->moves->act[a->act].flags & AF_UNPARRYABLE))
             sfx(g, SFX_DANGER);
+        if (i != g->player && a->alive && a->act != g->last_act[i] && a->act == ACT_SHOOT && a->gun && a->gun->aim > 0)
+            sfx(g, SFX_LASER);                             /* spec 9: the laser line starts */
         g->last_act[i] = a->act;
     }
     g->sfx_pitch = p->od_active ? 50 : 100;

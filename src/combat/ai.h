@@ -9,13 +9,16 @@
 #define AI_MELEE_TOKENS 2          /* spec default (10); the live value is g_tune.melee_tokens */
 #define AI_THINK       10          /* new decision every 10 frames */
 
-typedef enum { AI_NONE, AI_STREET_PUNK } AiKind;
+typedef enum { AI_NONE, AI_STREET_PUNK, AI_GUNSLINGER } AiKind;
+#define AI_GUN_TOKENS 2           /* spec 10: at most 2 shoot at the same time */
 
 typedef struct {
     AiKind kind;
     int react;                     /* frames before it sees what the player does */
     int32_t think;                 /* own time until the next decision, fixed point */
     int token;                     /* holds a melee token */
+    int gun_token;                 /* holds one of the AI_GUN_TOKENS (Gunslinger) */
+    int32_t dash_cd;               /* own time before the next evasive dash (Gunslinger) */
     int32_t cooldown;              /* own time before it may ask for a token again */
     int phase;                     /* 0 positioning, 1 attack pressed, 2 attack running */
     int circle;                    /* +1 / -1: which way it circles while waiting */
@@ -26,6 +29,7 @@ typedef struct {
 typedef struct {
     AiBrain b[CB_MAX_ACTORS];
     int player;
+    float bound;                   /* arena half size for fleeing (0 = open field) */
     float hx[AI_HISTORY], hy[AI_HISTORY];
     uint32_t frames;               /* frames recorded */
 } Ai;
@@ -35,5 +39,6 @@ void ai_add(Ai *ai, int actor, AiKind kind, uint32_t seed);
 /* call once per frame before combat_step; writes out[] only for actors with a brain */
 void ai_step(Ai *ai, const Combat *c, Intent *out);
 int  ai_tokens_in_use(const Ai *ai);
+int  ai_gun_tokens_in_use(const Ai *ai);
 
 #endif

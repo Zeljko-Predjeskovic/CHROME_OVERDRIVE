@@ -58,8 +58,11 @@ typedef struct {
     float assist;                       /* degrees of aim help without lock-on */
     int16_t weave;                      /* frames the light chain stays open after a woven shot */
     float knock;
+    int16_t aim;                        /* frames of laser line before the startup (spec 9), 0 = none */
+    int16_t burst, gap;                 /* shots per trigger (0 = 1) and frames between them */
 } GunDef;
 extern const GunDef g_pistol;
+extern const GunDef g_jackal_pistol;    /* Gunslinger (spec 11) */
 
 extern const Moveset g_katana;      /* player and Razor (spec 4.1) */
 extern const Moveset g_punk_knife;  /* Street Punk (spec 11) */
@@ -101,6 +104,7 @@ typedef struct {
     int32_t since_shot;                  /* fixed: actor time since the last shot (idle reload) */
     ActionId weave_next;                 /* light that continues the chain after a woven shot */
     int32_t weave_left;                  /* fixed */
+    int aim_target;                      /* who the laser follows, -1 = straight on */
     int32_t hitstop;                     /* real frames left, fixed */
     int32_t time;                        /* this frame's time factor, fixed (spec 8.1) */
     uint8_t buf_age[8];                  /* per intent bit: frames since press, 0 = none */
@@ -161,6 +165,9 @@ int  combat_count(const Combat *c, CombatEventType t);   /* events of a type sin
 int  combat_phase(const Actor *a);
 void combat_give_gun(Combat *c, int i, const GunDef *gun);   /* full magazine */
 int  combat_projectiles(const Combat *c);          /* alive projectiles */                 /* 0 startup, 1 active, 2 recovery, -1 not an attack */
+/* a shot's laser line (spec 9): aiming, and frozen in its last frames (V12) */
+int combat_aiming(const Actor *a);
+int combat_aim_locked(const Actor *a);
 /* R: lock the nearest enemy (4.5) or release the lock; returns the target or -1 */
 int combat_lock(Combat *c, int i);
 uint32_t combat_hash(const Combat *c);

@@ -14,6 +14,19 @@
 #define COOLDOWN_SPREAD   60
 #define STAGGER_COOLDOWN  90
 
+/* Gunslinger (spec 10, 11; V14) */
+#define GS_REACT          16        /* spec 10: 12-20 per enemy */
+#define GS_NEAR           120.0f    /* spec 10: ranged enemies keep 120-180 E */
+#define GS_FAR            180.0f
+#define GS_FLEE           70.0f     /* closer than this: runs */
+#define GS_DASH_DIST      48.0f     /* closer than this: dashes to the side */
+#define GS_DASH_CD        120
+#define GS_SHOOT_MIN      100.0f
+#define GS_SHOOT_MAX      260.0f
+#define GS_COOLDOWN_MIN   60        /* between bursts, plus up to GS_COOLDOWN_SPREAD */
+#define GS_COOLDOWN_SPREAD 60
+#define GS_WALL           28.0f     /* this close to the arena edge it stops backing into it */
+
 static uint32_t rnd(AiBrain *b) {
     uint32_t x = b->rng ? b->rng : 1u;
     x ^= x << 13; x ^= x >> 17; x ^= x << 5;
@@ -26,7 +39,7 @@ void ai_add(Ai *ai, int actor, AiKind kind, uint32_t seed) {
     AiBrain *b = &ai->b[actor];
     memset(b, 0, sizeof(*b));
     b->kind = kind;
-    b->react = g_tune.punk_react;
+    b->react = kind == AI_GUNSLINGER ? GS_REACT : g_tune.punk_react;
     b->rng = seed * 2654435761u + 1u;
     b->circle = (rnd(b) & 1) ? 1 : -1;
     b->think = (int32_t)(rnd(b) % AI_THINK) * FX_ONE;   /* spread the decisions over the frames */
@@ -35,6 +48,12 @@ void ai_add(Ai *ai, int actor, AiKind kind, uint32_t seed) {
 int ai_tokens_in_use(const Ai *ai) {
     int n = 0;
     for (int i = 0; i < CB_MAX_ACTORS; i++) n += ai->b[i].kind != AI_NONE && ai->b[i].token;
+    return n;
+}
+
+int ai_gun_tokens_in_use(const Ai *ai) {
+    int n = 0;
+    for (int i = 0; i < CB_MAX_ACTORS; i++) n += ai->b[i].kind != AI_NONE && ai->b[i].gun_token;
     return n;
 }
 
@@ -51,6 +70,27 @@ static void give_back(AiBrain *b, int cooldown) {
 static void norm(float *x, float *y) {
     float l = sqrtf(*x * *x + *y * *y);
     if (l > 0.001f) { *x /= l; *y /= l; } else { *x = *y = 0; }
+}
+
+/* keep apart from the other enemies; separation steers, it does not slow down */
+static void steer(const Combat *c, int i, float *pmx, float *pmy) {
+    const Actor *a = &c->a[i];
+    float mx = *pmx, my = *pmy;
+    float px = 0, py = 0;
+    for (int j = 0; j < c->n; j++) {
+        const Actor *o = &c->a[j];
+        if (j == i || !o->alive || o->team != a->team) continue;
+        float ox = a->x - o->x, oy = a->y - o->y, od = sqrtf(ox * ox + oy * oy);
+        if (od < SEPARATION && od > 0.001f) { px += ox / od * (1 - od / SEPARATION); py += oy / od * (1 - od / SEPARATION); }
+    }
+    float want = sqrtf(mx * mx + my * my);         /* how fast it meant to go */
+    mx += px * 1.5f; my += py * 1.5f;
+    float l = sqrtf(mx * mx + my * my);
+    if (l > 0.001f) {                               /* separation steers, it does not slow down */
+        float k = (want > 0.001f ? want : (l > 1 ? 1 : l)) / l;
+        mx *= k; my *= k;
+    }
+    *pmx = mx; *pmy = my;
 }
 
 static void think_punk(Ai *ai, const Combat *c, int i, float sx, float sy, Intent *out) {
@@ -78,22 +118,78 @@ static void think_punk(Ai *ai, const Combat *c, int i, float sx, float sy, Inten
         else { mx = -ty * (float)b->circle * 0.6f; my = tx * (float)b->circle * 0.6f; }
     }
 
-    /* keep apart from the other enemies */
-    float px = 0, py = 0;
-    for (int j = 0; j < c->n; j++) {
-        const Actor *o = &c->a[j];
-        if (j == i || !o->alive || o->team != a->team) continue;
-        float ox = a->x - o->x, oy = a->y - o->y, od = sqrtf(ox * ox + oy * oy);
-        if (od < SEPARATION && od > 0.001f) { px += ox / od * (1 - od / SEPARATION); py += oy / od * (1 - od / SEPARATION); }
-    }
-    float want = sqrtf(mx * mx + my * my);         /* how fast it meant to go */
-    mx += px * 1.5f; my += py * 1.5f;
-    float l = sqrtf(mx * mx + my * my);
-    if (l > 0.001f) {                               /* separation steers, it does not slow down */
-        float k = (want > 0.001f ? want : (l > 1 ? 1 : l)) / l;
-        mx *= k; my *= k;
-    }
+    steer(c, i, &mx, &my);
     b->mx = mx; b->my = my;
+}
+
+static void think_gunslinger(Ai *ai, const Combat *c, int i, float sx, float sy, Intent *out) {
+    AiBrain *b = &ai->b[i];
+    const Actor *a = &c->a[i];
+    float dx = sx - a->x, dy = sy - a->y, d = sqrtf(dx * dx + dy * dy);
+    float tx = dx, ty = dy;
+    norm(&tx, &ty);
+    float mx = 0, my = 0;
+    int ready = a->gun && a->ammo > 0 && a->reload <= 0 && b->cooldown <= 0;
+    /* near a wall: dash and slide to the side that leads back into the room */
+    float lim = ai->bound - GS_WALL;
+    int at_wall = ai->bound > 0 && (fabsf(a->x) > lim || fabsf(a->y) > lim);
+    if (at_wall) b->circle = (-ty * -a->x + tx * -a->y) >= 0 ? 1 : -1;
+
+    if (d < GS_DASH_DIST && a->act == ACT_IDLE && a->dash_charges > 0 && b->dash_cd <= 0) {
+        mx = -ty * (float)b->circle; my = tx * (float)b->circle;     /* spec 11: dash to the side */
+        out->pressed |= IN_DASH;
+        out->held |= IN_DASH;
+        b->dash_cd = GS_DASH_CD * FX_ONE;
+        b->mx = mx; b->my = my;                                         /* the dash reads the stick */
+        return;
+    }
+    if (ready && a->act == ACT_IDLE && d >= GS_SHOOT_MIN && d <= GS_SHOOT_MAX &&
+        ai_gun_tokens_in_use(ai) < AI_GUN_TOKENS) {
+        b->gun_token = 1;
+        b->phase = 1;
+        out->pressed |= IN_SHOOT;
+        out->held |= IN_SHOOT;
+        b->mx = b->my = 0;                                              /* the laser aims, the stick rests */
+        return;
+    }
+    if (d < GS_NEAR) {
+        float k = d < GS_FLEE ? 1.0f : 0.8f;
+        mx = -tx * k; my = -ty * k;
+        if (at_wall && (mx * a->x + my * a->y) > 0) {   /* backing out of the arena: go around instead */
+            mx = -ty * (float)b->circle * k; my = tx * (float)b->circle * k;
+        }
+    }
+    else if (d > GS_FAR) { mx = tx; my = ty; }
+    else { mx = -ty * (float)b->circle * 0.5f; my = tx * (float)b->circle * 0.5f; }
+    steer(c, i, &mx, &my);
+    b->mx = mx; b->my = my;
+}
+
+static void step_gunslinger(Ai *ai, const Combat *c, int i, Intent *out) {
+    AiBrain *b = &ai->b[i];
+    const Actor *a = &c->a[i];
+    if (b->cooldown > 0) b->cooldown -= a->time;
+    if (b->dash_cd > 0) b->dash_cd -= a->time;
+    if (a->act == ACT_SHOOT) { b->phase = 2; out->mx = out->my = 0; return; }
+    if (b->phase != 0) {                       /* the burst ended, was broken, or never started */
+        b->gun_token = 0;
+        b->phase = 0;
+        b->think = 0;
+        b->cooldown = (GS_COOLDOWN_MIN + (int)(rnd(b) % GS_COOLDOWN_SPREAD)) * FX_ONE;
+    }
+    if (a->act == ACT_DASH) { out->mx = b->mx; out->my = b->my; return; }
+    b->think -= a->time;
+    if (b->think <= 0) {
+        b->think += AI_THINK * FX_ONE;
+        if (ai->frames > (uint32_t)b->react) {
+            uint32_t k = (ai->frames - 1 - (uint32_t)b->react) % AI_HISTORY;
+            think_gunslinger(ai, c, i, ai->hx[k], ai->hy[k], out);
+        } else {
+            b->mx = b->my = 0;
+        }
+    }
+    out->mx = b->mx;
+    out->my = b->my;
 }
 
 void ai_step(Ai *ai, const Combat *c, Intent *out) {
@@ -106,14 +202,16 @@ void ai_step(Ai *ai, const Combat *c, Intent *out) {
         AiBrain *b = &ai->b[i];
         const Actor *a = &c->a[i];
         if (b->kind == AI_NONE) continue;
-        if (!a->alive) { if (b->token) give_back(b, 0); continue; }
+        if (!a->alive) { if (b->token) give_back(b, 0); b->gun_token = 0; continue; }
 
         if (a->act == ACT_STAGGER || a->act == ACT_RECOIL) {
             if (b->token) give_back(b, STAGGER_COOLDOWN);
+            if (b->gun_token) { b->gun_token = 0; b->phase = 0; b->cooldown = STAGGER_COOLDOWN * FX_ONE; }
             b->mx = b->my = 0;
             out[i].mx = out[i].my = 0;
             continue;
         }
+        if (b->kind == AI_GUNSLINGER) { step_gunslinger(ai, c, i, &out[i]); continue; }
         if (b->cooldown > 0) b->cooldown -= a->time;
 
         /* the running combo: chain light 2 from light 1's recovery, then give the token back */

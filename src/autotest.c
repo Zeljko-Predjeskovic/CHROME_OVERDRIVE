@@ -13,7 +13,7 @@ enum { OP_WAIT, OP_PRESS, OP_HOLD, OP_STICK, OP_BOT, OP_SHOT, OP_UNTIL, OP_SET, 
 /* conditions for OP_UNTIL / OP_CHECK */
 enum { C_LOCKED, C_PLAYER_ACTIVE, C_ENEMY_SIGNAL, C_PARRY_BANNER, C_OD_ACTIVE, C_STAGGER_NEAR,
        C_FINISHERS, C_KILLS, C_WAVE, C_DEAD, C_WAVE1_FRESH, C_PAUSED, C_NOT_PAUSED, C_PARRIES,
-       C_MENU_OPEN, C_MENU_FROZEN, C_DEBUG_VIEW, C_SLOW, C_DEBUG_OFF, C_SOUND_PLAYED, C_SOUND_NONE_DROPPED, C_TESTER, C_SHOTS, C_AMMO };
+       C_MENU_OPEN, C_MENU_FROZEN, C_DEBUG_VIEW, C_SLOW, C_DEBUG_OFF, C_SOUND_PLAYED, C_SOUND_NONE_DROPPED, C_TESTER, C_SHOTS, C_AMMO, C_LASER };
 /* setters for OP_SET */
 enum { S_OD_FULL, S_PLAYER_FRAIL, S_PLAYER_TOUGH };
 
@@ -50,6 +50,7 @@ static const Step k_script[] = {
     { OP_CHECK, C_DEBUG_OFF, 1, "debug_view_off" },
     { OP_BOT, 0, 1800, 0 }, { OP_SHOT, 0, 0, "10_later_wave" },
     { OP_CHECK, C_KILLS, 4, "bot_kills_4" }, { OP_CHECK, C_WAVE, 2, "reached_wave_2" }, { OP_CHECK, C_PARRIES, 1, "parried_once" },
+    { OP_UNTIL, C_LASER, 2400, "gunslinger_laser_frozen" }, { OP_SHOT, 0, 0, "21_gunslinger_laser" },
     { OP_PRESS, PAD_START, 0, 0 }, { OP_WAIT, 4, 0, 0 }, { OP_CHECK, C_PAUSED, 1, "start_pauses" }, { OP_SHOT, 0, 0, "11_pause" },
     TAP(PAD_SELECT), { OP_CHECK, C_TESTER, 2, "select_in_pause_next_tester" }, { OP_SHOT, 0, 0, "17_tester_2" },
     { OP_PRESS, PAD_START, 0, 0 }, { OP_WAIT, 4, 0, 0 }, { OP_CHECK, C_NOT_PAUSED, 1, "start_resumes" },
@@ -128,6 +129,10 @@ static int cond(int c, int arg) {
     case C_TESTER: return g_g->stats.tester == arg && g_g->paused && !g_g->dbg.open && g_g->wave == 1;
     case C_SHOTS: return combat_count(&g_g->cb, EV_SHOT) >= arg;
     case C_AMMO: return p->ammo == arg;
+    case C_LASER:                       /* a Gunslinger's laser in its frozen last frames */
+        for (int i = 0; i < g_g->cb.n; i++)
+            if (g_g->cb.a[i].alive && combat_aim_locked(&g_g->cb.a[i])) return 1;
+        return 0;
     case C_SOUND_PLAYED: return (int)audio_played() >= arg;
     case C_SOUND_NONE_DROPPED: return audio_dropped() == 0;
     case C_DEBUG_OFF: return !g_g->dbg.open && !g_g->dbg.hitboxes && !g_g->dbg.info && g_g->dbg.slow == 0;

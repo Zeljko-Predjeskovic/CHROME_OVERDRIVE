@@ -63,11 +63,18 @@ static const ActionDef *def_of(const Actor *a, ActionId id) { return &a->moves->
 static int exists(const ActionDef *d) { return d->startup || d->active || d->recovery; }
 static int is_attack(ActionId id) { return id >= ACT_LIGHT1 && id <= ACT_DASH_ATTACK; }
 
+#define AIM_FROZEN 10   /* V12: the laser stops following in its last 10 frames */
+
+static int gun_shots(const GunDef *g) { return g->burst > 1 ? g->burst : 1; }
+static int gun_first(const GunDef *g) { return g->aim + g->startup + 1; }               /* frame of shot 1 */
+static int gun_last(const GunDef *g) { return gun_first(g) + (gun_shots(g) - 1) * g->gap; }
+static int gun_len(const GunDef *g) { return gun_last(g) - 1 + g->recovery; }
+
 static int32_t action_len(const Actor *a) {
     switch (a->act) {
     case ACT_IDLE: case ACT_GUARD: return 0;                    /* open-ended */
     case ACT_STAGGER: case ACT_RECOIL: case ACT_GUARD_WHIFF: return a->act_len;
-    case ACT_SHOOT: return a->gun ? (a->gun->startup + a->gun->recovery) * FX_ONE : 0;
+    case ACT_SHOOT: return a->gun ? gun_len(a->gun) * FX_ONE : 0;
     default: {
         const ActionDef *d = def_of(a, a->act);
         return (d->startup + d->active + d->recovery) * FX_ONE;
@@ -149,6 +156,7 @@ int combat_add(Combat *c, const Moveset *m, int team, int hp, int poise, float x
     a->dash_charges = DASH_CHARGES;
     a->time = FX_ONE;
     a->lock = -1;
+    a->aim_target = -1;
     return c->n++;
 }
 
@@ -224,6 +232,13 @@ void combat_give_gun(Combat *c, int i, const GunDef *gun) {
     a->reload = a->since_shot = 0;
 }
 
+int combat_aiming(const Actor *a) {
+    return a->act == ACT_SHOOT && a->gun && a->gun->aim > 0 && a->frame >= 1 && a->frame <= a->gun->aim;
+}
+int combat_aim_locked(const Actor *a) {
+    return combat_aiming(a) && a->frame > a->gun->aim - AIM_FROZEN;
+}
+
 int combat_projectiles(const Combat *c) {
     int n = 0;
     for (int k = 0; k < CB_MAX_PROJ; k++) n += c->p[k].alive;
@@ -231,7 +246,7 @@ int combat_projectiles(const Combat *c) {
 }
 
 int combat_phase(const Actor *a) {
-    if (a->act == ACT_SHOOT && a->gun) return a->frame <= a->gun->startup ? 0 : 2;
+    if (a->act == ACT_SHOOT && a->gun) return a->frame < gun_first(a->gun) ? 0 : 2;
     if (!is_attack(a->act) && a->act != ACT_FINISHER) return -1;
     const ActionDef *d = def_of(a, a->act);
     if (a->frame <= d->startup) return 0;
@@ -260,6 +275,7 @@ uint32_t combat_hash(const Combat *c) {
 /* 4.4: the lock target; without a lock the facing, helped toward an enemy within `assist` degrees */
 static void aim_shot(Combat *c, int i) {
     Actor *a = &c->a[i];
+    a->aim_target = a->lock;
     if (a->lock >= 0) { face_to(a, &c->a[a->lock]); return; }
     int best = -1;
     float best_off = a->gun->assist;
@@ -270,6 +286,7 @@ static void aim_shot(Combat *c, int i) {
         if (off <= best_off) { best_off = off; best = j; }
     }
     if (best >= 0) face_to(a, &c->a[best]);
+    a->aim_target = best;
 }
 
 static uint32_t next_rng(Combat *c) {
@@ -317,7 +334,7 @@ static Allowed allowed(const Actor *a) {
         break;
     }
     case ACT_SHOOT:
-        if (a->gun && f > a->gun->startup) r.defend = 1;   /* dash and guard cancel the shot's recovery */
+        if (a->gun && f > gun_last(a->gun)) r.defend = 1;   /* dash and guard cancel the shot's recovery */
         break;
     case ACT_DASH:
         if (f >= DASH_ATTACK_FROM && exists(def_of(a, ACT_DASH_ATTACK))) {
@@ -379,7 +396,7 @@ static void decide(Combat *c, int i) {
         /* V9: a shot from a light's recovery keeps the chain open until `weave` frames after the shot */
         if (ok.weave != ACT_IDLE && exists(def_of(a, ok.weave))) {
             a->weave_next = ok.weave;
-            a->weave_left = (a->gun->startup + a->gun->recovery + a->gun->weave) * FX_ONE;
+            a->weave_left = (gun_len(a->gun) + a->gun->weave) * FX_ONE;
         } else {
             a->weave_left = 0;
         }
@@ -440,9 +457,13 @@ static int frame_logic(Combat *c, int i, Hit *hits, int *nhits) {
     }
     case ACT_SHOOT: {
         const GunDef *g = a->gun;
-        if (!g || f <= g->startup || a->hit_mask) return 0;   /* V10: the shot leaves on frame startup + 1 */
-        a->hit_mask = 1;
-        if (a->lock >= 0) face_to(a, &c->a[a->lock]);
+        if (!g) return 0;
+        if (g->aim > 0 && f <= g->aim - AIM_FROZEN && a->aim_target >= 0 && c->a[a->aim_target].alive)
+            face_to(a, &c->a[a->aim_target]);                 /* the laser follows (spec 9, V12) */
+        int fired = (int)a->hit_mask;                         /* shots of this burst so far */
+        if (fired >= gun_shots(g) || a->ammo <= 0 || f < gun_first(g) + fired * g->gap) return 0;
+        a->hit_mask = (uint32_t)(fired + 1);                  /* V10: shot 1 leaves on frame aim + startup + 1 */
+        if (g->aim == 0 && a->lock >= 0) face_to(a, &c->a[a->lock]);
         for (int k = 0; k < CB_MAX_PROJ; k++) {
             Projectile *p = &c->p[k];
             if (p->alive) continue;
@@ -578,7 +599,7 @@ static void resolve(Combat *c, Hit h) {
         in_startup = b->frame <= bd->startup;
         superarmor = (bd->flags & AF_SUPERARMOR) && b->frame <= bd->startup + bd->active;
     } else if (b->act == ACT_SHOOT && b->gun) {
-        in_startup = b->frame <= b->gun->startup;   /* V11: a shot in its startup breaks like a melee attack */
+        in_startup = b->frame < gun_first(b->gun);   /* V11: a shot in its startup breaks like a melee attack */
     }
     if (superarmor) pd /= 2;
     b->poise -= pd * FX_ONE;
@@ -651,7 +672,7 @@ static int resolve_proj(Combat *c, Projectile *p, int j) {
         in_startup = b->frame <= bd->startup;
         superarmor = (bd->flags & AF_SUPERARMOR) && b->frame <= bd->startup + bd->active;
     } else if (b->act == ACT_SHOOT && b->gun) {
-        in_startup = b->frame <= b->gun->startup;
+        in_startup = b->frame < gun_first(b->gun);
     }
     if (superarmor) pd /= 2;
     b->poise -= pd * FX_ONE;

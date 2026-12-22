@@ -81,6 +81,14 @@ bullets from the front, a dash flies through them, and in Overdrive they crawl i
 a long tracer. The HUD shows the rounds or the reload. Enemies can carry the same gun; Street Punks
 don't (the Gunslinger comes next).
 
+## Build 7: Gunslinger (Phase 1b)
+
+From wave 2 on, Chrome Jackals Gunslingers join the punks (one in wave 2, two from wave 3). They
+are redder, slimmer and wear a hat. A Gunslinger keeps 120-180 E away, runs from melee and dashes
+to the side when you get close. Before a burst its red laser line follows you for 20 frames, then
+freezes and blinks for 10: step or dash aside then and all three bullets miss. Bullets can be
+parried or blocked from the front. At most two Gunslingers shoot at the same time.
+
 ## Test in PPSSPP
 
 ```bash

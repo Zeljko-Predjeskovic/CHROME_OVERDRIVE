@@ -25,6 +25,7 @@
 #define C_TOWER     RGBA(26, 28, 46, 255)
 #define C_PLAYER    RGBA(70, 210, 255, 255)
 #define C_PUNK      RGBA(255, 128, 48, 255)
+#define C_GUNSLINGER RGBA(215, 70, 70, 255)   /* same gang, redder; long coat and hat */
 #define C_WHITE     RGBA(255, 255, 255, 255)
 #define C_RED       RGBA(255, 50, 60, 255)
 #define C_YELLOW    RGBA(255, 220, 60, 255)
@@ -115,7 +116,7 @@ static void draw_shadow(const Actor *a) { gfx3d_disc(a->x, a->y, 0.5f, 10, RGBA(
 
 static uint32_t body_color(const Game *g, int i) {
     const Actor *a = &g->cb.a[i];
-    uint32_t c = a->is_player ? C_PLAYER : C_PUNK;
+    uint32_t c = a->is_player ? C_PLAYER : g->ai.b[i].kind == AI_GUNSLINGER ? C_GUNSLINGER : C_PUNK;
     if (a->act == ACT_STAGGER) c = col_mix(c, RGBA(120, 120, 130, 255), 0.55f);
     if (g->flash[i] > 0) c = C_WHITE;
     if (a->is_player && g->red_edge > 0 && (g->red_edge / 3) % 2) c = col_mix(c, C_RED, 0.6f);
@@ -127,9 +128,15 @@ static void draw_body(const Game *g, int i) {
     float wob = a->act == ACT_STAGGER ? sinf((float)g->frame * 0.5f) * 2.0f : 0;
     float bx = a->x + wob, by = a->y;
     uint32_t c = body_color(g, i);
-    float tall = a->is_player ? BODY_TALL + 2 : BODY_TALL;
-    gfx3d_box(bx, by, 0, BODY_W, BODY_W * 0.8f, tall, c);
+    int gun = !a->is_player && g->ai.b[i].kind == AI_GUNSLINGER;
+    float tall = a->is_player ? BODY_TALL + 2 : gun ? BODY_TALL + 3 : BODY_TALL;
+    float w = gun ? BODY_W * 0.8f : BODY_W;   /* a slimmer, taller silhouette: readable at a glance */
+    gfx3d_box(bx, by, 0, w, w * 0.8f, tall, c);
     gfx3d_box(bx, by, tall, HEAD, HEAD, HEAD, col_mix(c, C_WHITE, 0.25f));
+    if (gun) {
+        gfx3d_box(bx, by, tall + HEAD, HEAD + 5, HEAD + 5, 1.5f, RGBA(40, 30, 40, 255));            /* hat brim */
+        gfx3d_box(bx + a->face_x * 7, by + a->face_y * 7, tall * 0.6f, 3, 3, 3, RGBA(50, 50, 60, 255)); /* pistol */
+    }
     /* visor on the facing side */
     gfx3d_box(bx + a->face_x * 4.5f, by + a->face_y * 4.5f, tall + 3, 3.5f, 3.5f, 2.5f,
               a->is_player ? C_NEON_CYAN : RGBA(255, 40, 40, 255));
@@ -137,7 +144,7 @@ static void draw_body(const Game *g, int i) {
 
 static void draw_ghosts(const Game *g, int i) {
     const Actor *a = &g->cb.a[i];
-    uint32_t base = a->is_player ? C_PLAYER : C_PUNK;
+    uint32_t base = a->is_player ? C_PLAYER : g->ai.b[i].kind == AI_GUNSLINGER ? C_GUNSLINGER : C_PUNK;
     for (int k = TRAIL_LEN - 1; k >= 0; k--) {
         const Ghost *t = &g->trail[i][k];
         if (t->age <= 0 || t->age > 12) continue;
@@ -412,6 +419,19 @@ static void draw_signals(const Game *g) {
         float pulse = 0.75f + 0.25f * sinf((float)a->frame * 0.9f);
         gfx_glow(sx, sy, (8 + 8 * grow) * pulse, col_a(c, 230));
         gfx_glow(sx, sy, 4, c);
+    }
+    /* laser line of an aiming gun (9): thin while it follows, thick and blinking once frozen (V12) */
+    for (int i = 0; i < g->cb.n; i++) {
+        const Actor *a = &g->cb.a[i];
+        if (!a->alive || a->is_player || !combat_aiming(a)) continue;
+        int locked = combat_aim_locked(a);
+        float len = a->gun->range;
+        float x0, y0, x1, y1;
+        gfx_project(a->x + a->face_x * 8, a->y + a->face_y * 8, 12, &x0, &y0);
+        gfx_project(a->x + a->face_x * len, a->y + a->face_y * len, 12, &x1, &y1);
+        int on = !locked || (a->frame / 2) % 2;
+        gfx_line(x0, y0, x1, y1, locked ? 2.0f : 1.0f, col_a(C_RED, on ? 230 : 120));
+        gfx_glow(x0, y0, locked ? 7 : 4, col_a(C_RED, 220));
     }
     gfx_additive(0);
 }

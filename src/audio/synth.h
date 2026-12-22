@@ -26,6 +26,7 @@ enum {
     SFX_WAVE_CLEAR,
     SFX_SHOT,           /* pistol (4.4) */
     SFX_RELOAD,
+    SFX_LASER,          /* Gunslinger starts aiming (spec 9) */
     SFX_COUNT
 };
 

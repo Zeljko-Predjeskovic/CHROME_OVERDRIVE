@@ -12,6 +12,7 @@
 #define ARENA_HALF      230.0f     /* fighting area: -230..230 E on both axes */
 #define WAVE_FIRST      3          /* punks in wave 1, one more each wave, at most WAVE_MAX */
 #define WAVE_MAX        6
+#define WAVE_GUNS_MAX   2          /* Gunslingers per wave from wave 3 on (V15) */
 #define WAVE_PAUSE      90         /* frames between a cleared wave and the next */
 #define RESTART_FRAMES  150        /* frames after the player's death */
 #define SPAWN_RING      170.0f
