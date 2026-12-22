@@ -57,7 +57,7 @@ Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Zie
 - [x] Pistole, Schießen auch mitten in einer Combo (B6; V8–V11 in COMBAT_SPEC 16 freigegeben)
 - [ ] Overdrive mit Energie, Nachbilder, gegnerisches Overdrive mit Ankündigung
 - [ ] Ein Quickhack (Waffe blockieren) mit RAM und Upload-Zeit
-- [x] Fernkampfgegner Gunslinger (B7; Vorschläge V12–V15 in COMBAT_SPEC 17 warten auf Freigabe)
+- [x] Fernkampfgegner Gunslinger (B7; V12–V15 in COMBAT_SPEC 17 freigegeben)
 - [ ] einfacher Roboter (Drohne), Elitegegner mit Overdrive
 - [ ] Einfaches HUD: HP, RAM, Overdrive, Waffe, Munition, Gegner-Lebensbalken
 - **Gate:** Die Beispiel-Combo aus dem Master-Prompt (Hack → Overdrive → Dash → Katana → Wechsel →

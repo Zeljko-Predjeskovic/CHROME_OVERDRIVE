@@ -1,6 +1,6 @@
 # CHROME//OVERDRIVE – Combat-Spezifikation
 
-**Version 1.6** · 2026-12-22 · gehört zu GDD v0.3 · Status: **freigegeben** (F1–F6, V1–V11); Abschnitt 17 (V12–V15) sind Vorschläge aus Build 7, noch nicht freigegeben
+**Version 1.7** · 2026-12-22 · gehört zu GDD v0.3 · Status: **freigegeben** (F1–F6, V1–V15)
 
 Diese Spezifikation beschreibt den Kampf von Prototyp 1a und 1b so genau, dass er ohne Rückfragen
 umgesetzt und getestet werden kann. Alle Zahlen sind **Startwerte** zum Ausprobieren auf der PSP; sie
@@ -19,6 +19,7 @@ Markierungen wie im GDD: **[B]** bestätigt, **[V]** Vorschlag, **[F]** frühere
 | 1.4 | 2026-12-22 | Abschnitt 16 neu: Lücken bei der Pistole (Build 6), Vorschläge V8–V11. Freigegebene Regeln unverändert |
 | 1.5 | 2026-12-22 | V8–V11 freigegeben, ohne Änderung |
 | 1.6 | 2026-12-22 | Abschnitt 17 neu: Lücken beim Gunslinger (Build 7), Vorschläge V12–V15. Freigegebene Regeln unverändert |
+| 1.7 | 2026-12-22 | V12–V15 freigegeben, ohne Änderung |
 
 ---
 
@@ -401,13 +402,13 @@ Weitere Festlegungen ohne Regelcharakter: Ein Projektil prüft seinen Weg in Sch
 4 E (nichts wird übersprungen); es startet 10 E vor der Figur; durch Unverwundbarkeit und Dash fliegt
 es hindurch und kann dahinter noch treffen.
 
-## 17. Vorschläge aus Build 7 (Gunslinger), noch nicht freigegeben
+## 17. Festlegungen aus Build 7 (Gunslinger), freigegeben 2026-12-22
 
 Abschnitt 11 legt den Gunslinger nur grob fest (35 HP, 25 Haltung, 3er-Salve mit 30 Frames
 Laserlinie, Dash zur Seite, hält Abstand, flieht vor Nahkampf). Build 7 ist nach diesen Vorschlägen
-gebaut; alle haben Unit-Tests in `tests/test_gunslinger.c`.
+gebaut; alle haben Unit-Tests in `tests/test_gunslinger.c`. Freigegeben am 2026-12-22 wie vorgeschlagen.
 
-| ID | Frage | Vorschlag |
+| ID | Frage | Entscheidung |
 |---|---|---|
 | V12 | Wie verhält sich die Laserlinie? | Sie folgt dem Ziel 20 Frames lang und friert in den letzten 10 Frames ein (dicker, blinkend). Alle drei Schüsse fliegen entlang der eingefrorenen Linie: Ein später Schritt oder Dash zur Seite weicht der ganzen Salve aus. Die Laserphase zählt als Anlauf: Ein Treffer mit mindestens 10 Haltung bricht sie ab (wie V11). Dash und Guard brechen erst nach dem letzten Schuss ab |
 | V13 | Werte der Gunslinger-Pistole? | Schaden 5, Haltung 4, kein Krit, Kugel 5 E pro Frame (langsamer als die des Spielers, damit Parieren lesbar bleibt), Reichweite 300, Schüsse 8 Frames auseinander, Erholung 24; die ganze Salve dauert 73 Frames. Magazin 3, danach 60 Frames Nachladen |
