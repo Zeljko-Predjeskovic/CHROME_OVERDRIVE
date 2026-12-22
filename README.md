@@ -3,6 +3,7 @@
 Isometric 2.5D cyberpunk action roguelike for the PSP (PSP-3000, ARK CFW), written in C11 with pspdev.
 
 - Design: [docs/GDD.md](docs/GDD.md) · Combat rules: [docs/COMBAT_SPEC.md](docs/COMBAT_SPEC.md)
+- Assets for Phase 3 (sizes, palette, ChatGPT prompts): [docs/ASSETS.md](docs/ASSETS.md)
 - Plan: [docs/ROADMAP.md](docs/ROADMAP.md) · Combat plan: [docs/COMBAT_PLAN.md](docs/COMBAT_PLAN.md)
 - Tests: [docs/TEST_LOG.md](docs/TEST_LOG.md)
 
