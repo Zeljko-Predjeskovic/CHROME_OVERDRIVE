@@ -1,6 +1,6 @@
 # CHROME//OVERDRIVE – Combat-Spezifikation
 
-**Version 1.10** · 2026-12-22 · gehört zu GDD v0.3 · Status: **freigegeben** (F1–F6, V1–V19); Abschnitt 19 (V20–V23) sind Vorschläge aus Build 9, noch nicht freigegeben
+**Version 1.11** · 2026-12-22 · gehört zu GDD v0.3 · Status: **freigegeben** (F1–F6, V1–V23)
 
 Diese Spezifikation beschreibt den Kampf von Prototyp 1a und 1b so genau, dass er ohne Rückfragen
 umgesetzt und getestet werden kann. Alle Zahlen sind **Startwerte** zum Ausprobieren auf der PSP; sie
@@ -23,6 +23,7 @@ Markierungen wie im GDD: **[B]** bestätigt, **[V]** Vorschlag, **[F]** frühere
 | 1.8 | 2026-12-22 | Abschnitt 18 neu: Lücken bei der Wachdrohne (Build 8), Vorschläge V16–V19. Freigegebene Regeln unverändert |
 | 1.9 | 2026-12-22 | V16–V19 freigegeben, ohne Änderung |
 | 1.10 | 2026-12-22 | Abschnitt 19 neu: Lücken bei Razor (Build 9), Vorschläge V20–V23. Freigegebene Regeln unverändert |
+| 1.11 | 2026-12-22 | V20–V23 freigegeben, ohne Änderung |
 
 ---
 
@@ -435,14 +436,14 @@ Unit-Tests in `tests/test_drone.c`. Freigegeben am 2026-12-22 wie vorgeschlagen.
 | V18 | Was heißt "keine Haltung" und "2 Paraden"? | Treffer machen keinen Haltungsschaden, staggern und unterbrechen sie nie, auch nicht in der Laserphase. Jede parierte Kugel (normal oder perfekt) zählt; bei 2 staggert sie 60 Frames, dann zählt es von vorn. Ein Finisher geht wie bei jedem gestaggerten Gegner. Anzeige: 2 Punkte unter der HP-Leiste |
 | V19 | Bewegung und Wellen? | Bewegt sich wie der Gunslinger (120–180 E Abstand, weicht an der Wand seitlich aus), aber ohne Dash; Reaktionszeit 12. Welle 4 bringt eine Drohne, ab Welle 5 zwei; sie ersetzen Punks, die Gesamtzahl bleibt |
 
-## 19. Vorschläge aus Build 9 (Razor), noch nicht freigegeben
+## 19. Festlegungen aus Build 9 (Razor), freigegeben 2026-12-22
 
 Abschnitt 11 legt fest: 120 HP, 80 Haltung, Katana mit den Frame-Daten des Spielers, pariert 30 % der
 leichten Angriffe nach dem zweiten Treffer (Signal: Klinge leuchtet), Overdrive 90 Frames einmal pro
 20 s. Razor benutzt Katana, Guard, Parieren und Overdrive des Kampf-Kerns unverändert; nur die
-Entscheidungen sind eigene. Build 9 ist nach diesen Vorschlägen gebaut; Tests in `tests/test_razor.c`.
+Entscheidungen sind eigene. Build 9 ist nach diesen Vorschlägen gebaut; Tests in `tests/test_razor.c`. Freigegeben am 2026-12-22 wie vorgeschlagen.
 
-| ID | Frage | Vorschlag |
+| ID | Frage | Entscheidung |
 |---|---|---|
 | V20 | Wie greift Razor an? | Mit einer der 2 Nahkampf-Marken, wie die Punks. 70 %: Leicht-Kette aus 2 oder 3 Schlägen, 30 %: ein ungeladener schwerer Angriff. Danach 40–80 Frames Pause, in 30 % der Fälle Dash zurück. Ohne Marke umkreist er den Spieler in 45–70 E. Reaktionszeit 12 |
 | V21 | Was heißt "nach dem zweiten Treffer"? | Zwei Treffer des Spielers ohne 60 Frames Pause dazwischen. Dann leuchtet die Klinge, bis 60 Frames lang kein Treffer kommt oder Razor pariert hat. Solange sie leuchtet, beginnt Razor bei jedem neuen leichten Angriff des Spielers in 50 E mit 30 % Wahrscheinlichkeit den Guard (gehalten 14 Frames, zum Spieler gedreht). Dafür sieht er den Angriffsbeginn ohne Reaktionszeit: eine bewusste Ausnahme von Abschnitt 10, angekündigt durch die leuchtende Klinge. Die Parade läuft nach Abschnitt 4.3 (meist normale Parade, selten perfekt) |
