@@ -25,7 +25,9 @@
 #define GS_SHOOT_MAX      260.0f
 #define GS_COOLDOWN_MIN   60        /* between bursts, plus up to GS_COOLDOWN_SPREAD */
 #define GS_COOLDOWN_SPREAD 60
-#define GS_WALL           28.0f     /* this close to the arena edge it stops backing into it */
+#define GS_WALL           28.0f
+#define DRONE_REACT       12        /* V19: a machine reacts faster */
+#define DRONE_PERIOD      90        /* spec 11: one shot every 90 frames, start to start */     /* this close to the arena edge it stops backing into it */
 
 static uint32_t rnd(AiBrain *b) {
     uint32_t x = b->rng ? b->rng : 1u;
@@ -39,7 +41,7 @@ void ai_add(Ai *ai, int actor, AiKind kind, uint32_t seed) {
     AiBrain *b = &ai->b[actor];
     memset(b, 0, sizeof(*b));
     b->kind = kind;
-    b->react = kind == AI_GUNSLINGER ? GS_REACT : g_tune.punk_react;
+    b->react = kind == AI_GUNSLINGER ? GS_REACT : kind == AI_DRONE ? DRONE_REACT : g_tune.punk_react;
     b->rng = seed * 2654435761u + 1u;
     b->circle = (rnd(b) & 1) ? 1 : -1;
     b->think = (int32_t)(rnd(b) % AI_THINK) * FX_ONE;   /* spread the decisions over the frames */
@@ -135,7 +137,7 @@ static void think_gunslinger(Ai *ai, const Combat *c, int i, float sx, float sy,
     int at_wall = ai->bound > 0 && (fabsf(a->x) > lim || fabsf(a->y) > lim);
     if (at_wall) b->circle = (-ty * -a->x + tx * -a->y) >= 0 ? 1 : -1;
 
-    if (d < GS_DASH_DIST && a->act == ACT_IDLE && a->dash_charges > 0 && b->dash_cd <= 0) {
+    if (b->kind == AI_GUNSLINGER && d < GS_DASH_DIST && a->act == ACT_IDLE && a->dash_charges > 0 && b->dash_cd <= 0) {
         mx = -ty * (float)b->circle; my = tx * (float)b->circle;     /* spec 11: dash to the side */
         out->pressed |= IN_DASH;
         out->held |= IN_DASH;
@@ -176,6 +178,11 @@ static void step_gunslinger(Ai *ai, const Combat *c, int i, Intent *out) {
         b->phase = 0;
         b->think = 0;
         b->cooldown = (GS_COOLDOWN_MIN + (int)(rnd(b) % GS_COOLDOWN_SPREAD)) * FX_ONE;
+        if (b->kind == AI_DRONE && a->gun) {   /* the next decision falls exactly on the 90-frame beat */
+            int wait = DRONE_PERIOD - combat_gun_frames(a->gun);
+            b->cooldown = wait * FX_ONE;
+            b->think = (wait + 1) * FX_ONE;
+        }
     }
     if (a->act == ACT_DASH) { out->mx = b->mx; out->my = b->my; return; }
     b->think -= a->time;
@@ -211,7 +218,7 @@ void ai_step(Ai *ai, const Combat *c, Intent *out) {
             out[i].mx = out[i].my = 0;
             continue;
         }
-        if (b->kind == AI_GUNSLINGER) { step_gunslinger(ai, c, i, &out[i]); continue; }
+        if (b->kind == AI_GUNSLINGER || b->kind == AI_DRONE) { step_gunslinger(ai, c, i, &out[i]); continue; }
         if (b->cooldown > 0) b->cooldown -= a->time;
 
         /* the running combo: chain light 2 from light 1's recovery, then give the token back */

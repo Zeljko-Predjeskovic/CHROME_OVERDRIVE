@@ -63,6 +63,7 @@ static const ActionDef *def_of(const Actor *a, ActionId id) { return &a->moves->
 static int exists(const ActionDef *d) { return d->startup || d->active || d->recovery; }
 static int is_attack(ActionId id) { return id >= ACT_LIGHT1 && id <= ACT_DASH_ATTACK; }
 
+#define DRONE_LOW 45    /* V17: own frames a drone flies low after its shot */
 #define AIM_FROZEN 10   /* V12: the laser stops following in its last 10 frames */
 
 static int gun_shots(const GunDef *g) { return g->burst > 1 ? g->burst : 1; }
@@ -232,6 +233,11 @@ void combat_give_gun(Combat *c, int i, const GunDef *gun) {
     a->reload = a->since_shot = 0;
 }
 
+int combat_flies_high(const Actor *a) {
+    return a->hover && a->alive && a->low_left <= 0 && a->act != ACT_STAGGER;   /* V17 */
+}
+int combat_gun_frames(const GunDef *g) { return gun_len(g); }
+
 int combat_aiming(const Actor *a) {
     return a->act == ACT_SHOOT && a->gun && a->gun->aim > 0 && a->frame >= 1 && a->frame <= a->gun->aim;
 }
@@ -265,6 +271,8 @@ uint32_t combat_hash(const Combat *c) {
         MIX(a->alive); MIX(a->hp); MIX(a->poise); MIX(a->act); MIX(a->t); MIX(a->od); MIX(a->od_active);
         MIX(a->hitstop); MIX(a->dash_charges); MIXF(a->x); MIXF(a->y); MIXF(a->face_x); MIXF(a->face_y);
     }
+    for (int i = 0; i < c->n; i++)          /* drones only: fights without them hash as before */
+        if (c->a[i].hover) { MIX(c->a[i].low_left); MIX(c->a[i].parry_count); }
     for (int k = 0; k < CB_MAX_PROJ; k++)   /* only live ones: fights without guns hash as before */
         if (c->p[k].alive) { MIX(k); MIX(c->p[k].owner); MIXF(c->p[k].x); MIXF(c->p[k].y); MIXF(c->p[k].left); }
 #undef MIX
@@ -473,6 +481,7 @@ static int frame_logic(Combat *c, int i, Hit *hits, int *nhits) {
         }
         a->ammo--;
         a->since_shot = 0;
+        if (a->hover) a->low_left = DRONE_LOW * FX_ONE;   /* V17: it sinks after the shot */
         emit(c, EV_SHOT, i, i, a->ammo);
         if (a->ammo <= 0) { a->reload = g->reload * FX_ONE; emit(c, EV_RELOAD, i, i, 0); }
         return 0;
@@ -518,6 +527,7 @@ static int frame_logic(Combat *c, int i, Hit *hits, int *nhits) {
             Actor *b = &c->a[j];
             if (j == i || !b->alive || b->team == a->team || (a->hit_mask & (1u << j))) continue;
             if (!in_reach(a, b, d)) continue;
+            if (combat_flies_high(b)) continue;   /* spec 11: the blade passes under a hovering drone */
             a->hit_mask |= 1u << j;
             if (*nhits < CB_MAX_ACTORS * 2) hits[(*nhits)++] = (Hit){ i, j };
         }
@@ -602,6 +612,7 @@ static void resolve(Combat *c, Hit h) {
         in_startup = b->frame < gun_first(b->gun);   /* V11: a shot in its startup breaks like a melee attack */
     }
     if (superarmor) pd /= 2;
+    if (b->poise_max <= 0) pd = 0;   /* spec 11: the drone has no poise */
     b->poise -= pd * FX_ONE;
     b->poise_idle = -b->time;   /* the hit frame itself is not quiet */
 
@@ -612,7 +623,7 @@ static void resolve(Combat *c, Hit h) {
 
     kill_check(c, h.att, h.def);
     if (!b->alive) return;
-    if (b->poise <= 0 && !was_staggered) stagger(c, h.def, b->stagger_frames);
+    if (b->poise_max > 0 && b->poise <= 0 && !was_staggered) stagger(c, h.def, b->stagger_frames);
     else if (in_startup && !superarmor && pd >= INTERRUPT_POISE) {
         emit(c, EV_INTERRUPT, h.att, h.def, 0);
         start(b, ACT_IDLE, 0);
@@ -645,6 +656,11 @@ static int resolve_proj(Combat *c, Projectile *p, int j) {
             b->guard_parry_used = 1;
             gain_od(b, perfect ? OD_GAIN_PERFECT_PARRY : OD_GAIN_PARRY);
             emit(c, perfect ? EV_PERFECT_PARRY : EV_PARRY, j, att, 0);
+            Actor *s = &c->a[att];   /* V18: a drone breaks after parry_stagger parried bullets */
+            if (s->alive && s->parry_stagger > 0 && ++s->parry_count >= s->parry_stagger) {
+                s->parry_count = 0;
+                stagger(c, att, s->stagger_frames);
+            }
             return 1;
         }
         int chip = (g->damage * CHIP_PERCENT + 50) / 100;
@@ -675,13 +691,14 @@ static int resolve_proj(Combat *c, Projectile *p, int j) {
         in_startup = b->frame < gun_first(b->gun);
     }
     if (superarmor) pd /= 2;
+    if (b->poise_max <= 0) pd = 0;
     b->poise -= pd * FX_ONE;
     b->poise_idle = -b->time;
     set_hitstop(b, 1);                                   /* 5.4: 1 frame, target only */
     b->x += p->dx * g->knock; b->y += p->dy * g->knock;
     kill_check(c, att, j);
     if (!b->alive) return 1;
-    if (b->poise <= 0 && !was_staggered) stagger(c, j, b->stagger_frames);
+    if (b->poise_max > 0 && b->poise <= 0 && !was_staggered) stagger(c, j, b->stagger_frames);
     else if (in_startup && !superarmor && pd >= INTERRUPT_POISE) { emit(c, EV_INTERRUPT, att, j, 0); start(b, ACT_IDLE, 0); }
     return 1;
 }
@@ -795,6 +812,7 @@ void combat_step(Combat *c, const Intent *in) {
             }
         }
         if (a->weave_left > 0) a->weave_left -= a->time;
+        if (a->low_left > 0) a->low_left -= a->time;
 
         if (a->dash_charges < DASH_CHARGES) {
             a->dash_recharge += a->time;

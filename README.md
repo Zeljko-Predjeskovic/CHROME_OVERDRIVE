@@ -89,6 +89,13 @@ to the side when you get close. Before a burst its red laser line follows you fo
 freezes and blinks for 10: step or dash aside then and all three bullets miss. Bullets can be
 parried or blocked from the front. At most two Gunslingers shoot at the same time.
 
+## Build 8: guard drone (Phase 1b)
+
+From wave 4 a Machine Division guard drone joins (two from wave 5). It hovers above blade height,
+so slashes pass under it, but bullets hit it. Every 90 frames it aims with a red laser and fires a
+single shot, then sinks for 45 frames: that is the window for the katana. It has no poise. Parry
+two of its bullets (two pips under its health bar) and it staggers, drops and can be finished.
+
 ## Test in PPSSPP
 
 ```bash

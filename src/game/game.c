@@ -11,6 +11,8 @@
 #define PUNK_POISE     30
 #define GUN_HP         35          /* COMBAT_SPEC 11: Gunslinger */
 #define GUN_POISE      25
+#define DRONE_HP       30          /* COMBAT_SPEC 11: guard drone, no poise */
+#define DRONE_PARRIES  2
 #define CAM_FOLLOW     0.12f
 #define BANNER_FRAMES  45
 
@@ -33,13 +35,15 @@ static int spawn_enemy(Game *g, AiKind kind, float x, float y, uint32_t seed) {
         if (i != g->player && !c->a[i].alive) { slot = i; break; }
     int keep = c->n;
     if (slot >= 0) c->n = slot;                    /* combat_add writes at index n */
-    int gun = kind == AI_GUNSLINGER;   /* the Gunslinger has the punk's legs and dash, never its knife */
-    int id = combat_add(c, &g_punk_knife, 1, gun ? GUN_HP : PUNK_HP, gun ? GUN_POISE : PUNK_POISE, x, y);
+    int gun = kind == AI_GUNSLINGER, drone = kind == AI_DRONE;   /* they have the punk's legs, never its knife */
+    int id = combat_add(c, &g_punk_knife, 1, gun ? GUN_HP : drone ? DRONE_HP : PUNK_HP,
+                        gun ? GUN_POISE : drone ? 0 : PUNK_POISE, x, y);
     if (slot >= 0) c->n = keep;
     if (id < 0) return -1;
     float dx = c->a[g->player].x - x, dy = c->a[g->player].y - y, l = sqrtf(dx * dx + dy * dy);
     if (l > 0.001f) { c->a[id].face_x = dx / l; c->a[id].face_y = dy / l; }
-    combat_give_gun(c, id, gun ? &g_jackal_pistol : 0);
+    combat_give_gun(c, id, gun ? &g_jackal_pistol : drone ? &g_drone_gun : 0);
+    if (drone) { c->a[id].hover = 1; c->a[id].parry_stagger = DRONE_PARRIES; }
     ai_add(&g->ai, id, kind, seed);
     memset(g->trail[id], 0, sizeof(g->trail[id]));
     g->flash[id] = 0;
@@ -54,12 +58,14 @@ static void start_wave(Game *g, int wave) {
     int n = WAVE_FIRST + wave - 1;
     if (n > WAVE_MAX) n = WAVE_MAX;
     int guns = wave >= 3 ? WAVE_GUNS_MAX : wave - 1;   /* V15: none in wave 1, one in wave 2, then two */
+    int drones = wave >= 5 ? WAVE_DRONES_MAX : wave == 4 ? 1 : 0;   /* V19 */
     const Actor *p = &g->cb.a[g->player];
     for (int k = 0; k < n; k++) {
         float a = 6.2831853f * (float)k / (float)n + 0.4f * (float)wave;
         float x = clampf(p->x + SPAWN_RING * cosf(a), ARENA_HALF - 10);
         float y = clampf(p->y + SPAWN_RING * sinf(a), ARENA_HALF - 10);
-        spawn_enemy(g, k < guns ? AI_GUNSLINGER : AI_STREET_PUNK, x, y, (uint32_t)wave * 31u + (uint32_t)k);
+        AiKind kind = k < guns ? AI_GUNSLINGER : k < guns + drones ? AI_DRONE : AI_STREET_PUNK;
+        spawn_enemy(g, kind, x, y, (uint32_t)wave * 31u + (uint32_t)k);
     }
 }
 

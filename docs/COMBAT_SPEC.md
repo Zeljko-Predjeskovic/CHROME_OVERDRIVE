@@ -1,6 +1,6 @@
 # CHROME//OVERDRIVE – Combat-Spezifikation
 
-**Version 1.7** · 2026-12-22 · gehört zu GDD v0.3 · Status: **freigegeben** (F1–F6, V1–V15)
+**Version 1.8** · 2026-12-22 · gehört zu GDD v0.3 · Status: **freigegeben** (F1–F6, V1–V15); Abschnitt 18 (V16–V19) sind Vorschläge aus Build 8, noch nicht freigegeben
 
 Diese Spezifikation beschreibt den Kampf von Prototyp 1a und 1b so genau, dass er ohne Rückfragen
 umgesetzt und getestet werden kann. Alle Zahlen sind **Startwerte** zum Ausprobieren auf der PSP; sie
@@ -20,6 +20,7 @@ Markierungen wie im GDD: **[B]** bestätigt, **[V]** Vorschlag, **[F]** frühere
 | 1.5 | 2026-12-22 | V8–V11 freigegeben, ohne Änderung |
 | 1.6 | 2026-12-22 | Abschnitt 17 neu: Lücken beim Gunslinger (Build 7), Vorschläge V12–V15. Freigegebene Regeln unverändert |
 | 1.7 | 2026-12-22 | V12–V15 freigegeben, ohne Änderung |
+| 1.8 | 2026-12-22 | Abschnitt 18 neu: Lücken bei der Wachdrohne (Build 8), Vorschläge V16–V19. Freigegebene Regeln unverändert |
 
 ---
 
@@ -417,4 +418,18 @@ gebaut; alle haben Unit-Tests in `tests/test_gunslinger.c`. Freigegeben am 2026-
 
 Darstellung (keine Regel): rötlicher, schmaler, größer als der Punk, mit Hut und Pistole; Laser rot
 und als Signal zuletzt gezeichnet (Abschnitt 12); kurzer hoher Ton, wenn der Laser beginnt.
+
+## 18. Vorschläge aus Build 8 (Wachdrohne), noch nicht freigegeben
+
+Abschnitt 11 legt fest: 30 HP, keine Haltung, Einzelschuss alle 90 Frames, schwebt; Stagger nur
+durch Kurzschluss oder 2 Paraden; Nahkampf trifft nur, wenn sie nach dem Schuss tief fliegt. Der
+Kurzschluss kommt mit den Quickhacks. Build 8 ist nach diesen Vorschlägen gebaut; alle haben
+Unit-Tests in `tests/test_drone.c`.
+
+| ID | Frage | Vorschlag |
+|---|---|---|
+| V16 | Wie schießt die Drohne? | Wie der Gunslinger mit Laserlinie (30 Frames, 20 folgen, 10 eingefroren; Abschnitt 9 verlangt ein Signal), aber nur ein Schuss: Schaden 6, Kugel 5 E pro Frame, Reichweite 300, Erholung 20, ein Schuss dauert 53 Frames. Von Schuss zu Schuss genau 90 Frames. Sie teilt sich die 2 Schuss-Marken mit den Gunslingern |
+| V17 | Wann fliegt sie tief? | 45 Frames ab ihrem Schuss und während eines Staggers. Sonst schwebt sie hoch, und Klingen gehen unter ihr durch (kein Treffer, kein Ereignis). Kugeln treffen sie immer |
+| V18 | Was heißt "keine Haltung" und "2 Paraden"? | Treffer machen keinen Haltungsschaden, staggern und unterbrechen sie nie, auch nicht in der Laserphase. Jede parierte Kugel (normal oder perfekt) zählt; bei 2 staggert sie 60 Frames, dann zählt es von vorn. Ein Finisher geht wie bei jedem gestaggerten Gegner. Anzeige: 2 Punkte unter der HP-Leiste |
+| V19 | Bewegung und Wellen? | Bewegt sich wie der Gunslinger (120–180 E Abstand, weicht an der Wand seitlich aus), aber ohne Dash; Reaktionszeit 12. Welle 4 bringt eine Drohne, ab Welle 5 zwei; sie ersetzen Punks, die Gesamtzahl bleibt |
 

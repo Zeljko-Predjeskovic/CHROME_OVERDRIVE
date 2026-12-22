@@ -63,6 +63,7 @@ typedef struct {
 } GunDef;
 extern const GunDef g_pistol;
 extern const GunDef g_jackal_pistol;    /* Gunslinger (spec 11) */
+extern const GunDef g_drone_gun;        /* guard drone (spec 11) */
 
 extern const Moveset g_katana;      /* player and Razor (spec 4.1) */
 extern const Moveset g_punk_knife;  /* Street Punk (spec 11) */
@@ -105,6 +106,10 @@ typedef struct {
     ActionId weave_next;                 /* light that continues the chain after a woven shot */
     int32_t weave_left;                  /* fixed */
     int aim_target;                      /* who the laser follows, -1 = straight on */
+    int hover;                           /* drone (spec 11): melee passes under it unless it flies low */
+    int32_t low_left;                    /* fixed: own frames it still flies low after its shot */
+    int parry_stagger;                   /* parried bullets that stagger it (drone: 2), 0 = never */
+    int parry_count;
     int32_t hitstop;                     /* real frames left, fixed */
     int32_t time;                        /* this frame's time factor, fixed (spec 8.1) */
     uint8_t buf_age[8];                  /* per intent bit: frames since press, 0 = none */
@@ -168,6 +173,8 @@ int  combat_projectiles(const Combat *c);          /* alive projectiles */      
 /* a shot's laser line (spec 9): aiming, and frozen in its last frames (V12) */
 int combat_aiming(const Actor *a);
 int combat_aim_locked(const Actor *a);
+int combat_flies_high(const Actor *a);  /* a hovering drone out of melee reach */
+int combat_gun_frames(const GunDef *g); /* one trigger pull, laser to end of recovery */
 /* R: lock the nearest enemy (4.5) or release the lock; returns the target or -1 */
 int combat_lock(Combat *c, int i);
 uint32_t combat_hash(const Combat *c);

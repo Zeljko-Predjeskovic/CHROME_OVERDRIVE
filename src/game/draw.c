@@ -26,6 +26,9 @@
 #define C_PLAYER    RGBA(70, 210, 255, 255)
 #define C_PUNK      RGBA(255, 128, 48, 255)
 #define C_GUNSLINGER RGBA(215, 70, 70, 255)   /* same gang, redder; long coat and hat */
+#define C_DRONE     RGBA(150, 165, 190, 255)  /* Machine Division: steel */
+#define DRONE_HIGH  20.0f                     /* hover height out of blade reach, E */
+#define DRONE_LOWH  5.0f
 #define C_WHITE     RGBA(255, 255, 255, 255)
 #define C_RED       RGBA(255, 50, 60, 255)
 #define C_YELLOW    RGBA(255, 220, 60, 255)
@@ -116,7 +119,8 @@ static void draw_shadow(const Actor *a) { gfx3d_disc(a->x, a->y, 0.5f, 10, RGBA(
 
 static uint32_t body_color(const Game *g, int i) {
     const Actor *a = &g->cb.a[i];
-    uint32_t c = a->is_player ? C_PLAYER : g->ai.b[i].kind == AI_GUNSLINGER ? C_GUNSLINGER : C_PUNK;
+    uint32_t c = a->is_player ? C_PLAYER : g->ai.b[i].kind == AI_GUNSLINGER ? C_GUNSLINGER :
+                 a->hover ? C_DRONE : C_PUNK;
     if (a->act == ACT_STAGGER) c = col_mix(c, RGBA(120, 120, 130, 255), 0.55f);
     if (g->flash[i] > 0) c = C_WHITE;
     if (a->is_player && g->red_edge > 0 && (g->red_edge / 3) % 2) c = col_mix(c, C_RED, 0.6f);
@@ -128,6 +132,17 @@ static void draw_body(const Game *g, int i) {
     float wob = a->act == ACT_STAGGER ? sinf((float)g->frame * 0.5f) * 2.0f : 0;
     float bx = a->x + wob, by = a->y;
     uint32_t c = body_color(g, i);
+    if (a->hover) {   /* spec 11: a hovering disc; high = out of reach, low = open to the blade */
+        float h = combat_flies_high(a) ? DRONE_HIGH : DRONE_LOWH;
+        h += sinf((float)g->frame * 0.12f + (float)i) * 1.5f;
+        gfx3d_box(bx, by, h, 13, 13, 6, c);
+        gfx3d_box(bx, by, h + 6, 7, 7, 3, col_mix(c, C_WHITE, 0.3f));
+        gfx3d_box(bx + a->face_x * 6.5f, by + a->face_y * 6.5f, h + 1.5f, 3.5f, 3.5f, 3, RGBA(255, 40, 40, 255));
+        uint32_t rotor = col_a(C_NEON_CYAN, 110 + (int)(60 * sinf((float)g->frame * 0.9f)));
+        gfx3d_disc(bx - 7, by - 7, h + 7, 5, rotor);
+        gfx3d_disc(bx + 7, by + 7, h + 7, 5, rotor);
+        return;
+    }
     int gun = !a->is_player && g->ai.b[i].kind == AI_GUNSLINGER;
     float tall = a->is_player ? BODY_TALL + 2 : gun ? BODY_TALL + 3 : BODY_TALL;
     float w = gun ? BODY_W * 0.8f : BODY_W;   /* a slimmer, taller silhouette: readable at a glance */
@@ -144,7 +159,8 @@ static void draw_body(const Game *g, int i) {
 
 static void draw_ghosts(const Game *g, int i) {
     const Actor *a = &g->cb.a[i];
-    uint32_t base = a->is_player ? C_PLAYER : g->ai.b[i].kind == AI_GUNSLINGER ? C_GUNSLINGER : C_PUNK;
+    uint32_t base = a->is_player ? C_PLAYER : g->ai.b[i].kind == AI_GUNSLINGER ? C_GUNSLINGER :
+                    a->hover ? C_DRONE : C_PUNK;
     for (int k = TRAIL_LEN - 1; k >= 0; k--) {
         const Ghost *t = &g->trail[i][k];
         if (t->age <= 0 || t->age > 12) continue;
@@ -279,7 +295,10 @@ static void draw_world_hud(const Game *g) {
         float sx, sy;
         gfx_project(a->x, a->y, BODY_TALL + HEAD + 8, &sx, &sy);
         bar(sx - 12, sy - 4, 24, 2, (float)a->hp / (float)a->hp_max, C_HP);
-        bar(sx - 12, sy, 24, 1, (float)a->poise / (float)a->poise_max, C_YELLOW);
+        if (a->poise_max > 0) bar(sx - 12, sy, 24, 1, (float)a->poise / (float)a->poise_max, C_YELLOW);
+        else if (a->parry_stagger > 0)   /* drone: one pip per parried bullet, full = stagger (V18) */
+            for (int k = 0; k < a->parry_stagger; k++)
+                gfx_rect(sx - 12 + (float)k * 6, sy, 4, 2, k < a->parry_count ? C_YELLOW : col_a(C_YELLOW, 60));
         if (a->act == ACT_STAGGER) {
             for (int k = 0; k < 3; k++) {
                 float t = (float)g->frame * 0.15f + (float)k * 2.094f;

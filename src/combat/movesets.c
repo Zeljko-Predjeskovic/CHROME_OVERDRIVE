@@ -35,4 +35,7 @@ const Moveset g_punk_knife = {
 /* Gunslinger (spec 11, V13): 30 frames of laser, then 3 shots 8 frames apart; slower bullets than the player's */
 /*                               st  rec dmg poise crit speed  range   rad  mag rld idle assist  weave knock aim burst gap */
 const GunDef g_jackal_pistol = { 3,  24, 5,  4,    0,   5.0f, 300.0f, 3.0f, 3,  60,  90, 180.0f, 0,    2.0f, 30, 3,    8 };
+/* guard drone (spec 11, V16): laser, one shot; the AI pulls the trigger every 90 frames */
+/*                          st  rec dmg poise crit speed  range   rad  mag rld idle assist  weave knock aim burst gap */
+const GunDef g_drone_gun = { 3,  20, 6,  0,    0,   5.0f, 300.0f, 3.0f, 99, 60, 600, 180.0f, 0,    2.0f, 30, 1,    0 };
 const GunDef g_pistol = { 3,     10, 6,  4,    10,  7.0f, 260.0f, 3.0f, 12, 45,    90,  15.0f, 24, 2.0f, 0, 1, 0 };
