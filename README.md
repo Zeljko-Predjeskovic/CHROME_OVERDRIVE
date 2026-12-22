@@ -243,6 +243,16 @@ Build 17 makes a run long enough for the Phase 2 gate (proposals R56-R70 in `doc
   purchases and clearly different builds. The real gate (a person plays 15-20 min on the PSP) is still
   an open hardware playtest.
 
+## Enemy art (Phase 3)
+
+Final-size enemy sprites from docs/ASSETS.md 5.2, drawn by code (no image AI): Street Punk,
+Gunslinger, Shield bearer, Razor (64x64 cells, 5 directions s/se/e/ne/n, death in s/e) and the
+Machine Division drone (48x48 cells, s/e/n, blob shadow centred on row 40). The humanoids share one
+parametric 3D skeleton (`tools/art/enemy_body.py`, poses in `tools/art/enemy_anims.py`, rasteriser
+in `tools/art/enemy_rig.py`), so every frame and direction keeps the same proportions; feet touch
+row 58 at column 32 in idle. Regenerate with `python3 -m tools.art.enemy` (writes
+`assets/fix/enemy/` and `docs/previews/enemy.png`); tests with `make test-tools`.
+
 ## Test in PPSSPP
 
 ```bash
