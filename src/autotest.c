@@ -32,7 +32,7 @@ static const Step k_script[] = {
     { OP_UNTIL, C_ENEMY_SIGNAL, 900, "enemy_signal" }, { OP_SHOT, 0, 0, "04_enemy_signal" },
     { OP_UNTIL, C_PLAYER_ACTIVE, 600, "player_swing" }, { OP_SHOT, 0, 0, "05_swing" },
     { OP_UNTIL, C_PARRY_BANNER, 2400, "parry" }, { OP_SHOT, 0, 0, "06_parry" },
-    { OP_SET, S_OD_FULL, 0, 0 }, { OP_PRESS, PAD_L | PAD_R, 0, 0 }, { OP_WAIT, 12, 0, 0 },
+    { OP_SET, S_OD_FULL, 0, 0 }, { OP_PRESS, PAD_L | PAD_R, 0, 0 }, { OP_WAIT, 3, 0, 0 }, { OP_SHOT, 0, 0, "26_od_activation" }, { OP_WAIT, 9, 0, 0 },
     { OP_CHECK, C_OD_ACTIVE, 1, "l_plus_r_overdrive" }, { OP_SHOT, 0, 0, "07_overdrive" },
     TAP(PAD_CIRCLE), { OP_WAIT, 10, 0, 0 }, { OP_SHOT, 0, 0, "19_od_shot" }, { OP_CHECK, C_SHOTS, 3, "shoots_in_overdrive" },
     { OP_UNTIL, C_STAGGER_NEAR, 2400, "stagger_near" }, { OP_SHOT, 0, 0, "08_finish_hint" },

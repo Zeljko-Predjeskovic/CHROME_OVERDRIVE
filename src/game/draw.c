@@ -529,6 +529,14 @@ void draw_frame(const Game *g, const DrawStats *st) {
         gfx_project(p->x, p->y, BODY_TALL / 2, &px, &py);
         gfx_additive(1);
         gfx_glow(px, py, 30, col_a(C_NEON_CYAN, 120));
+        if (p->od_invuln > 0) {   /* 8.2: the 6 activation frames are a glitch */
+            uint32_t r = g->frame * 2246822519u;
+            for (int k = 0; k < 7; k++) {
+                r = r * 1664525u + 1013904223u;
+                float ox = (float)((r >> 8) % 41) - 20, oy = (float)((r >> 16) % 49) - 24;
+                gfx_rect(px + ox - 8, py + oy, 16 + (float)((r >> 24) % 14), 2, col_a(k & 1 ? C_NEON_PINK : C_NEON_CYAN, 230));
+            }
+        }
         gfx_additive(0);
     }
     draw_shots_2d(g);

@@ -178,7 +178,8 @@ static void tick_feedback(Game *g) {
         Ghost *t = g->trail[i];
         for (int k = 0; k < TRAIL_LEN; k++) if (t[k].age > 0) t[k].age++;
         const Actor *a = &g->cb.a[i];
-        if (!a->alive || (g->frame & 1)) continue;
+        int every = a->act == ACT_DASH ? 2 : 4;   /* 8.3: overdrive leaves one every 4th frame */
+        if (!a->alive || (g->frame % (uint32_t)every)) continue;
         if (a->act == ACT_DASH || a->od_active) {
             memmove(&t[1], &t[0], sizeof(Ghost) * (TRAIL_LEN - 1));
             t[0] = (Ghost){ a->x, a->y, 1 };

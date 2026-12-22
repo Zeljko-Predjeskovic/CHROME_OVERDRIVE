@@ -81,6 +81,7 @@ typedef struct {
     int32_t od, od_cooldown;             /* overdrive energy (fixed, max 100*FX_ONE) and cooldown */
     int od_active;
     int32_t od_invuln;                   /* fixed: activation frames left (invulnerable) */
+    int32_t od_frac;                     /* sixtieths of a fixed unit not yet added or drained */
     int ram;
 
     const Moveset *moves;

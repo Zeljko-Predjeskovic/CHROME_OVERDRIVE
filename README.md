@@ -96,6 +96,15 @@ so slashes pass under it, but bullets hit it. Every 90 frames it aims with a red
 single shot, then sinks for 45 frames: that is the window for the katana. It has no poise. Parry
 two of its bullets (two pips under its health bar) and it staggers, drops and can be finished.
 
+## Build 10: overdrive energy complete (Phase 1b)
+
+All energy rules of COMBAT_SPEC 8.2 now have their own tests (`tests/test_overdrive.c`): +20/+10
+parry, +15 perfect dodge, +10 kill, +25 finisher, +2 per second, capped at 100, no gain while active,
+40 per second drain, 6 invulnerable activation frames, a stagger ends it, 60 frames cooldown. Fixed:
+drain and passive gain lost up to a third to rounding (now exact over any time). Afterimages now
+appear every 4th frame in overdrive (8.3), a dash still leaves one every 2nd. The 6 activation
+frames show a cyan/pink glitch on the player.
+
 ## Build 9: Razor, the elite (Phase 1b)
 
 Razor (black chrome, red shoulder plates, katana) fights with exactly the player's katana, guard and

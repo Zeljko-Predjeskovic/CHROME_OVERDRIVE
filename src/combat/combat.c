@@ -788,13 +788,17 @@ void combat_step(Combat *c, const Intent *in) {
         if (a->od_invuln > 0) a->od_invuln -= FX_ONE;
         if (a->od_cooldown > 0) a->od_cooldown -= FX_ONE;
         if (a->od_active) {
-            a->od -= g_tune.od_drain * a->time / 60;
+            a->od_frac += g_tune.od_drain * a->time;   /* per second -> per frame without rounding loss */
+            a->od -= a->od_frac / 60;
+            a->od_frac %= 60;
             if (a->od <= 0) {
                 a->od = 0; a->od_active = 0; a->od_cooldown = OD_COOLDOWN * FX_ONE;
                 emit(c, EV_OVERDRIVE_OFF, i, i, 0);
             }
         } else if (a->od < OD_MAX) {
-            a->od += OD_REGEN_PER_SEC * a->time / 60;
+            a->od_frac += OD_REGEN_PER_SEC * a->time;
+            a->od += a->od_frac / 60;
+            a->od_frac %= 60;
             if (a->od > OD_MAX) a->od = OD_MAX;
         }
 

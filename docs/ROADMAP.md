@@ -55,7 +55,7 @@ Nur Grauboxen und im Code erzeugte Platzhalter-Sprites, keine finale Grafik. Zie
 ## Phase 1b – Prototyp "Werkzeugkasten" (4–5 Wochen)
 
 - [x] Pistole, Schießen auch mitten in einer Combo (B6; V8–V11 in COMBAT_SPEC 16 freigegeben)
-- [ ] Overdrive mit Energie, Nachbilder, gegnerisches Overdrive mit Ankündigung
+- [x] Overdrive mit Energie, Nachbilder, gegnerisches Overdrive mit Ankündigung (B10: alle Energieregeln aus 8.2 getestet, Nachbild jeden 4. Frame, Aktivierungs-Glitch; Ankündigung über Razor in B9)
 - [ ] Ein Quickhack (Waffe blockieren) mit RAM und Upload-Zeit
 - [x] Fernkampfgegner Gunslinger (B7; V12–V15 in COMBAT_SPEC 17 freigegeben)
 - [x] einfacher Roboter: Wachdrohne (B8; V16–V19 in COMBAT_SPEC 18 freigegeben)
