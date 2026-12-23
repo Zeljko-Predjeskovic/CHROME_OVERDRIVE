@@ -13,7 +13,7 @@ rm -rf "$OUT" "$OUT.zip"
 mkdir -p "$OUT/PSP/GAME/CHROME" "$OUT/screenshots"
 cp EBOOT.PBP assets/build/chrome.pak "$OUT/PSP/GAME/CHROME/"
 cp release/README.txt LICENSE LICENSE-ASSETS "$OUT/"
-for f in shots/s00_title shots/s02_shop shots/s05_fight shots/s07_infil_guard_cone shots/s08_infil_camera; do
+for f in shots/s00_title shots/s02_shop shots/s05_fight shots/s08_infil_camera shots/s12_hub shots/s16_boss shots/s13b_clinic_screen; do
     [ -f "$f.png" ] && cp "$f.png" "$OUT/screenshots/"
 done
 (cd release && zip -qr -X "CHROME_OVERDRIVE_v$VER.zip" "CHROME_OVERDRIVE_v$VER")

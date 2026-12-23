@@ -1,4 +1,4 @@
-CHROME//OVERDRIVE  -  v0.2 Alpha
+CHROME//OVERDRIVE  -  v0.3 Alpha
 ================================
 
 A cyberpunk isometric action-roguelike for the PSP: katana and mono hammer, pistol and shotgun,
@@ -37,6 +37,10 @@ LICENSE
   Code: MIT. Art, sound, name and logo: CC BY-NC 4.0. See LICENSE and LICENSE-ASSETS.
 
 CHANGES
+  v0.3 Alpha (build 21): the hideout hub with permanent upgrades bought with DATA (kept on
+  death, saved with backup); boss JACKAL KING in 3 phases at the end of a run; vendors: clinic,
+  weapons dealer, black market; synthesized music (8 tracks) and reworked sound effects;
+  drone swarm at full drone size.
   v0.2 Alpha (build 20): new mode INFILTRATION (stealth: mazes, guards with vision cones,
   hackable cameras, codes / hostage / data objectives, 3 floors, GHOST/SILENT/LOUD rating).
   Hold Circle to fire automatically. Drones: bigger hitbox, slower, fewer; new drone swarm.

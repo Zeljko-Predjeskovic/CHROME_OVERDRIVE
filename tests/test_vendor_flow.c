@@ -68,6 +68,7 @@ TEST(vendor_room_is_peaceful_and_greets) {
         EXPECT(visits >= 1);
         EXPECT(pf_near_merchant(&s_g));
         EXPECT(s_g.banner != 0);
+        if (s_g.banner) EXPECT(strcmp(s_g.banner, pf_vendor_title(k[i])) == 0);   /* B21 picture test: not "ROOM CLEAR" */
         EXPECT(strcmp(pf_vendor_npc(k[i]), "MERCHANT") != 0);
         EXPECT(strcmp(pf_vendor_title(k[i]), "SHOP") != 0);
     }

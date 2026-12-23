@@ -226,11 +226,12 @@ void run_update(Game *g, unsigned pressed) {
         if (pl->hp > pl->hp_max) pl->hp = pl->hp_max;
     }
     rs->cleared[rs->room] = 1;
-    sfx(g, SFX_WAVE_CLEAR);
+    int calm = runmap_peaceful(r->type);         /* B21: a vendor room had no fight to win */
+    if (!calm) sfx(g, SFX_WAVE_CLEAR);
     if (r->type == ROOM_EXIT) { end_run(g, 1); say(g, "RUN COMPLETE"); return; }   /* R76: the boss and its adds are down */
     rs->phase = RP_OPEN;
     sfx(g, SFX_DOOR);                            /* B21: the doors open */
-    say(g, "ROOM CLEAR");
+    say(g, calm ? pf_vendor_title(r->type) : "ROOM CLEAR");   /* picture test: no "ROOM CLEAR" at a vendor */
 }
 
 void run_debug_enter(Game *g, int to) {

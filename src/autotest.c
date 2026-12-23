@@ -58,6 +58,9 @@ static const Step k_script[] = {
     { OP_ST_PLACE, 1, 0, 0 }, { OP_WAIT, 20, 0, 0 }, { OP_SHOT, 0, 0, "s08_infil_camera" },
     TAP(PAD_SELECT), { OP_WAIT, 6, 0, 0 }, { OP_SHOT, 0, 0, "s09_infil_map" }, TAP(PAD_SELECT),
     /* B21: the hideout (HUB_SPEC H2): room, stations, DATA counter, the prompt at the terminal */
+    /* B21: the boss in the exit room, phase 1 */
+    { OP_RUN, 4242, 0, 0 }, { OP_ROOM, ROOM_EXIT, 0, 0 }, { OP_SET, S_PLAYER_TOUGH, 0, 0 }, { OP_PLACE, 0, 40, 0 },
+    { OP_WAIT, 70, 0, 0 }, { OP_SHOT, 0, 0, "s16_boss" },
     { OP_HUB, 4242, 0, 0 }, { OP_WAIT, 40, 0, 0 }, { OP_SHOT, 0, 0, "s12_hub" },
     { OP_END, 0, 0, 0 },
 };
