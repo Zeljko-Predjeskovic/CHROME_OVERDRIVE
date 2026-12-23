@@ -7,7 +7,7 @@ from tools.pixgen.palette import P, PALETTE
 from tools.editor import server
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-HEADERS = ("src/run/runmap.h", "src/stealth/stealth.h", "src/stealth/stealth.c", "src/combat/ai.h")
+HEADERS = ("src/run/runmap.h", "src/stealth/stealth.h", "src/stealth/stealth.c", "src/combat/ai.h", "src/combat/ai_kind.h")
 
 SCHEMA = {
     "type": "object", "required": ["punk"],

@@ -187,7 +187,7 @@ class Editor(object):
         return out
 
     def meta(self):
-        runmap, stealth, ai = self.read("src/run/runmap.h"), self.read("src/stealth/stealth.h"), self.read("src/combat/ai.h")
+        runmap, stealth, ai = self.read("src/run/runmap.h"), self.read("src/stealth/stealth.h"), self.read("src/combat/ai.h") + "\n" + self.read("src/combat/ai_kind.h")   # merge: AiKind moved to ai_kind.h (ENEMIES)
         return {
             "room_types": _enum_names(parse_enum(runmap, "RoomType"), "ROOM_"),
             "infil_missions": _enum_names(parse_enum(stealth, "StMission"), "MIS_"),
