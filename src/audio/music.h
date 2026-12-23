@@ -5,6 +5,7 @@
 #define AUDIO_MUSIC_H
 typedef enum {
     MUS_NONE, MUS_TITLE, MUS_HUB, MUS_RUN, MUS_COMBAT, MUS_SHOP, MUS_BOSS, MUS_INFIL, MUS_ALARM,
+    MUS_CITY_DAY, MUS_CITY_NIGHT,   /* B23: the open city (CITY_SPEC C36, AUDIO_SPEC M13) */
     MUS_COUNT
 } MusicTrack;
 #endif

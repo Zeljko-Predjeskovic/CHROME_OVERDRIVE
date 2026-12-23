@@ -110,6 +110,36 @@ TEST(music_pick_infiltration_alarm_and_report) {
     EXPECT_EQ(music_pick(&s_g), MUS_TITLE);
 }
 
+/* B23 (CITY_SPEC C36, AUDIO_SPEC M14): the city plays day or night by the clock; a dialogue keeps
+ * the track that played when it began */
+TEST(music_pick_city_day_night_and_dialogue_keeps_it) {
+    combat_tuning_reset();
+    game_init(&s_g);
+    s_g.mode = GAME_MODE_CITY;
+    world_fresh(&s_g.run.meta.city);
+    s_g.city.map = NULL;
+    life_init(&s_g, 1);
+    s_g.run.meta.city.minute = 12 * 60;
+    EXPECT_EQ(music_pick(&s_g), MUS_CITY_DAY);
+    life_update(&s_g);
+    EXPECT_EQ(music_pick(&s_g), MUS_CITY_DAY);
+    s_g.run.meta.city.minute = 21 * 60;
+    life_update(&s_g);
+    EXPECT_EQ(music_pick(&s_g), MUS_CITY_NIGHT);
+    s_g.run.meta.city.minute = 5 * 60 + 59;
+    life_update(&s_g);
+    EXPECT_EQ(music_pick(&s_g), MUS_CITY_NIGHT);
+    s_g.city.dlg.active = 1;                          /* talking while the sun comes up */
+    s_g.run.meta.city.minute = 6 * 60 + 5;
+    life_update(&s_g);
+    EXPECT_EQ(music_pick(&s_g), MUS_CITY_NIGHT);
+    s_g.city.dlg.active = 0;                          /* the dialogue ends: the day starts */
+    life_update(&s_g);
+    EXPECT_EQ(music_pick(&s_g), MUS_CITY_DAY);
+    s_g.mode = GAME_MODE_HUB;                         /* the hideout keeps its own */
+    EXPECT_EQ(music_pick(&s_g), MUS_HUB);
+}
+
 /* ------------------------------------------------------------------ effect hooks */
 
 TEST(sfx_hooks_stealth_alarm_camera_takedown) {

@@ -7,7 +7,7 @@ Alles wird zur Laufzeit synthetisiert. Es gibt keine Sample-Dateien. Der Code li
 
 ## Musik
 
-**M1 – Acht Songs, acht Stimmungen.** Jeder Wert aus `MusicTrack` (`src/audio/music.h`) hat einen Song:
+**M1 – Zehn Songs, zehn Stimmungen** (acht aus B21, zwei für die Stadt aus B23). Jeder Wert aus `MusicTrack` (`src/audio/music.h`) hat einen Song:
 
 | Song | Tempo | Tonart | Stimmung |
 |---|---|---|---|
@@ -19,6 +19,8 @@ Alles wird zur Laufzeit synthetisiert. Es gibt keine Sample-Dateien. Der Code li
 | BOSS | 150 BPM | D-harmonisch-Moll | aggressiv; pumpender Bass, Doppel-Kicks, hohe Leitmelodie |
 | INFIL | 92 BPM | H-Phrygisch | angespannt und sparsam; kaltes Pad, Puls, Uhr-Ticken, ferne Pings, keine Snare |
 | ALARM | 132 BPM | H-Phrygisch (wie INFIL) | dringend; Sirenen-Melodie im Halbton, treibende Achtel |
+| CITY_DAY (B23) | 102 BPM, Swing 10 % | F-Dorisch, Septakkorde | entspannter Neon-Synth-Groove (M13) |
+| CITY_NIGHT (B23) | 80 BPM | F-Äolisch (gleicher Grundton) | langsamer, dunkler; tiefes Pad, sparsames Arpeggio (M13) |
 
 Die Tempi ordnen die Stimmung: BOSS > COMBAT > RUN > SHOP > HUB, ALARM > INFIL.
 ALARM hat dieselbe Tonart wie INFIL. So klingt der Wechsel nach demselben Ort.
@@ -60,6 +62,7 @@ setzt jedes Bild `g.music = music_pick(&g)` und gibt den Wert an die Audio-Seite
 - Infiltration: INFIL, während der Alarm läuft ALARM. Tod: keine Musik. Bericht: TITLE.
 - Endlose Wellen (Debug): COMBAT, Tod: keine Musik.
 - Hub: Haken in `music_pick.c` („HUB HOOK“), wird beim Zusammenführen eingesetzt.
+- Offene Stadt (B23): CITY_DAY oder CITY_NIGHT nach der Uhr (M14).
 
 **M10 – Boss-Art.** `MUSIC_BOSS_KIND` in `music_pick.h` ist `AI_SWARM + 1`. Dort hängt das
 Boss-Paket `AI_BOSS` an. Nach dem Zusammenführen: `MUSIC_BOSS_KIND` auf `AI_BOSS` setzen.
@@ -74,7 +77,29 @@ oder Effekts.
 
 **M12 – Vorhören.** `make music` schreibt jeden Song ganz nach `build/music/` (44,1 kHz) und
 einen Überblend-Test `xfade_run_combat.wav`. Die ersten 30 Sekunden jedes Songs liegen als
-22-kHz-Mono-WAV (je 1,3 MB) in `docs/audio_previews/` (Pegel = Spiel + 6 dB).
+22-kHz-Mono-WAV (je 1,3 MB) in `docs/audio_previews/` (Pegel = Spiel + 6 dB); die Stadt-Songs
+sind `09_city_day.wav` und `10_city_night.wav`.
+
+**M13 – Die Stadt (B23, CITY_SPEC C36).** Zwei Songs für NEON ROW, beide auf F, damit das
+Überblenden mit der Uhr nach derselben Straße klingt.
+- **CITY_DAY** (102 BPM, Swing 10 %, F-Dorisch, Akkorde i–IV–VII–IV): entspannter Neon-Groove.
+  Synkopierter Säge-Bass, Puls-Arpeggio in Achteln, Kick auf 1 und „und“ von 2, Backbeat-Snare,
+  offene Hi-Hats auf der Off-Beat, eine Frage-Antwort-Melodie über vier Takte. 24 Takte (56 s),
+  Schleife ab Takt 3. Unter RUN (112 BPM), über HUB (76 BPM).
+- **CITY_NIGHT** (80 BPM, F-Äolisch, Akkorde i–VI–iv–VII): langsamer und dunkler. Ein tiefes,
+  geschlossenes Pad trägt (lauter und dunkler gefiltert als am Tag), das Arpeggio sind drei ferne
+  Sinus-Pings in vier Takten mit langem Echo, ein langsamer Dreieck-Lead, Kick ohne Snare.
+  16 Takte (48 s), Schleife ab Takt 3.
+- Test `music_city_day_grooves_and_night_is_slower_and_darker` prüft das (Tempo, Swing, gleicher
+  Grundton, Moll-Terz und -Sexte in der Nacht, Pad lauter und dunkler, Arpeggio ≤ 3 Töne pro Takt,
+  keine Snare). Pegel nach dem Intro: Tag rms 0,049, Nacht 0,062; Spitze 0,41 / 0,39.
+  Kosten wie die anderen Songs: 0,42 / 0,41 ms pro Sekunde Musik auf dem Mac.
+
+**M14 – Welcher Stadt-Song.** `music_pick` gibt in `GAME_MODE_CITY` CITY_NIGHT zurück, wenn
+`world_is_night` gilt (20:00–06:00), sonst CITY_DAY. `life_update` merkt sich den Song in
+`LifeState.music` und ändert ihn nicht, solange ein Dialog läuft (`dlg_active`): ein Gespräch über
+den Sonnenaufgang behält die Nacht-Musik bis zu seinem Ende. Der Wechsel selbst ist das normale
+Überblenden (M3, 1 s). Test `music_pick_city_day_night_and_dialogue_keeps_it`.
 
 ## Soundeffekte
 
