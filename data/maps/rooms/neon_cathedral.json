@@ -1,0 +1,162 @@
+{
+  "format": 1,
+  "name": "neon_cathedral",
+  "types": [
+    "elite",
+    "combat"
+  ],
+  "tier_min": 2,
+  "tier_max": 3,
+  "weight": 1,
+  "hw": 192,
+  "hh": 224,
+  "pillars": [
+    {
+      "x": -136,
+      "y": -56
+    },
+    {
+      "x": -56,
+      "y": -56
+    },
+    {
+      "x": 56,
+      "y": -56
+    },
+    {
+      "x": 136,
+      "y": -56
+    },
+    {
+      "x": -136,
+      "y": 56
+    },
+    {
+      "x": -56,
+      "y": 56
+    },
+    {
+      "x": 56,
+      "y": 56
+    },
+    {
+      "x": 136,
+      "y": 56
+    }
+  ],
+  "doors": {
+    "yneg": [
+      -112,
+      0,
+      112
+    ],
+    "ypos": [
+      -112,
+      0,
+      112
+    ]
+  },
+  "props": [
+    {
+      "sprite": "prop_vending",
+      "x": -152,
+      "y": -244,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_a",
+      "x": -56,
+      "y": -244,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_b",
+      "x": 56,
+      "y": -244,
+      "h": 0
+    },
+    {
+      "sprite": "prop_vending",
+      "x": 152,
+      "y": -244,
+      "h": 0
+    },
+    {
+      "sprite": "neon_sign_b",
+      "x": -150,
+      "y": -233,
+      "h": 16
+    },
+    {
+      "sprite": "neon_sign_e",
+      "x": -60,
+      "y": -233,
+      "h": 16
+    },
+    {
+      "sprite": "neon_sign_f",
+      "x": 60,
+      "y": -233,
+      "h": 16
+    },
+    {
+      "sprite": "neon_sign_a",
+      "x": 150,
+      "y": -233,
+      "h": 16
+    },
+    {
+      "sprite": "prop_streetlamp",
+      "x": -212,
+      "y": -160,
+      "h": 0
+    },
+    {
+      "sprite": "prop_ac_unit",
+      "x": -212,
+      "y": -80,
+      "h": 0
+    },
+    {
+      "sprite": "prop_streetlamp",
+      "x": -212,
+      "y": 0,
+      "h": 0
+    },
+    {
+      "sprite": "prop_ac_unit",
+      "x": -212,
+      "y": 80,
+      "h": 0
+    },
+    {
+      "sprite": "prop_streetlamp",
+      "x": -212,
+      "y": 160,
+      "h": 0
+    }
+  ],
+  "spawns": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": -96,
+      "y": 0
+    },
+    {
+      "x": 96,
+      "y": 0
+    },
+    {
+      "x": 0,
+      "y": -104
+    },
+    {
+      "x": 0,
+      "y": 104
+    }
+  ],
+  "note": "A tall hall with two colonnades of four. The nave in the middle is open; the aisles behind the columns are safe from bullets but tight."
+}

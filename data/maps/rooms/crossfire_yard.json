@@ -1,0 +1,137 @@
+{
+  "format": 1,
+  "name": "crossfire_yard",
+  "types": [
+    "combat"
+  ],
+  "tier_min": 1,
+  "tier_max": 3,
+  "weight": 2,
+  "hw": 200,
+  "hh": 176,
+  "pillars": [
+    {
+      "x": -120,
+      "y": -40
+    },
+    {
+      "x": 0,
+      "y": -40
+    },
+    {
+      "x": 120,
+      "y": -40
+    },
+    {
+      "x": -60,
+      "y": 40
+    },
+    {
+      "x": 60,
+      "y": 40
+    }
+  ],
+  "doors": {
+    "yneg": [
+      -120,
+      0,
+      120
+    ],
+    "ypos": [
+      -120,
+      0,
+      120
+    ]
+  },
+  "props": [
+    {
+      "sprite": "prop_dumpster",
+      "x": -168,
+      "y": -196,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_a",
+      "x": -64,
+      "y": -196,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_b",
+      "x": -40,
+      "y": -190,
+      "h": 0
+    },
+    {
+      "sprite": "prop_barrel",
+      "x": 60,
+      "y": -196,
+      "h": 0
+    },
+    {
+      "sprite": "prop_ac_unit",
+      "x": 168,
+      "y": -196,
+      "h": 0
+    },
+    {
+      "sprite": "neon_sign_d",
+      "x": -60,
+      "y": -185,
+      "h": 16
+    },
+    {
+      "sprite": "neon_sign_c",
+      "x": 60,
+      "y": -185,
+      "h": 16
+    },
+    {
+      "sprite": "prop_streetlamp",
+      "x": -220,
+      "y": -110,
+      "h": 0
+    },
+    {
+      "sprite": "prop_vending",
+      "x": -220,
+      "y": -20,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_a",
+      "x": -220,
+      "y": 70,
+      "h": 0
+    },
+    {
+      "sprite": "prop_barrel",
+      "x": -220,
+      "y": 140,
+      "h": 0
+    }
+  ],
+  "spawns": [
+    {
+      "x": -160,
+      "y": 0
+    },
+    {
+      "x": 160,
+      "y": 0
+    },
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": -120,
+      "y": 64
+    },
+    {
+      "x": 120,
+      "y": 64
+    }
+  ],
+  "note": "Two staggered rows of crates: gunslingers get lanes, punks have to come round. Spawns sit between the rows so a wave opens from the middle."
+}

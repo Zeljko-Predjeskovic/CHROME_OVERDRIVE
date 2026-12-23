@@ -1,5 +1,6 @@
 /* Room dressing layout (B19, A26). Pure: a room and its seed give the same props every time. */
 #include <stddef.h>
+#include <string.h>
 #include "game/decor.h"
 
 #define WALL_FAR_H   16.0f   /* = WALL_FAR of draw_run.c: neon signs sit on top of the far walls */
@@ -64,6 +65,16 @@ int decor_layout(const Room *r, DecorItem *out, int max) {
         add(&o, "prop_blackmarket_crate", 0, -30, 0, 0, 0);
         add(&o, "prop_crate_b", -30, -38, 0, 0, 0);
         add(&o, "npc_fixer", 32, -30, 0, 1, 0);
+    }
+
+    /* D27: a template's props replace the generated dressing below (street, lanterns, signs) */
+    const RoomTemplate *t = runmap_template(r->tpl);
+    if (t && t->nprops) {
+        for (int k = 0; k < t->nprops; k++) {
+            const RoomTplProp *p = &t->prop[k];
+            add(&o, p->sprite, (float)p->x, (float)p->y, (float)p->h, 0, strcmp(p->sprite, "prop_lantern") == 0);
+        }
+        return o.n;
     }
 
     /* the street behind the far wall (-y): props between the doors, one ramen stall at most */

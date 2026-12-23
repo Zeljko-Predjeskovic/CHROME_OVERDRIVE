@@ -98,14 +98,107 @@ static unsigned vendor_play(Bot *b, const Game *g) {
     return square ? PAD_SQUARE : PAD_CROSS;
 }
 
-/* walks to (tx, ty); goes around a pillar on a straight line first */
+/* walks to (tx, ty); goes around the first pillar on the straight line. EDITOR_SPEC (templates,
+ * up to RUN_PILLARS_MAX pillars): the nearest pillar on the line, not the first in the list, and
+ * never a corner that lies inside another pillar */
+static int in_pillar(const Room *r, float x, float y, float lim, int skip) {
+    for (int k = 0; k < r->npillars; k++)
+        if (k != skip && fabsf(x - r->pillar[k].x) < lim && fabsf(y - r->pillar[k].y) < lim) return 1;
+    return 0;
+}
+
+/* the segment (x0, y0) -> (x1, y1) misses every pillar box grown by lim */
+static int line_clear(const Room *r, float x0, float y0, float x1, float y1, float lim) {
+    for (int k = 0; k < r->npillars; k++) {
+        float lo[2] = { r->pillar[k].x - lim - x0, r->pillar[k].y - lim - y0 }, hi[2] = { r->pillar[k].x + lim - x0, r->pillar[k].y + lim - y0 };
+        float dd[2] = { x1 - x0, y1 - y0 }, t0 = 0, t1 = 1;
+        int hit = 1;
+        for (int a = 0; a < 2 && hit; a++) {
+            if (fabsf(dd[a]) < 0.001f) { if (lo[a] > 0 || hi[a] < 0) hit = 0; continue; }
+            float u0 = lo[a] / dd[a], u1 = hi[a] / dd[a];
+            if (u0 > u1) { float t = u0; u0 = u1; u1 = t; }
+            if (u0 > t0) t0 = u0;
+            if (u1 < t1) t1 = u1;
+            if (t0 > t1) hit = 0;
+        }
+        if (hit) return 0;
+    }
+    return 1;
+}
+
+/* rooms from a template (up to 8 pillars): a breadth-first path on the RUN_TPL_GRID grid the
+ * validator uses (tools/mapgen/rooms.py, D10), then the farthest path point in a straight line */
+#define NAV_N 64
+static int nav_step(const Room *r, float px, float py, float tx, float ty, float *ox, float *oy) {
+    static int16_t dist[NAV_N][NAV_N];
+    static int8_t qx[NAV_N * NAV_N], qy[NAV_N * NAV_N];
+    const int G = RUN_TPL_GRID, gx = r->hw / G, gy = r->hh / G;
+    const float clear = RUN_PILLAR_HALF + 8 + 2;
+    if (2 * gx + 1 > NAV_N || 2 * gy + 1 > NAV_N) return 0;
+    int sx = (int)lroundf(px / G), sy = (int)lroundf(py / G), ex = (int)lroundf(tx / G), ey = (int)lroundf(ty / G);
+    if (sx < -gx) sx = -gx;
+    if (sx > gx) sx = gx;
+    if (sy < -gy) sy = -gy;
+    if (sy > gy) sy = gy;
+    ex = ex < -gx ? -gx : ex > gx ? gx : ex;           /* a target in a door gap: its grid edge */
+    ey = ey < -gy ? -gy : ey > gy ? gy : ey;
+    for (int y = 0; y < 2 * gy + 1; y++) for (int x = 0; x < 2 * gx + 1; x++) dist[y][x] = -1;
+    int head = 0, tail = 0;
+    dist[ey + gy][ex + gx] = 0; qx[tail] = (int8_t)ex; qy[tail++] = (int8_t)ey;   /* from the target: a distance field */
+    while (head < tail) {
+        int x = qx[head], y = qy[head++];
+        static const int8_t d4[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+        for (int k = 0; k < 4; k++) {
+            int nx = x + d4[k][0], ny = y + d4[k][1];
+            if (nx < -gx || nx > gx || ny < -gy || ny > gy || dist[ny + gy][nx + gx] >= 0) continue;
+            float wx = (float)(nx * G), wy = (float)(ny * G);
+            int blocked = fabsf(wx) > (float)r->hw - 8 || fabsf(wy) > (float)r->hh - 8;
+            for (int q = 0; q < r->npillars && !blocked; q++)
+                blocked = fabsf(wx - r->pillar[q].x) < clear && fabsf(wy - r->pillar[q].y) < clear;
+            if (blocked && !(nx == sx && ny == sy)) continue;
+            dist[ny + gy][nx + gx] = (int16_t)(dist[y + gy][x + gx] + 1);
+            qx[tail] = (int8_t)nx; qy[tail++] = (int8_t)ny;
+        }
+    }
+    if (dist[sy + gy][sx + gx] < 0) return 0;
+    int x = sx, y = sy, bx = sx, by = sy, fx = sx, fy = sy;   /* down the field; keep the farthest point in sight */
+    for (int steps = 0; steps < 2 * NAV_N && dist[y + gy][x + gx] > 0; steps++) {
+        static const int8_t d4[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+        int nx = x, ny = y;
+        for (int k = 0; k < 4; k++) {
+            int cx = x + d4[k][0], cy = y + d4[k][1];
+            if (cx < -gx || cx > gx || cy < -gy || cy > gy) continue;
+            int dv = dist[cy + gy][cx + gx];
+            if (dv >= 0 && dv < dist[ny + gy][nx + gx]) { nx = cx; ny = cy; }
+        }
+        if (nx == x && ny == y) break;
+        x = nx; y = ny;
+        if (fx == sx && fy == sy) { fx = x; fy = y; }
+        if (line_clear(r, px, py, (float)(x * G), (float)(y * G), RUN_PILLAR_HALF + 8 - 1)) { bx = x; by = y; }
+        else if (bx != sx || by != sy) break;
+    }
+    if (bx == sx && by == sy) { bx = fx; by = fy; }   /* nothing in sight (pressed to a pillar): the first step */
+    *ox = dist[by + gy][bx + gx] == 0 ? tx : (float)(bx * G);
+    *oy = dist[by + gy][bx + gx] == 0 ? ty : (float)(by * G);
+    return 1;
+}
+
 static void walk_to(const Game *g, float tx, float ty, int *lx, int *ly) {
     const Actor *p = &g->cb.a[g->player];
     const Room *r = &g->run.map.room[g->run.room];
     float lim = RUN_PILLAR_HALF + 8 + 6;
+    if (r->tpl != RUN_TPL_NONE) {                    /* a free line: straight; else the grid path */
+        float wx = tx, wy = ty;
+        if (line_clear(r, p->x, p->y, tx, ty, RUN_PILLAR_HALF + 8 - 1) || nav_step(r, p->x, p->y, tx, ty, &wx, &wy)) {
+            stick_toward(wx - p->x, wy - p->y, lx, ly);
+            return;
+        }
+    }
+    int first = -1;
+    float first_t = 2;
     for (int k = 0; k < r->npillars; k++) {
         float cx = r->pillar[k].x, cy = r->pillar[k].y;
-        /* the pillar box (grown by the body) cuts the line player -> target: aim past its nearer corner */
+        /* the pillar box (grown by the body) cuts the line player -> target */
         float dx = tx - p->x, dy = ty - p->y;
         float t0 = 0, t1 = 1;
         float lo[2] = { cx - lim - p->x, cy - lim - p->y }, hi[2] = { cx + lim - p->x, cy + lim - p->y }, dd[2] = { dx, dy };
@@ -118,17 +211,20 @@ static void walk_to(const Game *g, float tx, float ty, int *lx, int *ly) {
             if (u1 < t1) t1 = u1;
             if (t0 > t1) hit = 0;
         }
-        if (!hit) continue;
+        if (hit && t0 < first_t) { first_t = t0; first = k; }
+    }
+    if (first >= 0) {                                /* aim past its corner with the shortest way round */
+        float cx = r->pillar[first].x, cy = r->pillar[first].y;
         float best = 1e9f, bx = tx, by = ty;
-        for (int c = 0; c < 4; c++) {                /* the corner with the shortest way round */
+        for (int c = 0; c < 4; c++) {
             float qx = cx + (c & 1 ? lim + 2 : -lim - 2), qy = cy + (c & 2 ? lim + 2 : -lim - 2);
             float l = sqrtf((qx - p->x) * (qx - p->x) + (qy - p->y) * (qy - p->y)) + sqrtf((tx - qx) * (tx - qx) + (ty - qy) * (ty - qy));
             if (fabsf(qx) > (float)r->hw - 4 || fabsf(qy) > (float)r->hh - 4) l += 1000;
             if (fabsf(qx - p->x) < 6 && fabsf(qy - p->y) < 6) l += 2000;   /* B17: standing on it already: the next one */
+            if (in_pillar(r, qx, qy, lim, first)) l += 1500;
             if (l < best) { best = l; bx = qx; by = qy; }
         }
         tx = bx; ty = by;
-        break;
     }
     stick_toward(tx - p->x, ty - p->y, lx, ly);
 }
@@ -172,7 +268,11 @@ static unsigned run_explore(Bot *b, const Game *g, int *lx, int *ly) {
     const RoomDoor *D = &r->door[d];
     float wall = D->wall == WALL_YNEG ? (float)-r->hh : (float)r->hh;
     float front = D->wall == WALL_YNEG ? wall + 30.0f : wall - 30.0f;   /* B17: the free spot before the door */
-    if (fabsf(p->x - (float)D->pos) > RUN_DOOR_HALF - 10 && fabsf(p->y - front) > 12) walk_to(g, (float)D->pos, front, lx, ly);
+    /* a template room: the free spot first unless already in the door lane (D24), pillars may stand
+     * anywhere else on the straight way in */
+    int far_off = r->tpl != RUN_TPL_NONE ? fabsf(p->y - wall) > 30.0f + 12.0f
+                                         : fabsf(p->x - (float)D->pos) > RUN_DOOR_HALF - 10 && fabsf(p->y - front) > 12;
+    if (far_off) walk_to(g, (float)D->pos, front, lx, ly);
     else if (fabsf(p->x - (float)D->pos) > RUN_DOOR_HALF - 10) walk_to(g, (float)D->pos, p->y, lx, ly);
     else walk_to(g, (float)D->pos, wall + (D->wall == WALL_YNEG ? -30.0f : 30.0f), lx, ly);
     return 0;

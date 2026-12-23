@@ -141,6 +141,8 @@ TEST(runmap_pillars_stay_inside_and_off_the_entry_spots) {
         for (int r = 0; r < m.nrooms; r++) {
             const Room *R = &m.room[r];
             if (R->npillars > RUN_PILLARS_MAX) bad++;
+            if (R->tpl != RUN_TPL_NONE) continue;          /* templates: tests/test_room_templates.c (D10) */
+            if (R->npillars > RUN_PILLARS_GEN) bad++;
             some += R->npillars;
             for (int k = 0; k < R->npillars; k++) {
                 const RoomPillar *P = &R->pillar[k];

@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "name": "rooftop_helipad",
+  "types": [
+    "exit"
+  ],
+  "tier_min": 4,
+  "tier_max": 4,
+  "weight": 1,
+  "hw": 216,
+  "hh": 216,
+  "pillars": [
+    {
+      "x": -160,
+      "y": -24
+    },
+    {
+      "x": 160,
+      "y": -24
+    },
+    {
+      "x": -64,
+      "y": -152
+    },
+    {
+      "x": 64,
+      "y": -152
+    }
+  ],
+  "doors": {
+    "yneg": [],
+    "ypos": [
+      -120,
+      0,
+      120
+    ]
+  },
+  "props": [
+    {
+      "sprite": "prop_ac_unit",
+      "x": -176,
+      "y": -236,
+      "h": 0
+    },
+    {
+      "sprite": "prop_ac_unit",
+      "x": -120,
+      "y": -236,
+      "h": 0
+    },
+    {
+      "sprite": "prop_server_rack",
+      "x": -40,
+      "y": -236,
+      "h": 0
+    },
+    {
+      "sprite": "prop_ac_unit",
+      "x": 40,
+      "y": -236,
+      "h": 0
+    },
+    {
+      "sprite": "prop_ac_unit",
+      "x": 120,
+      "y": -236,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_a",
+      "x": 176,
+      "y": -236,
+      "h": 0
+    },
+    {
+      "sprite": "neon_sign_d",
+      "x": -150,
+      "y": -225,
+      "h": 16
+    },
+    {
+      "sprite": "neon_sign_b",
+      "x": 150,
+      "y": -225,
+      "h": 16
+    },
+    {
+      "sprite": "prop_ac_unit",
+      "x": -236,
+      "y": -150,
+      "h": 0
+    },
+    {
+      "sprite": "prop_ac_unit",
+      "x": -236,
+      "y": -60,
+      "h": 0
+    },
+    {
+      "sprite": "prop_streetlamp",
+      "x": -236,
+      "y": 30,
+      "h": 0
+    },
+    {
+      "sprite": "prop_ac_unit",
+      "x": -236,
+      "y": 120,
+      "h": 0
+    }
+  ],
+  "spawns": [],
+  "note": "A rooftop with vents along the sides and two exhaust stacks at the far edge. The open middle is the helipad, the boss's stage."
+}

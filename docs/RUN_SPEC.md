@@ -301,3 +301,16 @@ Code: `src/run/runmap.c` (`runmap_generate`, `runmap_generate_core`), Tests in `
 | R98 | Wo liegt ein Händler? | In einer **mittleren Schicht** (nicht Start, nicht Ausgang), links oder rechts neben den Räumen dieser Schicht. Er ist ein **Umweg**: er hängt nur am nächsten Kernraum der Schicht davor und der Schicht danach. Kein Weg zum Ausgang muss durch ihn. Eine Wand hat höchstens 3 Türen. Auftrag Nutzer 2026-12-23, umgesetzt. |
 | R99 | Ändert sich der Rest der Karte? | **Nein.** Der alte Generator heißt jetzt `runmap_generate_core`; die Händler kommen mit einem eigenen Zufalls-Strom dazu. Kernräume, Wellen und Türen der alten Räume bleiben für jeden Seed gleich (Test `core_is_unchanged`). Darum bleibt das Tempo (R56–R66). Auftrag Nutzer 2026-12-23, umgesetzt. |
 | R100 | Bleibt der alte Shop? | **Ja**, `ROOM_SHOP` bleibt der allgemeine Händler. Grund: Dort gibt es Medkits, RAM-Chips, Implantate aus dem Beutel und den Tab CYBERWARE. Die neuen Händler sind ein Zusatz auf einem Umweg, kein Ersatz. So bleiben die alten Tests und das Tempo gleich. Auftrag Nutzer 2026-12-23, umgesetzt. |
+
+## 16. Hinweis: handgemachte Raum-Vorlagen (Editor „WORKSHOP“, EDITOR_SPEC D8–D10, Vorschläge D21–D31)
+
+`runmap_generate` bleibt zufällig und an den Seed gebunden. Jeder Raum würfelt einmal auf einem
+eigenen Strom: mit `ROOM_TPL_PCT` = 45 % bekommt er eine passende Vorlage aus `data/maps/rooms/`
+(erzeugt nach `src/gen/rooms_gen.c`, `make data`), sonst wird er genau wie bisher gebaut. Eine Vorlage
+gibt Größe, bis zu 8 Säulen (`RUN_PILLARS_MAX` 2 → 8; Zufallsräume weiter 0–2), erlaubte Türstellen,
+Requisiten (statt der Straße, Laternen und Schilder) und Spawn-Punkte der Wellen. Typ, Stufe,
+Wellen und Raum-Seed bleiben, also bleibt das Budget (R57–R75). Händler und Shop haben auch mit
+Vorlage keine Säulen (R98). Kernräume brauchen in der Vorlage eine Türstelle mehr pro Wand, weil ein
+Händler dort noch andocken kann (R97, D28). Ohne Vorlagen ist die Karte Byte für Byte die alte
+(`tests/test_room_templates.c`). Gate nach dem Einbau: melee 15 / gun 14 von 32 gewonnen (vorher
+17 / 13), Grenzen unverändert.

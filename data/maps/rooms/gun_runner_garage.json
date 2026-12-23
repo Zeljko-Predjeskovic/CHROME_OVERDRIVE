@@ -1,0 +1,101 @@
+{
+  "format": 1,
+  "name": "gun_runner_garage",
+  "types": [
+    "weapons"
+  ],
+  "tier_min": 1,
+  "tier_max": 3,
+  "weight": 1,
+  "hw": 184,
+  "hh": 160,
+  "pillars": [],
+  "doors": {
+    "yneg": [
+      -112,
+      0,
+      112
+    ],
+    "ypos": [
+      -112,
+      0,
+      112
+    ]
+  },
+  "props": [
+    {
+      "sprite": "prop_weapon_rack",
+      "x": -160,
+      "y": -180,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_b",
+      "x": -56,
+      "y": -180,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_b",
+      "x": 56,
+      "y": -180,
+      "h": 0
+    },
+    {
+      "sprite": "prop_weapon_rack",
+      "x": 160,
+      "y": -180,
+      "h": 0
+    },
+    {
+      "sprite": "neon_sign_d",
+      "x": -56,
+      "y": -169,
+      "h": 16
+    },
+    {
+      "sprite": "neon_sign_d",
+      "x": 56,
+      "y": -169,
+      "h": 16
+    },
+    {
+      "sprite": "prop_lantern",
+      "x": 148,
+      "y": -169,
+      "h": 22
+    },
+    {
+      "sprite": "prop_lantern",
+      "x": 166,
+      "y": -169,
+      "h": 22
+    },
+    {
+      "sprite": "prop_crate_b",
+      "x": -204,
+      "y": -110,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_a",
+      "x": -204,
+      "y": -60,
+      "h": 0
+    },
+    {
+      "sprite": "prop_barrel",
+      "x": -204,
+      "y": 10,
+      "h": 0
+    },
+    {
+      "sprite": "prop_dumpster",
+      "x": -204,
+      "y": 90,
+      "h": 0
+    }
+  ],
+  "spawns": [],
+  "note": "A garage full of crates: weapon racks along the far wall and arrows pointing to the dealer."
+}

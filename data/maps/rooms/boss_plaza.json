@@ -1,0 +1,138 @@
+{
+  "format": 1,
+  "name": "boss_plaza",
+  "types": [
+    "exit"
+  ],
+  "tier_min": 4,
+  "tier_max": 4,
+  "weight": 1,
+  "hw": 224,
+  "hh": 224,
+  "pillars": [
+    {
+      "x": -152,
+      "y": -136
+    },
+    {
+      "x": 152,
+      "y": -136
+    },
+    {
+      "x": -152,
+      "y": 104
+    },
+    {
+      "x": 152,
+      "y": 104
+    }
+  ],
+  "doors": {
+    "yneg": [],
+    "ypos": [
+      -128,
+      0,
+      128
+    ]
+  },
+  "props": [
+    {
+      "sprite": "prop_ramen_stall",
+      "x": -128,
+      "y": -250,
+      "h": 0
+    },
+    {
+      "sprite": "prop_dumpster",
+      "x": 0,
+      "y": -244,
+      "h": 0
+    },
+    {
+      "sprite": "prop_vending",
+      "x": 96,
+      "y": -244,
+      "h": 0
+    },
+    {
+      "sprite": "prop_ac_unit",
+      "x": 160,
+      "y": -244,
+      "h": 0
+    },
+    {
+      "sprite": "neon_sign_c",
+      "x": -40,
+      "y": -233,
+      "h": 16
+    },
+    {
+      "sprite": "neon_sign_f",
+      "x": 40,
+      "y": -233,
+      "h": 16
+    },
+    {
+      "sprite": "neon_sign_e",
+      "x": 176,
+      "y": -233,
+      "h": 16
+    },
+    {
+      "sprite": "prop_lantern",
+      "x": -200,
+      "y": -233,
+      "h": 22
+    },
+    {
+      "sprite": "prop_lantern",
+      "x": -182,
+      "y": -233,
+      "h": 22
+    },
+    {
+      "sprite": "prop_lantern",
+      "x": 120,
+      "y": -233,
+      "h": 22
+    },
+    {
+      "sprite": "prop_lantern",
+      "x": 138,
+      "y": -233,
+      "h": 22
+    },
+    {
+      "sprite": "prop_streetlamp",
+      "x": -244,
+      "y": -170,
+      "h": 0
+    },
+    {
+      "sprite": "prop_barrel",
+      "x": -244,
+      "y": -90,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_a",
+      "x": -244,
+      "y": -10,
+      "h": 0
+    },
+    {
+      "sprite": "prop_streetlamp",
+      "x": -244,
+      "y": 70,
+      "h": 0
+    },
+    {
+      "sprite": "prop_dumpster",
+      "x": -244,
+      "y": 150,
+      "h": 0
+    }
+  ],
+  "spawns": [],
+  "note": "The boss's square: wide open in the middle, four billboard feet in the corners to break his gun's line. Nothing near the boss spot."
+}

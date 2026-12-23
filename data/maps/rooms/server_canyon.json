@@ -1,0 +1,149 @@
+{
+  "format": 1,
+  "name": "server_canyon",
+  "types": [
+    "combat"
+  ],
+  "tier_min": 1,
+  "tier_max": 3,
+  "weight": 1,
+  "hw": 168,
+  "hh": 216,
+  "pillars": [
+    {
+      "x": -72,
+      "y": -64
+    },
+    {
+      "x": -72,
+      "y": 0
+    },
+    {
+      "x": -72,
+      "y": 64
+    },
+    {
+      "x": 72,
+      "y": -64
+    },
+    {
+      "x": 72,
+      "y": 0
+    },
+    {
+      "x": 72,
+      "y": 64
+    }
+  ],
+  "doors": {
+    "yneg": [
+      -96,
+      0,
+      96
+    ],
+    "ypos": [
+      -96,
+      0,
+      96
+    ]
+  },
+  "props": [
+    {
+      "sprite": "prop_server_rack",
+      "x": -132,
+      "y": -236,
+      "h": 0
+    },
+    {
+      "sprite": "prop_server_rack",
+      "x": -48,
+      "y": -236,
+      "h": 0
+    },
+    {
+      "sprite": "prop_terminal",
+      "x": 48,
+      "y": -236,
+      "h": 0
+    },
+    {
+      "sprite": "prop_server_rack",
+      "x": 132,
+      "y": -236,
+      "h": 0
+    },
+    {
+      "sprite": "neon_sign_d",
+      "x": -136,
+      "y": -225,
+      "h": 16
+    },
+    {
+      "sprite": "neon_sign_b",
+      "x": 140,
+      "y": -225,
+      "h": 16
+    },
+    {
+      "sprite": "prop_lantern",
+      "x": -60,
+      "y": -225,
+      "h": 22
+    },
+    {
+      "sprite": "prop_lantern",
+      "x": -42,
+      "y": -225,
+      "h": 22
+    },
+    {
+      "sprite": "prop_locker",
+      "x": -188,
+      "y": -150,
+      "h": 0
+    },
+    {
+      "sprite": "prop_server_rack",
+      "x": -188,
+      "y": -70,
+      "h": 0
+    },
+    {
+      "sprite": "prop_ac_unit",
+      "x": -188,
+      "y": 20,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_a",
+      "x": -188,
+      "y": 110,
+      "h": 0
+    },
+    {
+      "sprite": "prop_barrel",
+      "x": -188,
+      "y": 170,
+      "h": 0
+    }
+  ],
+  "spawns": [
+    {
+      "x": 0,
+      "y": -40
+    },
+    {
+      "x": 0,
+      "y": 40
+    },
+    {
+      "x": -128,
+      "y": 0
+    },
+    {
+      "x": 128,
+      "y": 0
+    }
+  ],
+  "note": "A long room cut into three lanes by two walls of server stacks with gaps between them. Fights funnel through the centre canyon; drones fly over it all."
+}

@@ -1,0 +1,101 @@
+{
+  "format": 1,
+  "name": "smugglers_den",
+  "types": [
+    "blackmarket"
+  ],
+  "tier_min": 1,
+  "tier_max": 3,
+  "weight": 1,
+  "hw": 168,
+  "hh": 176,
+  "pillars": [],
+  "doors": {
+    "yneg": [
+      -96,
+      0,
+      96
+    ],
+    "ypos": [
+      -96,
+      0,
+      96
+    ]
+  },
+  "props": [
+    {
+      "sprite": "prop_blackmarket_crate",
+      "x": -140,
+      "y": -196,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_a",
+      "x": -48,
+      "y": -196,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_b",
+      "x": 48,
+      "y": -196,
+      "h": 0
+    },
+    {
+      "sprite": "prop_blackmarket_crate",
+      "x": 140,
+      "y": -196,
+      "h": 0
+    },
+    {
+      "sprite": "neon_sign_c",
+      "x": -130,
+      "y": -185,
+      "h": 16
+    },
+    {
+      "sprite": "neon_sign_c",
+      "x": 130,
+      "y": -185,
+      "h": 16
+    },
+    {
+      "sprite": "prop_lantern",
+      "x": -56,
+      "y": -185,
+      "h": 22
+    },
+    {
+      "sprite": "prop_lantern",
+      "x": -38,
+      "y": -185,
+      "h": 22
+    },
+    {
+      "sprite": "prop_blackmarket_crate",
+      "x": -188,
+      "y": -120,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_b",
+      "x": -188,
+      "y": -40,
+      "h": 0
+    },
+    {
+      "sprite": "prop_barrel",
+      "x": -188,
+      "y": 40,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_a",
+      "x": -188,
+      "y": 120,
+      "h": 0
+    }
+  ],
+  "spawns": [],
+  "note": "The fixer's den: smuggled crates stacked behind the walls under skull signs."
+}
