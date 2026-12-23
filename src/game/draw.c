@@ -15,6 +15,7 @@
 #include "game/draw_run.h"
 #include "game/ui_progress.h"
 #include "game/draw_rules.h"
+#include "game/draw_stealth.h"
 
 #define ZOOM       1.45f
 #define PITCH_DEG  30.0f
@@ -324,7 +325,7 @@ static void draw_world_hud(const Game *g) {
     const Actor *p = &g->cb.a[g->player];
     for (int i = 0; i < g->cb.n; i++) {
         const Actor *a = &g->cb.a[i];
-        if (!a->alive || i == g->player) continue;
+        if (!a->alive || i == g->player || a->camera) continue;   /* B20: cameras show their state in draw_stealth.c */
         float sx, sy;
         gfx_project(a->x, a->y, BODY_TALL + HEAD + 8, &sx, &sy);
         bar(sx - 12, sy - 4, 24, 2, (float)a->hp / (float)a->hp_max, C_HP);
@@ -426,7 +427,7 @@ static void draw_hack_hud(const Game *g) {
         bar(20, 55, 96, 5, (float)hack_progress_pct(p) / 100.0f, C_RAM);
         gfx_text(120, 54, "UPL", C_RAM, 1);
     } else {
-        int h = input_hack(&g->in);
+        int h = game_hack_choice(g, g->in.hack_sel);   /* B20: camera hacks on a camera */
         snprintf(s, sizeof(s), "%s %d", g_hacks[h].name, g_hacks[h].ram);
         uint32_t c = p->ram >= g_hacks[h].ram ? C_RAM : col_a(C_RAM, 110);
         gfx_text(20, 54, s, p->lock < 0 ? col_a(c, 140) : c, 1);
@@ -438,14 +439,15 @@ static void draw_hack_hud(const Game *g) {
 static void draw_hack_menu(const Game *g) {
     const Actor *p = &g->cb.a[g->player];
     char s[40];
-    if (!g->in.hack_menu) return;
+    if (!g->in.hack_menu || (g->mode == GAME_MODE_STEALTH && g->sf.up_used)) return;   /* B20: up works an objective */
     gfx_rect(4, 70, 150, 50, RGBA(10, 12, 30, 220));
     gfx_frame(4, 70, 150, 50, 1, C_RAM);
     for (int k = 0; k < INPUT_HACKS; k++) {
-        int h = HACK_WEAPON_BLOCK + k;
+        int h = game_hack_choice(g, k);
         float y = 74 + (float)k * 11;
         if (k == g->in.hack_sel) gfx_rect(6, y - 2, 146, 11, col_a(C_RAM, 80));
-        snprintf(s, sizeof(s), "%d %-15s %d", k + 1, g_hacks[h].name, g_hacks[h].ram);
+        if (h == HACK_NONE) snprintf(s, sizeof(s), "%d ---", k + 1);
+        else snprintf(s, sizeof(s), "%d %-15s %d", k + 1, g_hacks[h].name, g_hacks[h].ram);
         gfx_text(10, y, s, p->ram >= g_hacks[h].ram ? C_WHITE : RGBA(140, 140, 170, 255), 1);
     }
     gfx_text(10, 108, "<- -> PICK  LET GO: UPLOAD", RGBA(150, 150, 180, 255), 1);
@@ -488,7 +490,7 @@ static void draw_hud(const Game *g, const DrawStats *st) {
     bar(32, 8, 116, 7, (float)p->hp / (float)p->hp_max, C_HP);
     gfx_text(10, 20, "RAM", C_RAM, 1);
     {   /* one pip per RAM; the pips the chosen hack would spend are outlined; the next one fills up */
-        int cost = g_hacks[input_hack(&g->in)].ram, rmax = p->ram_max > 0 ? p->ram_max : 10;
+        int cost = g_hacks[game_hack_choice(g, g->in.hack_sel)].ram, rmax = p->ram_max > 0 ? p->ram_max : 10;
         float pw = 116.0f / (float)rmax;
         for (int k = 0; k < rmax; k++) {
             float x = 32 + (float)k * pw;
@@ -528,7 +530,7 @@ static void draw_hud(const Game *g, const DrawStats *st) {
     }
 
 hud_right:
-    if (g->mode != GAME_MODE_RUN) {   /* run mode: room label and minimap instead (draw_run.c) */
+    if (g->mode == GAME_MODE_WAVES) {   /* run mode: room label and minimap (draw_run.c); stealth: objectives */
         snprintf(s, sizeof(s), "WAVE %d", g->wave);
         gfx_text(SCR_W - 6 - (float)gfx_text_w(s, 1), 8, s, C_NEON_PINK, 1);
     }
@@ -556,7 +558,7 @@ hud_right:
         gfx_rect(0, 0, SCR_W, 4, col_a(C_RED, a)); gfx_rect(0, SCR_H - 4, SCR_W, 4, col_a(C_RED, a));
         gfx_rect(0, 0, 4, SCR_H, col_a(C_RED, a)); gfx_rect(SCR_W - 4, 0, 4, SCR_H, col_a(C_RED, a));
     }
-    if (g->state == GS_DEAD) {
+    if (g->state == GS_DEAD && g->mode == GAME_MODE_WAVES) {
         gfx_rect(0, 0, SCR_W, SCR_H, RGBA(40, 0, 10, 140));
         gfx_text_c(SCR_W / 2, 110, "FLATLINED", C_RED, 3);
         snprintf(s, sizeof(s), "REBOOT IN %d", (int)(g->timer / 60) + 1);
@@ -671,12 +673,16 @@ void draw_frame(const Game *g, const DrawStats *st) {
     }
     gfx_camera(g->cam_x + sx, g->cam_y + sy, ZOOM, CAM_YAW_DEG, PITCH_DEG);
     gfx_begin3d();
-    int ground = draw_sprites_floor() ? s_nGround : 0;   /* B18: textured floor replaces the checker */
-    gfx_static(s_arena + ground, s_nArena - ground);
+    int stealth = g->mode == GAME_MODE_STEALTH;
+    if (stealth) draw_stealth_world(g);   /* B20: the maze instead of the arena */
+    else {
+        int ground = draw_sprites_floor() ? s_nGround : 0;   /* B18: textured floor replaces the checker */
+        gfx_static(s_arena + ground, s_nArena - ground);
+    }
     if (g->mode == GAME_MODE_RUN) { draw_run_world(g); ui_progress_world(g); }   /* B14 rooms, B15 pickups */
     int spr[CB_MAX_ACTORS];   /* B18: 1 = drawn as a pak sprite (drone strips carry their own shadow) */
-    for (int i = 0; i < g->cb.n; i++) spr[i] = draw_sprites_actor(g, i);
-    for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive && !(spr[i] && g->cb.a[i].hover)) draw_shadow(&g->cb.a[i]);
+    for (int i = 0; i < g->cb.n; i++) spr[i] = draw_sprites_actor(g, i) || g->cb.a[i].camera;   /* B20: cameras are props */
+    for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive && !(spr[i] && g->cb.a[i].hover) && !g->cb.a[i].camera) draw_shadow(&g->cb.a[i]);
     for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive && !spr[i]) draw_body(g, i);
     for (int i = 0; i < g->cb.n; i++) if (!draw_sprites_ghosts(g, i)) draw_ghosts(g, i);
     draw_sprites_flush(g);
@@ -717,6 +723,7 @@ void draw_frame(const Game *g, const DrawStats *st) {
     if (g->dbg.info) draw_info(g);
     draw_hud(g, st);
     if (g->mode == GAME_MODE_RUN) { draw_run_hud(g); ui_progress_hud(g); }   /* B14 minimap, B15 level/credits, offer, shop */
+    if (stealth) draw_stealth_hud(g);   /* B20: objective, alarm, marks, map, screens */
     if (g->dbg.slow > 0 && !g->dbg.open) {
         char t[16];
         snprintf(t, sizeof(t), "SLOW 1/%d", 1 << g->dbg.slow);

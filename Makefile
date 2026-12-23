@@ -5,7 +5,7 @@ OBJS   = src/main.o src/core/log.o src/core/log_file.o src/core/arena.o src/core
          src/progress/progress.o src/progress/loot.o src/progress/cyberware.o src/progress/apply.o \
          src/run/runmap.o src/run/meta.o src/game/run_flow.o src/game/draw_run.o src/game/draw_rules.o src/game/progress_flow.o src/game/ui_progress.o src/core/meta_file.o \
          src/core/pak.o src/core/pak_file.o src/game/anim.o src/game/draw_sprites.o src/game/decor.o src/game/hud_names.o src/game/hud_art.o src/game/title.o \
-         src/game/stealth_flow.o $(patsubst %.c,%.o,$(wildcard src/stealth/*.c))
+         src/game/stealth_flow.o src/game/draw_stealth.o $(patsubst %.c,%.o,$(wildcard src/stealth/*.c))
 
 CFLAGS   = -Isrc -MMD -MP -O2 -G0 -Wall -Wextra -Wdouble-promotion -Wno-unused-parameter -std=gnu11 $(CFLAGS_EXTRA)
 CXXFLAGS = $(CFLAGS) -fno-exceptions -fno-rtti

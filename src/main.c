@@ -213,7 +213,6 @@ int main(int argc, char **argv) {
         LOG_I("meta: %s, %u kills, %u runs, %u won, unlocks %x", ok ? "loaded" : "fresh",
               (unsigned)g_game.run.meta.total_kills, (unsigned)g_game.run.meta.runs,
               (unsigned)g_game.run.meta.wins, (unsigned)g_game.run.meta.unlocks);
-        run_start(&g_game, sceKernelGetSystemTimeLow() | 1u);
     }
 #endif
     int ar = audio_start();
@@ -221,13 +220,18 @@ int main(int argc, char **argv) {
     else LOG_I("audio: synth on channel 0, %d voices", SYNTH_VOICES);
     log_save_file();
 
-    {   /* B19: title screen until Start or X (the picture test takes one shot of it) */
+    DrawStats st = { 0, 0, 0, BUILD_NUMBER, 0 };
+    unsigned prev = 0, sumU = 0, sumD = 0, sumG = 0, worstU = 0, worstD = 0, frames = 0, loop_frame = 0;
+    FrameRate fr_log = { 0 }, fr_hud = { 0 };
+    int title_sel = TITLE_RUN;
+    while (g_running) {   /* B20: title -> mode -> play -> (report) -> title */
+    {   /* B19: title screen until Start or X (the picture test takes one shot of it); B20, S1: the mode */
 #ifndef AUTOTEST
-        unsigned tprev = 0xFFFF;   /* a button already held at boot does not skip the title */
+        unsigned tprev = 0xFFFF;   /* a button already held (boot, the report's X) does not skip the title */
 #endif
         for (uint32_t tf = 0; g_running; tf++) {
             gfx_begin(RGBA(8, 9, 26, 255));
-            draw_title(tf);
+            draw_title(tf, title_sel);
             gfx_submit();
 #ifdef AUTOTEST
             if (tf == 40) { autotest_shot("s00_title"); break; }
@@ -235,15 +239,18 @@ int main(int argc, char **argv) {
             SceCtrlData pad;
             sceCtrlPeekBufferPositive(&pad, 1);
             unsigned h = pad.Buttons & 0xFFFF;
-            if ((h & ~tprev) & (PSP_CTRL_START | PSP_CTRL_CROSS)) break;
+            if (title_menu(&title_sel, h & ~tprev)) break;
             tprev = h;
 #endif
         }
+#ifndef AUTOTEST
+        uint32_t seed = sceKernelGetSystemTimeLow() | 1u;
+        if (title_sel == TITLE_INFILTRATION) sf_start(&g_game, seed);
+        else run_start(&g_game, seed);
+        LOG_I("title: %s, seed %08x", title_sel == TITLE_INFILTRATION ? "infiltration" : "run", (unsigned)seed);
+#endif
+        prev = 0xFFFF;             /* the press that started is not the first press of the game */
     }
-
-    DrawStats st = { 0, 0, 0, BUILD_NUMBER, 0 };
-    unsigned prev = 0, sumU = 0, sumD = 0, sumG = 0, worstU = 0, worstD = 0, frames = 0, loop_frame = 0;
-    FrameRate fr_log = { 0 }, fr_hud = { 0 };
     while (g_running) {
         unsigned held = 0, pressed = 0;
         int lx = 128, ly = 128;
@@ -316,6 +323,11 @@ int main(int argc, char **argv) {
             log_save_file();
             save_request_ack(&g_sleepSave);
         }
+        if (g_game.to_title) { g_game.to_title = 0; break; }   /* B20: the report's X */
+    }
+#ifdef AUTOTEST
+    break;                         /* the script ran once */
+#endif
     }
     log_stats_end(&g_game.stats);
     audio_stop();
