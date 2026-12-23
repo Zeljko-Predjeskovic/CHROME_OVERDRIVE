@@ -49,8 +49,9 @@ static void spawn_wave(Game *g) {
     float cy = p->y > 0 ? -0.3f * (float)r->hh : 0.3f * (float)r->hh;
     float rad = 0.45f * half;
     int n = runmap_wave_count(w), k = 0;
-    for (int kind = AI_RAZOR; kind >= AI_STREET_PUNK; kind--)       /* Razor first: the far point */
-        for (int j = 0; j < w->n[kind]; j++, k++) {
+    static const AiKind k_order[] = { AI_RAZOR, AI_SWARM, AI_DRONE, AI_GUNSLINGER, AI_STREET_PUNK };   /* Razor first: the far point */
+    for (unsigned o = 0; o < sizeof(k_order) / sizeof(k_order[0]); o++)
+        for (int j = 0, kind = k_order[o]; j < w->n[kind]; j++, k++) {
             float a = (p->y > 0 ? -1.5707963f : 1.5707963f) + 6.2831853f * (float)k / (float)n;
             float x = rad * cosf(a), y = cy + rad * sinf(a);
             int e = game_spawn(g, (AiKind)kind, x, y, r->seed + (uint32_t)g->run.wave * 131u + (uint32_t)k);

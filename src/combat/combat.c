@@ -328,9 +328,34 @@ static void charge_frac(const Actor *a, int32_t *num, int32_t *den) {
 }
 
 int combat_flies_high(const Actor *a) {
-    return a->hover && a->alive && a->low_left <= 0 && a->act != ACT_STAGGER;   /* V17 */
+    /* V17; V63: also low during its whole shot, laser included */
+    return a->hover && a->alive && a->low_left <= 0 && a->act != ACT_STAGGER && a->act != ACT_SHOOT;
 }
+void combat_make_swarm(Actor *a) {
+    a->hover = 0;                          /* V65: a low cloud, every blade reaches it */
+    a->parry_stagger = CB_SWARM_PARRIES;   /* V66 */
+    a->machine = 1;
+    a->hurt = CB_SWARM_HURT;               /* V65: one shared hurtbox around all its drones */
+    a->mods.move_pct = CB_SWARM_MOVE_PCT;
+}
+/* V67: the drawn drones follow the HP, rounded up: 5 at 81-100 %, ..., 1 at 1-20 % */
+int combat_swarm_drones(const Actor *a) {
+    if (!a->alive || a->hp <= 0 || a->hp_max <= 0) return 0;
+    int n = (a->hp * CB_SWARM_DRONES + a->hp_max - 1) / a->hp_max;
+    return n < 1 ? 1 : n > CB_SWARM_DRONES ? CB_SWARM_DRONES : n;
+}
+
+/* V63: heavies swing up and reach a hovering drone; lights and ground effects pass under it */
+static int reaches_up(ActionId id) { return id == ACT_HEAVY || id == ACT_HEAVY_COMBO; }
 int combat_gun_frames(const GunDef *g) { return gun_len(g); }
+
+void combat_make_drone(Actor *a) {
+    a->hover = 1;
+    a->parry_stagger = 2;                 /* V18 */
+    a->machine = 1;                       /* V28 */
+    a->hurt = CB_DRONE_HURT;              /* V61 */
+    a->mods.move_pct = CB_DRONE_MOVE_PCT; /* V62 */
+}
 
 int combat_aiming(const Actor *a) {
     return a->act == ACT_SHOOT && a->gun && a->gun->aim > 0 && a->frame >= 1 && a->frame <= a->gun->aim;
@@ -502,7 +527,10 @@ static void decide(Combat *c, int i) {
         a->weave_left = 0;
         return;
     }
-    if (ok.shoot && buffered(a, B_SHOOT) && a->gun && a->ammo > 0 && a->reload <= 0 &&
+    /* V64: a trigger held since its press starts the next shot from idle by itself, at the gun's own
+     * cadence (pistol 13, shotgun 29 frames); weaving from a melee recovery still needs a press */
+    int autofire = a->trigger && a->act == ACT_IDLE;
+    if (ok.shoot && (buffered(a, B_SHOOT) || autofire) && a->gun && a->ammo > 0 && a->reload <= 0 &&
         !(combat_status_flags(a) & SF_NO_SHOOT)) {
         consume(a, B_SHOOT);
         aim_shot(c, i);
@@ -551,6 +579,7 @@ static int in_reach(const Actor *a, const Actor *b, const ActionDef *d) {
         if (m->charge_range > 0) range += (m->charge_range - d->range) * (float)num / (float)den;
         if (m->charge_arc > 0) arc += (m->charge_arc - d->arc) * (float)num / (float)den;
     }
+    range += b->hurt;                    /* V61: a bigger hurtbox */
     if (dist2 > range * range) return 0;
     if (arc >= 360.0f || dist2 < 1.0f) return 1;
     float l = sqrtf(dist2);
@@ -672,7 +701,7 @@ static int frame_logic(Combat *c, int i, Hit *hits, int *nhits) {
             Actor *b = &c->a[j];
             if (j == i || !b->alive || b->team == a->team || (a->hit_mask & (1u << j))) continue;
             if (!in_reach(a, b, d)) continue;
-            if (combat_flies_high(b)) continue;   /* spec 11: the blade passes under a hovering drone */
+            if (combat_flies_high(b) && !reaches_up(a->act)) continue;   /* spec 11: the blade passes under a hovering drone */
             a->hit_mask |= 1u << j;
             if (*nhits < CB_MAX_HITS) hits[(*nhits)++] = (Hit){ i, j, HK_MELEE };
         }
@@ -861,8 +890,8 @@ static void move_projectiles(Combat *c) {
             for (int j = 0; j < c->n && p->alive; j++) {
                 const Actor *b = &c->a[j];
                 if (!b->alive || b->team == p->team || (p->passed & (1u << j))) continue;
-                float dx = b->x - p->x, dy = b->y - p->y;
-                if (dx * dx + dy * dy > reach * reach) continue;
+                float dx = b->x - p->x, dy = b->y - p->y, r = reach + b->hurt;   /* V61 */
+                if (dx * dx + dy * dy > r * r) continue;
                 if (resolve_proj(c, p, j)) p->alive = 0;
             }
             if (p->left <= 0) p->alive = 0;
@@ -882,6 +911,8 @@ void combat_step(Combat *c, const Intent *in) {
         for (int b = 0; b < CB_INTENT_BITS; b++)
             if (in[i].pressed & (1u << b)) a->buf_age[b] = 1;
         a->held = in[i].held;
+        if (in[i].pressed & IN_SHOOT) a->trigger = 1;           /* V64: hold to auto-fire */
+        if (!(in[i].held & IN_SHOOT)) a->trigger = 0;
         a->mx = in[i].mx; a->my = in[i].my;
         hack_intent(a, &in[i]);
         if (buffered(a, B_OVERDRIVE)) {

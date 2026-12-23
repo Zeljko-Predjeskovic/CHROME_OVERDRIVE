@@ -149,7 +149,9 @@ TEST(pacing_wave_budgets_rise_inside_an_area_and_with_the_tier) {
                 int c = runmap_wave_count(W);
                 if (c < 1 || c > runmap_wave_bodies(R->tier)) bad++;
                 if (W->n[AI_GUNSLINGER] + W->n[AI_DRONE] > runmap_wave_shooters(R->tier, W->n[AI_RAZOR])) bad++;
-                if (runmap_wave_cost(W) != runmap_wave_budget((RoomType)R->type, R->tier, w, R->nwaves)) bad++;
+                /* B20, R72: capped drones became punks; the points they leave are dropped, nothing else */
+                if (runmap_wave_cost(W) + W->dropped != runmap_wave_budget((RoomType)R->type, R->tier, w, R->nwaves)) bad++;
+                if (W->dropped && R->tier < 2) bad++;
                 if (W->n[AI_GUNSLINGER] && R->tier < 1) bad++;
                 if (W->n[AI_DRONE] && R->tier < 2) bad++;
                 if (w > 0 && runmap_wave_cost(W) > runmap_wave_cost(&R->wave[w - 1])) rises++;
@@ -163,12 +165,12 @@ TEST(pacing_wave_budgets_rise_inside_an_area_and_with_the_tier) {
     EXPECT(guns > 0 && drones > 0);
 }
 
-/* R63: deeper enemies take longer: +45 % HP per tier */
+/* R63: deeper enemies take longer: +45 % HP per tier; B20, R75: +50 % (fewer drones made runs shorter) */
 TEST(pacing_enemy_hp_grows_with_the_tier) {
     EXPECT_EQ(runmap_tier_hp_pct(0), 100);
-    EXPECT_EQ(runmap_tier_hp_pct(1), 145);
-    EXPECT_EQ(runmap_tier_hp_pct(4), 280);
-    EXPECT_EQ(runmap_tier_hp_pct(9), 280);
+    EXPECT_EQ(runmap_tier_hp_pct(1), 150);
+    EXPECT_EQ(runmap_tier_hp_pct(4), 300);
+    EXPECT_EQ(runmap_tier_hp_pct(9), 300);
     EXPECT_EQ(runmap_tier_hp_pct(-1), 100);
     /* in the game: the exit's enemies stand with the tier-4 HP */
     combat_tuning_reset();
@@ -192,7 +194,7 @@ TEST(pacing_enemy_hp_grows_with_the_tier) {
         if (j < 0) continue;
         int base = s_pg.cb.a[j].hp_max;
         s_pg.cb.a[j].alive = 0;
-        EXPECT_EQ(a->hp_max, (base * 280 + 50) / 100);
+        EXPECT_EQ(a->hp_max, (base * 300 + 50) / 100);
         EXPECT_EQ(a->hp, a->hp_max);
         found++;
     }

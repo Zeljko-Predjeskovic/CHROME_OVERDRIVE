@@ -48,6 +48,7 @@ int progress_xp_for_kill(AiKind kind) {
     case AI_GUNSLINGER:  return 14;
     case AI_DRONE:       return 12;
     case AI_RAZOR:       return 60;
+    case AI_SWARM:       return 24;          /* B20: two drones' worth */
     default:             return 0;
     }
 }

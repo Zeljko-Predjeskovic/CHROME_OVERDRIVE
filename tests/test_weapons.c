@@ -265,7 +265,9 @@ static int pellets_hitting(float d) {
     setup(d, 0);
     combat_equip_gun(&c.a[P], &shotgun);
     press(P, IN_SHOOT);
-    steps(60);
+    step();
+    release_all();                               /* B20, V64: a held trigger would fire on by itself */
+    steps(59);
     return combat_count(&c, EV_HIT);
 }
 

@@ -28,6 +28,7 @@
 #define GS_WALL           28.0f     /* this close to the arena edge it stops backing into it */
 #define DRONE_REACT       12        /* V19: a machine reacts faster */
 #define DRONE_PERIOD      90        /* spec 11: one shot every 90 frames, start to start */
+#define SWARM_PERIOD      150       /* V66: the swarm fires like a drone, but slower */
 #define GS_HACK_FIRST     300       /* V31: Jam Optics not before 5 s after it appears ... */
 #define GS_HACK_EVERY     600       /* ... then at most every 10 s */
 
@@ -63,7 +64,7 @@ void ai_add(Ai *ai, int actor, AiKind kind, uint32_t seed) {
     AiBrain *b = &ai->b[actor];
     memset(b, 0, sizeof(*b));
     b->kind = kind;
-    b->react = kind == AI_GUNSLINGER ? GS_REACT : kind == AI_DRONE ? DRONE_REACT :
+    b->react = kind == AI_GUNSLINGER ? GS_REACT : kind == AI_DRONE || kind == AI_SWARM ? DRONE_REACT :
                kind == AI_RAZOR ? RZ_REACT : g_tune.punk_react;
     b->rng = seed * 2654435761u + 1u;
     b->circle = (rnd(b) & 1) ? 1 : -1;
@@ -226,8 +227,8 @@ static void step_gunslinger(Ai *ai, const Combat *c, int i, Intent *out) {
         b->phase = 0;
         b->think = 0;
         b->cooldown = (GS_COOLDOWN_MIN + (int)(rnd(b) % GS_COOLDOWN_SPREAD)) * FX_ONE;
-        if (b->kind == AI_DRONE && a->gun) {   /* the next decision falls exactly on the 90-frame beat */
-            int wait = DRONE_PERIOD - combat_gun_frames(a->gun);
+        if ((b->kind == AI_DRONE || b->kind == AI_SWARM) && a->gun) {   /* the next decision falls exactly on the beat */
+            int wait = (b->kind == AI_SWARM ? SWARM_PERIOD : DRONE_PERIOD) - combat_gun_frames(a->gun);
             b->cooldown = wait * FX_ONE;
             b->think = (wait + 1) * FX_ONE;
         }
@@ -389,7 +390,7 @@ void ai_step(Ai *ai, const Combat *c, Intent *out) {
             out[i].mx = out[i].my = 0;
             continue;
         }
-        if (b->kind == AI_GUNSLINGER || b->kind == AI_DRONE) { step_gunslinger(ai, c, i, &out[i]); continue; }
+        if (b->kind == AI_GUNSLINGER || b->kind == AI_DRONE || b->kind == AI_SWARM) { step_gunslinger(ai, c, i, &out[i]); continue; }
         if (b->cooldown > 0) b->cooldown -= a->time;
 
         /* the running combo: chain light 2 from light 1's recovery, then give the token back */

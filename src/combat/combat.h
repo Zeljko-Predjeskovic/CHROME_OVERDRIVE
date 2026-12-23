@@ -196,10 +196,12 @@ typedef struct {
     int ammo;
     int32_t reload;                      /* fixed: frames left, 0 = ready */
     int32_t since_shot;                  /* fixed: actor time since the last shot (idle reload) */
+    int trigger;                         /* V64: IN_SHOOT held since its press: the next shot starts by itself */
     ActionId weave_next;                 /* light that continues the chain after a woven shot */
     int32_t weave_left;                  /* fixed */
     int aim_target;                      /* who the laser follows, -1 = straight on */
     int hover;                           /* drone (spec 11): melee passes under it unless it flies low */
+    float hurt;                          /* extra hurtbox radius, E, for blades, bullets and ground effects (V61); 0 = body only */
     int32_t low_left;                    /* fixed: own frames it still flies low after its shot */
     int parry_stagger;                   /* parried bullets that stagger it (drone: 2), 0 = never */
     int parry_count;
@@ -275,6 +277,19 @@ int  combat_projectiles(const Combat *c);          /* alive projectiles */      
 int combat_aiming(const Actor *a);
 int combat_aim_locked(const Actor *a);
 int combat_flies_high(const Actor *a);  /* a hovering drone out of melee reach */
+/* V61-V63 (user playtest 2026-12-23): the guard drone is fairer. A bigger hurtbox, slower legs,
+ * low during its whole shot, and heavies reach up to it even when it hovers high. */
+#define CB_DRONE_HURT     10.0f     /* E added to every reach against it */
+#define CB_DRONE_MOVE_PCT (-40)     /* walks 1.08 instead of 1.8 E per frame */
+void combat_make_drone(Actor *a);   /* hover, 2 parries, machine, hurtbox and legs of the guard drone */
+/* V65-V67 (user playtest 2026-12-23): the drone swarm is ONE actor with one big shared hurtbox,
+ * drawn as up to 5 small drones around its centre; fewer drones are drawn as its HP falls */
+#define CB_SWARM_HURT     20.0f     /* E added to every reach against it (the drawn ring is 16 E) */
+#define CB_SWARM_MOVE_PCT (-50)     /* walks 0.9 E per frame */
+#define CB_SWARM_DRONES   5         /* drones drawn at full HP */
+#define CB_SWARM_PARRIES  3         /* parried bullets that stagger it */
+void combat_make_swarm(Actor *a);   /* low (no hover), machine, 3 parries, hurtbox and legs of the swarm */
+int  combat_swarm_drones(const Actor *a);   /* drones to draw: 0 dead, else 1..CB_SWARM_DRONES by HP */
 int combat_gun_frames(const GunDef *g); /* one trigger pull, laser to end of recovery */
 /* R: lock the nearest enemy (4.5) or release the lock; returns the target or -1 */
 int combat_lock(Combat *c, int i);
