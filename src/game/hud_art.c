@@ -51,7 +51,7 @@ static void top_left(const Game *g, const Actor *p) {
     gfx_rect(HX + HUD_HP_X, FY + HUD_HP_Y, (float)HUD_HP_W * (hp < 0 ? 0 : hp), 1, RGBA(255, 160, 190, 255));
 
     /* RAM: one pip per RAM; the pips the chosen hack would spend are lighter; the next one fills */
-    int cost = g_hacks[input_hack(&g->in)].ram, rmax = p->ram_max > 0 ? p->ram_max : 10;
+    int cost = g_hacks[game_hack_choice(g, g->in.hack_sel)].ram, rmax = p->ram_max > 0 ? p->ram_max : 10;
     gfx_text(HX + HUD_RAM_X, FY + 22, "RAM", C_RAM, 1);
     for (int k = 0; k < rmax; k++) {
         int x, w;
@@ -76,7 +76,7 @@ static void top_left(const Game *g, const Actor *p) {
 
 static void hack_slot(const Game *g, const Actor *p) {
     char s[40];
-    int h = p->hack != HACK_NONE ? (int)p->hack : input_hack(&g->in);
+    int h = p->hack != HACK_NONE ? (int)p->hack : game_hack_choice(g, g->in.hack_sel);
     int ready = p->ram >= g_hacks[h].ram && p->lock >= 0;
     if (!draw_ui(hud_icon_hack((HackId)h), 0, HX, HACK_Y, ready || p->hack != HACK_NONE ? C_WHITE : C_DIM))
         draw_ui("hud_frame_slot", 0, HX, HACK_Y, C_WHITE);

@@ -220,6 +220,7 @@ void gfx_end3d(void) {
 }
 
 void gfx_static(const Vtx3 *v, int n) {
+    state(GU_TRIANGLES, 0, 0);   /* B20: untextured even right after a textured draw */
     flush();
     sceGuDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, n, 0, v);
 }

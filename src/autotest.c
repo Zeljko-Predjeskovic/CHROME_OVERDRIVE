@@ -11,7 +11,8 @@
 #include "game/run_flow.h"
 
 enum { OP_WAIT, OP_PRESS, OP_HOLD, OP_STICK, OP_BOT, OP_SHOT, OP_UNTIL, OP_SET, OP_CHECK, OP_END,
-       OP_RUN, OP_ROOM, OP_PLACE, OP_CLEAR };   /* the last four: picture test (SHOTS, B19) */
+       OP_RUN, OP_ROOM, OP_PLACE, OP_CLEAR,     /* picture test (SHOTS, B19) */
+       OP_INFIL, OP_ST_PLACE };                 /* B20: Infiltration with seed a; player near guard 0 (a = 0) or camera 0 (a = 1) */
 /* conditions for OP_UNTIL / OP_CHECK */
 enum { C_LOCKED, C_PLAYER_ACTIVE, C_ENEMY_SIGNAL, C_PARRY_BANNER, C_OD_ACTIVE, C_STAGGER_NEAR,
        C_FINISHERS, C_KILLS, C_WAVE, C_DEAD, C_WAVE1_FRESH, C_PAUSED, C_NOT_PAUSED, C_PARRIES,
@@ -36,6 +37,11 @@ static const Step k_script[] = {
     { OP_WAIT, 30, 0, 0 }, { OP_SHOT, 0, 0, "s04_pillars" },
     { OP_ROOM, ROOM_ELITE, 0, 0 }, { OP_SET, S_PLAYER_TOUGH, 0, 0 }, { OP_PLACE, 0, 30, 0 }, { OP_WAIT, 70, 0, 0 },
     { OP_SHOT, 0, 0, "s05_fight" }, { OP_BOT, 0, 90, 0 }, { OP_SHOT, 0, 0, "s06_fight_later" },
+    /* B20 Infiltration: a guard's cone in the maze, a camera's cone, the overview map (S19, S20) */
+    { OP_INFIL, 777, 0, 0 }, { OP_SET, S_PLAYER_TOUGH, 0, 0 }, { OP_ST_PLACE, 0, 0, 0 }, { OP_WAIT, 30, 0, 0 },
+    { OP_SHOT, 0, 0, "s07_infil_guard_cone" },
+    { OP_ST_PLACE, 1, 0, 0 }, { OP_WAIT, 20, 0, 0 }, { OP_SHOT, 0, 0, "s08_infil_camera" },
+    TAP(PAD_SELECT), { OP_WAIT, 6, 0, 0 }, { OP_SHOT, 0, 0, "s09_infil_map" }, TAP(PAD_SELECT),
     { OP_END, 0, 0, 0 },
 };
 #else
@@ -184,6 +190,26 @@ static int cond(int c, int arg) {
     return 0;
 }
 
+#ifdef SHOTS
+/* B20: the player on a floor tile about `dist` E from (x, y) in direction a (radians), or the
+ * nearest free tile around that point */
+static void st_place(float x, float y, float a, float dist) {
+    const StMap *m = &g_g->sf.st.map;
+    float px = x + cosf(a) * dist, py = y + sinf(a) * dist;
+    for (int r = 0; r <= 6; r++)
+        for (int dy = -r; dy <= r; dy++)
+            for (int dx = -r; dx <= r; dx++) {
+                float qx = px + (float)dx * ST_TILE, qy = py + (float)dy * ST_TILE;
+                if (st_blocked(m, qx, qy)) continue;
+                Actor *p = &g_g->cb.a[g_g->player];
+                p->x = qx; p->y = qy;
+                g_g->sf.ox[g_g->player] = qx; g_g->sf.oy[g_g->player] = qy;
+                g_g->cam_x = (qx + x) / 2; g_g->cam_y = (qy + y) / 2;
+                return;
+            }
+}
+#endif
+
 static Bot g_botState;
 static unsigned bot(int *lx, int *ly) { return bot_play(&g_botState, g_g, lx, ly); }
 
@@ -262,6 +288,22 @@ int autotest_input(unsigned *held, unsigned *pressed, int *lx, int *ly) {
         g_pc++;
         break;
     }
+#ifdef SHOTS
+    case OP_INFIL: sf_start(g_g, (uint32_t)s->a); g_pc++; break;
+    case OP_ST_PLACE: {
+        const Stealth *st = &g_g->sf.st;
+        if (s->a == 0 && st->map.ng > 0 && st->g[0].actor >= 0) {   /* behind guard 0: its cone ahead of it */
+            const Actor *e = &g_g->cb.a[st->g[0].actor];
+            st_place(e->x, e->y, st->g[0].face + 3.14159265f, 56);
+        } else if (s->a == 1 && st->map.ncam > 0) {                  /* in front of camera 0, inside its sweep */
+            st_place(st->map.cam[0].x, st->map.cam[0].y, st->map.cam[0].base, 70);
+        }
+        g_pc++;
+        break;
+    }
+#else
+    case OP_INFIL: case OP_ST_PLACE: g_pc++; break;
+#endif
     case OP_CLEAR:
         for (int i = 0; i < g_g->cb.n; i++)
             if (i != g_g->player && g_g->cb.a[i].alive) g_g->cb.a[i].hp = 0, g_g->cb.a[i].alive = 0;

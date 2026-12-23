@@ -277,7 +277,7 @@ static int draw_swarm(const Game *g, int i, const AnimPick *p, uint32_t c) {
 int draw_sprites_actor(const Game *g, int i) {
     s_has[i] = 0;
     const Actor *a = &g->cb.a[i];
-    if (!s_ok || !a->alive) return 0;
+    if (!s_ok || !a->alive || a->camera) return 0;   /* B20: a wall camera is a prop (draw_stealth.c) */
     AnimPick p;
     if (!pick_for(g, i, -1, &p)) return 0;
     uint32_t c = C_WHITE;
@@ -335,7 +335,7 @@ static void queue_corpses(const Game *g) {
         if (alive) s_deadAt[i] = -1;
         else if (s_wasAlive[i] && i < g->cb.n) s_deadAt[i] = (int32_t)g->frame;
         s_wasAlive[i] = alive;
-        if (alive || s_deadAt[i] < 0 || i >= g->cb.n) continue;
+        if (alive || s_deadAt[i] < 0 || i >= g->cb.n || g->cb.a[i].camera) continue;
         int dt = (int)(g->frame - (uint32_t)s_deadAt[i]);
         if (dt > CORPSE_FRAMES) { s_deadAt[i] = -1; continue; }
         AnimPick p;
@@ -393,6 +393,27 @@ int draw_ui(const char *name, int k, float x, float y, uint32_t c) {
     const PakSprite *s = pak_find(&s_pak, name, PAK_DIR_NONE);
     if (!s) return 0;
     return draw_ui_crop(name, k, 0, 0, s->cell_w, s->cell_h, x, y, c);
+}
+
+int draw_ui_size(const char *name, int *w, int *h) {
+    const PakSprite *s = s_ok && name ? pak_find(&s_pak, name, PAK_DIR_NONE) : 0;
+    if (!s || !draw_ui_has(name)) return 0;
+    *w = s->cell_w;
+    *h = s->cell_h;
+    return 1;
+}
+
+int draw_sprites_tex(const char *name, int *page, uint16_t uv[4]) {
+    const PakSprite *s = s_ok ? pak_find(&s_pak, name, PAK_DIR_NONE) : 0;
+    const PakFrame *f = pak_frame(&s_pak, s, 0);
+    if (!f || f->w == 0 || s_page[f->page] < 0) return 0;
+    const PakPage *pg = &s_pak.pages[f->page];
+    *page = s_page[f->page];
+    uv[0] = (uint16_t)(f->u * 32768 / pg->w);
+    uv[1] = (uint16_t)(f->v * 32768 / pg->h);
+    uv[2] = (uint16_t)((f->u + f->w) * 32768 / pg->w);
+    uv[3] = (uint16_t)((f->v + f->h) * 32768 / pg->h);
+    return 1;
 }
 
 void draw_sprites_stats(int *sprites, int *pages_bound) {

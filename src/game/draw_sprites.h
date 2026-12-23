@@ -16,4 +16,8 @@ int  draw_ui_has(const char *name);
 int  draw_ui(const char *name, int frame, float x, float y, uint32_t c);
 int  draw_ui_crop(const char *name, int frame, int cx, int cy, int cw, int ch, float x, float y, uint32_t c);          /* corpses, slash effects, then the queue by page */
 void draw_sprites_stats(int *sprites, int *pages_bound);
+/* B20: the cell size of a ui sprite; 0 = missing */
+int  draw_ui_size(const char *name, int *w, int *h);
+/* B20: a world texture (tex_*) for static geometry: its page and u0 v0 u1 v1 (32768 = page width); 0 = missing */
+int  draw_sprites_tex(const char *name, int *page, uint16_t uv[4]);
 #endif
