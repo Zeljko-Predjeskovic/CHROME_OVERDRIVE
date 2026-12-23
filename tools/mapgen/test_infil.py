@@ -365,3 +365,17 @@ class RepoContent(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DumpsRoundTrip(unittest.TestCase):
+    """D101 (merge): the editor saves through infil.dumps; every committed level must come back
+    byte for byte, so a save in the editor only shows the real change in git."""
+
+    def test_every_committed_level_round_trips(self):
+        import glob, json, os
+        from tools.mapgen import infil, DATA
+        files = sorted(glob.glob(os.path.join(DATA, "maps", "infil", "*.json")))
+        self.assertTrue(files)
+        for p in files:
+            text = open(p, encoding="utf-8").read()
+            self.assertEqual(infil.dumps(json.loads(text)), text, os.path.basename(p))

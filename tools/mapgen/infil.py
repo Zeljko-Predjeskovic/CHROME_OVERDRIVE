@@ -495,3 +495,19 @@ def generate(docs):
         L.append("const StTpl *const st_tpl_gen = 0;")
     L.append(f"const int st_tpl_gen_count = {len(good)};")
     return {GEN_C: "\n".join(L) + "\n", GEN_H: HEADER}
+
+
+def dumps(doc):
+    """The file text the editor server writes (D101): top-level keys one per line, every tile row,
+    guard, camera and objective on its own line, everything else compact - the hand layout of the
+    committed levels, so load -> save is byte-identical."""
+    def compact(v):
+        return json.dumps(v, ensure_ascii=False)
+    lines = []
+    for k, v in doc.items():
+        if k == "tiles" or (isinstance(v, list) and v and all(isinstance(e, dict) for e in v)):
+            body = ",\n".join("    " + compact(e) for e in v)
+            lines.append(f"  {compact(k)}: [\n{body}\n  ]")
+        else:
+            lines.append(f"  {compact(k)}: {compact(v)}")
+    return "{\n" + ",\n".join(lines) + "\n}\n"
