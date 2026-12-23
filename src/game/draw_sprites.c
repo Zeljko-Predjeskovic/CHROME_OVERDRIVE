@@ -188,6 +188,7 @@ static AnimSet set_of(const Game *g, int i) {
     case AI_DRONE: return ANIM_SET_DRONE;
     case AI_RAZOR: return ANIM_SET_RAZOR;
     case AI_SWARM: return ANIM_SET_DRONE;   /* B20: the drone's animation, drawn small (draw_swarm) */
+    case AI_BOSS: return ANIM_SET_BOSS;     /* B21: boss_p1/p2/p3 by phase (anim.c) */
     default: return a->hover ? ANIM_SET_DRONE : ANIM_SET_PUNK;
     }
 }
@@ -208,6 +209,12 @@ static int pick_for(const Game *g, int i, int dead_t, AnimPick *out) {
     c.dead_t = dead_t;
     c.od_warn = !a->is_player && ai_od_warning(&g->ai, i);
     c.tick = g->frame;
+    c.phase = 0;
+    c.roar = 0;
+    if (!a->is_player && g->ai.b[i].kind == AI_BOSS) {   /* B21: the phase's art set, the roar */
+        c.phase = boss_phase(g);
+        c.roar = boss_roar_frame(g);
+    }
     float sx, sy;
     screen_facing(a, &sx, &sy);
     return anim_pick(a, &c, sx, sy, frames_in_pak, 0, out);

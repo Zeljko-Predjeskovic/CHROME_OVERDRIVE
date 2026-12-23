@@ -60,5 +60,16 @@ void boss_update(struct Game *g);
 int  boss_active(const struct Game *g);
 int  boss_phase(const struct Game *g);
 int  boss_roaring(const struct Game *g);
+/* frames into the roar (1-based) for the phase animation, 0 = none */
+int  boss_roar_frame(const struct Game *g);
+/* what the HUD bar shows (hud_art.c, draw.c); 0 = no boss alive, no bar */
+typedef struct {
+    const char *name;
+    float hp;                       /* 0..1 of hp_max */
+    int phase, roar;
+    int nticks;
+    float tick[BOSS_PHASES - 1];    /* where the phases end, 0..1 */
+} BossHud;
+int  boss_hud(const struct Game *g, BossHud *h);
 
 #endif

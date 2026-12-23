@@ -211,3 +211,27 @@ int hud_art_minimap(const Game *g) {
     }
     return 1;
 }
+
+/* B21: the boss bar, top centre, in the look of the HUD frames (hud_panel, troughs, the pak font):
+ * name left, phase pips right, HP in a trough with a white tick where each phase ends. While the
+ * boss roars the bar blinks white; phase 3 is pink. */
+int hud_art_boss_bar(const Game *g) {
+    BossHud h;
+    if (!boss_hud(g, &h)) return 1;               /* nothing to draw is not missing art */
+    if (!draw_ui_has("font_main")) return 0;
+    const float w = 196, x = SCR_W / 2 - w / 2 - 6, y = 3, bx = x + 8, by = y + 15, bw = w - 4;
+    char s[24];
+    hud_panel(x, y, w + 12, 25);
+    gfx_text(bx, y + 5, h.name, RGBA(255, 60, 200, 255), 1);
+    for (int k = 0; k < BOSS_PHASES; k++)          /* phase pips: done, now, to come */
+        gfx_rect(bx + bw - 30 + (float)k * 11, y + 6, 8, 4,
+                 k < h.phase ? C_DIM : k == h.phase ? C_WHITE : alpha(C_WHITE, 50));
+    snprintf(s, sizeof(s), "P%d", h.phase + 1);
+    gfx_text(bx + bw - 48, y + 4, s, C_WHITE, 1);
+    trough(bx, by, bw, 5);
+    uint32_t c = h.roar && (g->frame / 4) % 2 ? C_WHITE : h.phase == 2 ? RGBA(255, 60, 200, 255) : C_HP;
+    gfx_rect(bx, by, bw * h.hp, 5, c);
+    gfx_rect(bx, by, bw * h.hp, 1, alpha(C_WHITE, 120));
+    for (int k = 0; k < h.nticks; k++) gfx_rect(bx + bw * h.tick[k], by - 2, 1, 9, C_WHITE);
+    return 1;
+}

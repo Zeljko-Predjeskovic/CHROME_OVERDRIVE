@@ -328,3 +328,116 @@ TEST(boss_state_resets_with_a_new_run) {
     idle(2);
     EXPECT(!s_g.boss.defeated);
 }
+
+/* ------------------------------------------------------------ V77: the art of each phase */
+typedef struct { const char *name; int dir, n; } BossFake;
+static const BossFake *s_bf;
+static int boss_frames(void *ctx, const char *name, int dir) {
+    (void)ctx;
+    for (const BossFake *f = s_bf; f && f->name; f++)
+        if (f->dir == dir && strcmp(f->name, name) == 0) return f->n;
+    return 0;
+}
+static const BossFake k_boss_art[] = {
+    { "boss_p1_idle", PAK_DIR_E, 4 }, { "boss_p1_walk", PAK_DIR_E, 6 }, { "boss_p1_attack_a", PAK_DIR_E, 6 },
+    { "boss_p1_attack_c", PAK_DIR_E, 6 }, { "boss_p1_phase", PAK_DIR_E, 8 },
+    { "boss_p2_idle", PAK_DIR_E, 4 }, { "boss_p2_attack_c", PAK_DIR_E, 6 }, { "boss_p2_phase", PAK_DIR_E, 8 },
+    { "boss_p3_attack_a", PAK_DIR_E, 6 },
+    { 0, 0, 0 },
+};
+static AnimPick boss_pick(ActionId act, int phase, int roar) {
+    Actor a;
+    memset(&a, 0, sizeof(a));
+    a.alive = 1; a.moves = g_boss_phase[phase].moves; a.melee[0] = a.moves;
+    a.act = act; a.frame = 1; a.face_x = 1; a.lock = -1;
+    AnimCtx c;
+    memset(&c, 0, sizeof(c));
+    c.set = ANIM_SET_BOSS; c.dead_t = -1; c.phase = phase; c.roar = roar;
+    AnimPick p;
+    memset(&p, 0, sizeof(p));
+    s_bf = k_boss_art;
+    if (!anim_pick(&a, &c, 1.0f, 0.0f, boss_frames, 0, &p)) p.name[0] = 0;
+    return p;
+}
+
+TEST(boss_anim_picks_the_set_of_its_phase_with_p1_as_fallback) {
+    EXPECT(strcmp(boss_pick(ACT_IDLE, 0, 0).name, "boss_p1_idle") == 0);
+    EXPECT(strcmp(boss_pick(ACT_IDLE, 1, 0).name, "boss_p2_idle") == 0);
+    EXPECT(strcmp(boss_pick(ACT_HEAVY, 1, 0).name, "boss_p2_attack_c") == 0);
+    EXPECT(strcmp(boss_pick(ACT_LIGHT1, 1, 0).name, "boss_p1_attack_a") == 0);   /* p2 has no attack_a: p1's */
+    EXPECT(strcmp(boss_pick(ACT_LIGHT1, 2, 0).name, "boss_p3_attack_a") == 0);
+    EXPECT(strcmp(boss_pick(ACT_IDLE, 2, 0).name, "boss_p1_idle") == 0);         /* no p3 idle: p1's */
+}
+
+TEST(boss_anim_roar_plays_the_phase_animation) {
+    AnimPick p = boss_pick(ACT_RECOIL, 1, 1);
+    EXPECT(strcmp(p.name, "boss_p2_phase") == 0);
+    EXPECT_EQ(p.key, AK_PHASE);
+    EXPECT_EQ(p.frame, 0);
+    p = boss_pick(ACT_RECOIL, 1, BOSS_ROAR);                 /* the roar's last frame: the last picture */
+    EXPECT_EQ(p.frame, 7);
+    p = boss_pick(ACT_RECOIL, 2, 1);                         /* no p3 phase art: p1's */
+    EXPECT(strcmp(p.name, "boss_p1_phase") == 0);
+}
+
+/* ------------------------------------------------------------ the HUD bar and the drawing helpers */
+TEST(boss_hud_reads_name_hp_and_phase_ticks) {
+    BossHud h;
+    combat_tuning_reset();
+    game_init(&s_g);
+    EXPECT(!boss_hud(&s_g, &h));                  /* no boss: no bar */
+    int id = boss_alone();
+    EXPECT(boss_hud(&s_g, &h));
+    EXPECT(strcmp(h.name, BOSS_NAME) == 0);
+    EXPECT(h.hp > 0.999f && h.hp <= 1.0f);
+    EXPECT_EQ(h.phase, 0);
+    EXPECT_EQ(h.nticks, BOSS_PHASES - 1);
+    EXPECT(fabsf(h.tick[0] - 0.66f) < 0.001f && fabsf(h.tick[1] - 0.33f) < 0.001f);
+    Actor *a = &s_g.cb.a[id];
+    a->hp = a->hp_max / 2;
+    boss_hud(&s_g, &h);
+    EXPECT(fabsf(h.hp - 0.5f) < 0.01f);
+    a->hp = a->hp_floor;
+    idle(1);
+    boss_hud(&s_g, &h);
+    EXPECT_EQ(h.phase, 1);
+    EXPECT(h.roar);
+    EXPECT_EQ(boss_roar_frame(&s_g), 1);
+    idle(9);
+    EXPECT_EQ(boss_roar_frame(&s_g), 10);
+    a->alive = 0;
+    idle(1);
+    EXPECT(!boss_hud(&s_g, &h));
+    EXPECT_EQ(boss_roar_frame(&s_g), 0);
+}
+
+/* R80: the progress tables have no boss row: its kill rolls nothing (and never reads past them) */
+TEST(boss_kill_gives_no_drop_until_the_tables_have_a_row) {
+    combat_tuning_reset();
+    game_init(&s_g);
+    run_start(&s_g, 31);
+    run_debug_enter(&s_g, runmap_exit(&s_g.run.map));
+    int id = boss_active(&s_g);
+    EXPECT(id >= 0);
+    int cr = s_g.pf.p.credits, xp = s_g.pf.p.xp;
+    s_g.cb.a[id].hp = 1;
+    s_g.cb.a[id].hp_floor = 0;
+    s_g.boss.phase = BOSS_PHASES - 1;
+    Actor *p = &s_g.cb.a[s_g.player];
+    p->x = s_g.cb.a[id].x; p->y = s_g.cb.a[id].y + 20;
+    s_g.ai.b[id].kind = AI_BOSS;
+    for (int f = 0; f < 40 && s_g.cb.a[id].alive; f++) {
+        float dx = s_g.cb.a[id].x - p->x, dy = s_g.cb.a[id].y - p->y;
+        p->face_x = dx; p->face_y = dy;
+        Intent in[CB_MAX_ACTORS];
+        memset(in, 0, sizeof(in));
+        in[s_g.player].pressed = in[s_g.player].held = (f % 8) == 0 ? IN_LIGHT : 0;
+        in[s_g.player].mx = dx; in[s_g.player].my = dy;
+        game_update(&s_g, (f % 8) == 0 ? PAD_SQUARE : 0, (f % 8) == 0 ? PAD_SQUARE : 0, 128, 128);
+    }
+    EXPECT(!s_g.cb.a[id].alive);
+    EXPECT_EQ(s_g.ai.b[id].kind, AI_NONE);
+    EXPECT_EQ(s_g.pf.p.credits, cr);
+    EXPECT_EQ(s_g.pf.p.xp, xp);
+    EXPECT(s_g.boss.defeated);
+}

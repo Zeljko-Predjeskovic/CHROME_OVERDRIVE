@@ -15,7 +15,9 @@ typedef enum { ANIM_SET_PLAYER, ANIM_SET_PUNK, ANIM_SET_GUNSLINGER, ANIM_SET_DRO
 
 typedef enum { AK_IDLE, AK_MOVE, AK_DASH, AK_LIGHT1, AK_LIGHT2, AK_LIGHT3, AK_HEAVY, AK_DASH_ATTACK,
                AK_GUARD, AK_PARRY, AK_SHOOT, AK_AIM, AK_HACK, AK_ARM_BLADE, AK_SWITCH, AK_HIT,
-               AK_STAGGER, AK_FINISHER, AK_DEATH, AK_FLY_LOW, AK_OD, AK_COUNT } AnimKey;
+               AK_STAGGER, AK_FINISHER, AK_DEATH, AK_FLY_LOW, AK_OD,
+               AK_PHASE,              /* B21: the boss's roar between two phases */
+               AK_COUNT } AnimKey;
 
 /* what the actor struct alone does not say (drawing state, AI) */
 typedef struct {
@@ -25,6 +27,8 @@ typedef struct {
     int dead_t;           /* -1 alive, else frames since death */
     int od_warn;          /* Razor announces its Overdrive (ai_od_warning) */
     uint32_t tick;        /* game frame counter, for looping animations */
+    int phase;            /* B21 boss: 0..2 picks the art set boss_p1/p2/p3 (missing names: p1's) */
+    int roar;             /* B21 boss: frames into the roar between phases (1-based), 0 = none */
 } AnimCtx;
 
 /* which animation and the action timing it is spread over (frames, 1-based like Actor.frame) */

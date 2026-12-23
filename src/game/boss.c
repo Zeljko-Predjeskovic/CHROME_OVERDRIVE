@@ -114,6 +114,9 @@ void boss_update(Game *g) {
     if (i >= g->cb.n || g->ai.b[i].kind != AI_BOSS) { b->actor = -1; return; }
     Actor *a = &g->cb.a[i];
     if (!a->alive) {                  /* V76: the boss falls, its gang flees: the fight is over */
+        /* the XP and loot tables (src/progress) have no AI_BOSS row yet: the dead boss's brain is
+         * cleared before pf_events, so its kill gives no XP and rolls no drop (open point, R80) */
+        g->ai.b[i].kind = AI_NONE;
         b->actor = -1;
         b->roar = 0;
         b->defeated = 1;
@@ -161,3 +164,23 @@ int boss_active(const Game *g) {
 }
 int boss_phase(const Game *g) { return g->boss.phase; }
 int boss_roaring(const Game *g) { return boss_active(g) >= 0 && g->boss.roar > 0; }
+
+int boss_roar_frame(const Game *g) {
+    if (!boss_roaring(g)) return 0;
+    int f = BOSS_ROAR - (g->boss.roar + FX_ONE - 1) / FX_ONE + 1;
+    return f < 1 ? 1 : f > BOSS_ROAR ? BOSS_ROAR : f;
+}
+
+int boss_hud(const Game *g, BossHud *h) {
+    memset(h, 0, sizeof(*h));
+    int i = boss_active(g);
+    if (i < 0) return 0;
+    const Actor *a = &g->cb.a[i];
+    h->name = BOSS_NAME;
+    h->hp = a->hp_max > 0 ? (float)a->hp / (float)a->hp_max : 0;
+    if (h->hp < 0) h->hp = 0;
+    h->phase = g->boss.phase;
+    h->roar = g->boss.roar > 0;
+    for (int k = 0; k < BOSS_PHASES - 1; k++) h->tick[h->nticks++] = (float)g_boss_phase[k].hp_pct / 100.0f;
+    return 1;
+}

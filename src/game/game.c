@@ -401,8 +401,8 @@ static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
     combat_step(&g->cb, in);
     for (int k = 0; k < g->cb.nev; k++) { game_feedback(g, &g->cb.ev[k]); stats_event(&g->stats, &g->cb.ev[k], g->player); }
     if (stealth) sf_events(g);
+    if (!stealth) boss_update(g);                 /* B21: phases, roar, adds, the boss's end (before pf_events, boss.c) */
     if (g->mode == GAME_MODE_RUN) pf_events(g);   /* B15: XP, credits, drops */
-    if (!stealth) boss_update(g);                 /* B21: phases, roar, adds, the boss's end */
     for (int i = 0; i < g->cb.n; i++) {   /* COMBAT_SPEC 9: the red flash of an unparryable attack has a tone */
         const Actor *a = &g->cb.a[i];
         if (i != g->player && a->alive && a->act != g->last_act[i] && a->act >= ACT_LIGHT1 && a->act <= ACT_DASH_ATTACK &&

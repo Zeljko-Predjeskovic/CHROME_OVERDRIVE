@@ -9,6 +9,8 @@ int draw_hud_art(const Game *g);   /* 1 = drawn; 0 = art missing, draw the old H
 /* B20: bottom-right level / XP / credits frame and the run minimap; 0 = art missing (old look) */
 int hud_art_level_panel(const Game *g);
 int hud_art_minimap(const Game *g);
+/* B21: the boss bar (name, HP, phase ticks) top centre in the HUD look; 0 = art or font missing */
+int hud_art_boss_bar(const Game *g);
 
 /* shop_frame 256 x 256 (A32): the list is one panel, the code draws rows of HUD_SHOP_ROW_H */
 #define HUD_SHOP_SIZE 256
