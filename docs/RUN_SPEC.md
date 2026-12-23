@@ -1,6 +1,6 @@
 # CHROME//OVERDRIVE – Run-Spezifikation (Phase 2)
 
-**Version 1.0** · 2026-12-22 · Status: **freigegeben** (R21–R40, R56–R70; wo R56–R70 ältere Werte ersetzen, gilt der neue Wert)
+**Version 1.1** · 2026-12-23 · Status: **freigegeben** (R21–R40, R56–R70; wo R56–R70 ältere Werte ersetzen, gilt der neue Wert; R71–R75 Auftrag Nutzer 2026-12-23, umgesetzt)
 
 Diese Spezifikation beschreibt den Run-Prototyp aus Phase 2 der ROADMAP: "4–6 verbundene Bereiche,
 zufällig verbunden" und "Tod → Rückkehr zum Start, eine permanente Freischaltung". Gebaut ist alles
@@ -14,6 +14,7 @@ Freigegebene Regeln aus GDD und COMBAT_SPEC bleiben unverändert.
 |---|---|---|
 | 0.1 | 2026-12-22 | Erste Fassung (Build 14), Vorschläge R21–R40; Build 17 ergänzt R56–R70 |
 | 1.0 | 2026-12-22 | R21–R40 und R56–R70 freigegeben, ohne Änderung |
+| 1.1 | 2026-12-23 | Abschnitt 13 neu: Drohnen nur als Unterstützung, Drohnenschwarm (R71–R75). Auftrag Nutzer 2026-12-23, umgesetzt in Build 20 |
 
 ## 1. Zweck und Grundidee
 
@@ -257,3 +258,18 @@ Hardware-Testspiel und steht noch aus.
 | R68 | Wie spielt der Bot zwei Builds? | Wahl-Regeln NAHKAMPF und FERNKAMPF mit Punkten für Upgrades, Waffen und Implantate (12.3); ERSTE bleibt die alte Regel. Beim Händler: Medkit bei Bedarf, RAM-Chip, Upgrade-Chip, eigene Waffe und Implantate, höchstens 2 Rerolls. Schlechtere Implantate werden für bessere ausgebaut. |
 | R69 | Was prüft der Gate-Test? | 32 Runs je Build: kein Stillstand, 20–90 % gewonnen, Bot-Band und Menschen-Schätzung (R56), 6–10 Aufstiege, mindestens 2 Käufe, mindestens 80 Kills, deutlich verschiedene Builds. Ersetzt die Laufprüfung von R55 (PROGRESSION_SPEC); der kurze Test mit der Regel ERSTE bleibt. |
 | R70 | Wann ist das Phase-2-Gate wirklich erfüllt? | Erst wenn ein Mensch auf der PSP einen Run von 15–20 Minuten mit zwei verschiedenen Builds spielt. Der Bot-Test ist nur der Nachweis, dass der Inhalt dafür reicht. |
+
+## 13. Festlegungen aus Build 20 (Drohnen als Unterstützung), Auftrag Nutzer 2026-12-23, umgesetzt
+
+Der Nutzer sagt: Es kommen zu viele Drohnen; sie sollen eher Unterstützung sein. Vorher konnte eine
+Welle ab Stufe 2 fast nur aus Drohnen bestehen (über 2000 Karten gezählt: 10 715 Wellen nur aus
+Drohnen). Code: `src/run/runmap.c` (`fill_wave`, `build_waves`), `src/game/game.c` (Arena-Wellen).
+Tests in `tests/test_feedback.c`; die Kampfwerte stehen in COMBAT_SPEC V61–V67.
+
+| ID | Frage | Entscheidung |
+|---|---|---|
+| R71 | Wie viele Drohnen hat eine Welle? | Ab Stufe 2 **höchstens 1**, auf Stufe 4 (Ausgang) **höchstens 2** (`runmap_wave_drones`). Eine Drohne kommt nie allein: jede Welle hat genug Punkte für andere Gegner. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| R72 | Was passiert mit einer Drohne über der Grenze? | Sie wird ein **Punk**. Die Punkte, die die Welle danach nicht mehr ausgeben kann, verfallen (`RoomWave.dropped`); `runmap_room_budget` zieht sie ab. Ein Gunslinger statt der Drohne war im Bot-Test viel zu schwer (melee 9, gun 3 von 32 gewonnen). Auftrag Nutzer 2026-12-23, umgesetzt. |
+| R73 | Wie viele Drohnen hat ein Raum, und die Arena? | Ein Raum hat über alle Wellen **höchstens 3** Drohnen (`RUN_ROOM_DRONES`). Arena (Wellen-Modus): ab Welle 4 **eine** Drohne pro Welle (vorher ab Welle 5 zwei), sie ersetzt einen Punk. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| R74 | Wann kommt der Drohnenschwarm? | Selten: erst ab **Stufe 3**, in **35 %** dieser Räume (ein Wurf pro Raum), dann **genau einer** pro Raum. Er nimmt den Platz der ersten Drohne ein (kostet 2 Punkte wie sie, zählt als Schütze); im Raum mit Schwarm kommen **keine Drohnen** (sie werden Punks wie in R72). In der Arena ersetzt er die Drohne in Welle 8, 12, 16 … Er bringt 24 XP und Beute wie eine reiche Drohne. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| R75 | Bleibt das Tempo gleich? | Ohne die vielen (jetzt leichten) Drohnen waren die Runs kürzer (Menschen-Schätzung melee 14,9 min, unter R56). Darum wächst die HP pro Stufe um **+50 %** statt +45 % (R63; Stufe 4: ×3,0 statt ×2,8). Bot-Test danach: melee 13, gun 8 von 32 gewonnen; Bot 8,2 / 9,0 min, Menschen 15,2 / 16,5 min. Auftrag Nutzer 2026-12-23, umgesetzt. |
