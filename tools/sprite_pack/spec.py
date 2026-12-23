@@ -43,6 +43,8 @@ FRAMES = {
     "prop_terminal": 4, "prop_server_rack": 4, "prop_vault_door": 2, "prop_keycard": 2,
     "prop_door_locked": 2, "prop_exit_hatch": 2, "prop_camera": 2, "npc_hostage": 4,
     "drone_mini_fly": 4, "drone_mini_shoot": 3, "drone_mini_low": 2, "drone_mini_hit": 2, "drone_mini_death": 5,
+    # B21 (HUB_SPEC H24): the hideout's records wall (screen flicker)
+    "prop_hub_records": 2,
 }
 
 # cells that are not square or not the group default
@@ -63,6 +65,8 @@ CELLS = {
     "prop_locker": (32, 64), "tex_wall_facility_a": (64, 128), "hud_obj_panel": (128, 40),
     "hud_frame_bottom_right": (160, 32), "icon_alert_suspicious": (16, 16), "icon_alert_spotted": (16, 16),
     "ICON0": (144, 80), "PIC1": (480, 272), "PIC0": (310, 180),
+    # B21 (HUB_SPEC H24): hideout props
+    "prop_hub_couch": (64, 32), "prop_hub_records": (32, 64),
 }
 
 # T8 with the shared master CLUT: world and big UI images (up to the whole palette)
