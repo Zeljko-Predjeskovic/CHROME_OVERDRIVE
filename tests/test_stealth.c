@@ -110,6 +110,7 @@ TEST(stealth_alert_loses_sight_searches_then_patrols) {
 TEST(stealth_alert_guard_seeing_keeps_alert) {
     open_with_guards(1, ONE);
     st_on_hit(&S.s, G0.actor);
+    G0.lost = 250;                                         /* nearly lost: seeing again resets it */
     su_place(&S, 380, 200);
     su_frames(&S, 600, 1.0f);
     EXPECT_EQ(G0.st, GS_ALERT);
