@@ -163,6 +163,10 @@ StRating st_rating(const Stealth *s);
 void st_begin(Stealth *s, uint32_t seed);
 /* unit direction to walk from (x,y) toward (tx,ty) around walls (BFS on tiles); 0 if no way / there */
 int  st_path_dir(const StMap *m, float x, float y, float tx, float ty, float *dx, float *dy);
+/* the point to walk straight to on the way to (tx,ty): the target itself when a body fits through */
+int  st_path_point(const StMap *m, float x, float y, float tx, float ty, float *px, float *py);
+/* S20: marks every tile within 120 E the player at (px,py) has sight of as ST_SEEN (st_step does it) */
+void st_fog(StMap *m, float px, float py);
 /* the objective a press of up at (px,py) would work on (S17), -1 = none; does not change anything */
 int  st_obj_near(const Stealth *s, float px, float py);
 int  st_obj_need(StObjKind k);     /* frames of holding up an objective needs (0 = instant) */

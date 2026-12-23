@@ -760,6 +760,12 @@ TEST(stealth_step_cost_12_guards_8_cams) {
         if (S.s.phase != ST_PLAYING) S.s.phase = ST_PLAYING;
     }
     double us = ns / 1000 / N;
+    int seen = 0;
+    for (int y = 0; y < ST_TH; y++) for (int x = 0; x < ST_TW; x++) seen += (m->t[y][x] & ST_SEEN) != 0;
+    printf("  (bot: %d tiles seen, spotted %d, alarm %d, reinforcements %d)\n", seen,
+           S.s.seen_ever, S.s.alarm_ever, S.s.reinforcements);
+    EXPECT(seen > 400);
+    EXPECT(S.s.seen_ever);
     printf("  st_step: %.1f us per frame on average, worst %.1f us (this host)\n", us, worst / 1000);
     EXPECT(us < 300);
 }
