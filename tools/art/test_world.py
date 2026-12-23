@@ -23,7 +23,15 @@ EXPECTED = {
     "tex_roof_edge": (64, 32, "x"), "tex_railing": (64, 32, "x"), "tex_pipe_cable": (64, 32, "x"),
     "tex_door_module_closed": (64, 64, None), "tex_door_module_open": (64, 64, None),
     "tex_skyline_far_a": (256, 128, "x"), "tex_skyline_far_b": (256, 128, "x"),
+    # B20 stealth facility (docs/STEALTH_SPEC.md, ASSETS A29): calm interior floor and wall
+    "tex_floor_facility_a": (64, 64, "xy"), "tex_floor_facility_b": (64, 64, "xy"),
+    "tex_wall_facility_a": (64, 128, "xy"),
 }
+# B20 (A33): the converter's edge metric (tools/sprite_pack/image.axis_seam: jump across the wrap
+# edge / MEAN jump between neighbouring columns) on every tiling axis. Modules are not tiled:
+# doors, and the shutter (a guide rail on both sides by design).
+MODULE_X = {"tex_wall_shutter", "tex_door_module_closed", "tex_door_module_open"}
+SEAM_LIMIT = 1.5
 TRANSPARENT_OK = {"tex_railing", "tex_pipe_cable", "tex_skyline_far_a", "tex_skyline_far_b"}
 
 
@@ -62,6 +70,26 @@ class WorldArtTest(unittest.TestCase):
             self.assertLessEqual(sx, 1.0, "%s horizontal seam %.2f" % (name, sx))
             if tiling == "xy":
                 self.assertLessEqual(sy, 1.0, "%s vertical seam %.2f" % (name, sy))
+
+    def test_wrap_edges_continue_by_the_converter_metric(self):
+        # every tex_* file must be listed, and its left/right (and top/bottom for "xy") edges continue
+        from tools.sprite_pack.image import axis_seam
+        files = sorted(f[:-4] for f in os.listdir(os.path.join(FIX, "world")) if f.startswith("tex_"))
+        for name in files:
+            self.assertIn(name, EXPECTED, name + " has no tiling entry")
+            tiling = EXPECTED[name][2]
+            img = load(name)
+            if tiling and name not in MODULE_X:
+                self.assertLessEqual(axis_seam(img), SEAM_LIMIT, "%s: left/right edge %.2f" % (name, axis_seam(img)))
+            if tiling == "xy":
+                sy = axis_seam(img.transpose(1, 0, 2))
+                self.assertLessEqual(sy, SEAM_LIMIT, "%s: top/bottom edge %.2f" % (name, sy))
+
+    def test_converter_metric_detects_a_cut(self):
+        from tools.sprite_pack.image import axis_seam
+        from tools.art.world_common import noise, ramp_map, NIGHT
+        big = ramp_map(noise(128, 128, 4, 5, octaves=3), NIGHT, 0.5)
+        self.assertGreater(axis_seam(np.roll(big, 37, axis=1)[:64, :64]), SEAM_LIMIT)
 
     def test_seam_score_detects_a_real_seam(self):
         # guard for the measure itself: a gradient tile has an obvious seam

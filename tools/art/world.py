@@ -730,24 +730,94 @@ def skyline_b():
 
 
 # --------------------------------------------------------------------------- main
+# --------------------------------------------------------------------------- B20 stealth facility
+def facility_floor(seed, strip):
+    """Corporate interior floor (STEALTH_SPEC, A29): 32-px panels with quiet joints at 16/48 (away
+    from the wrap edge), a faint brushed grain, small screw heads at the panel corners. strip=True
+    adds a thin blue guide line and a vent grille (variant b). Calm: no neon specks."""
+    arr = ramp_map(noise(64, 64, 4, seed, octaves=3), [P["night4"], P["metal0"], P["metal0"], P["metal0"]], 0.6)
+    c = from_array(arr)
+    for k in (16, 48):
+        for i in range(64):
+            c.px(k, i, P["night2"]); c.px(i, k, P["night2"])
+            c.px(k + 1, i, P["metal1"]); c.px(i, k + 1, P["metal1"])
+    for k in (16, 48):
+        c.px(k, k, P["night2"])
+    for (x, y) in ((20, 20), (44, 20), (20, 44), (44, 44), (52, 52), (12, 52), (52, 12), (12, 12)):
+        c.px(x, y, P["night3"]); c.px(x + 1, y, P["metal1"])
+    if strip:
+        for i in range(64):              # guide line in the middle of a panel row
+            c.px(i, 31, P["blue0"]); c.px(i, 32, P["blue1"]); c.px(i, 33, P["blue0"])
+        for y in range(54, 62, 2):       # vent grille in the lower right panel
+            for x in range(24, 40):
+                c.px(x, y, P["night1"]); c.px(x, y + 1, P["metal1"] if x < 39 else P["night2"])
+        c.rect(23, 53, 18, 1, P["night2"])
+    return c
+
+
+def facility_floor_a():
+    return facility_floor(301, False)
+
+
+def facility_floor_b():
+    return facility_floor(311, True)
+
+
+def facility_wall_a():
+    """Corporate wall front (64 x 128): smooth panels 32 wide (joints at 16/48), horizontal joints
+    at rows 32 and 96, a darker wainscot band with a blue light line between them. Rows 0 and 127
+    lie inside the same panel, so the wall tiles in both directions."""
+    arr = ramp_map(noise(64, 128, 4, 321, octaves=3), [P["metal0"], P["metal1"], P["metal1"], P["metal1"]], 0.5)
+    c = from_array(arr)
+    for y in range(67, 95):              # wainscot: darker lower panel band
+        for x in range(64):
+            if c.get(x, y)[0] == P["metal1"][0]:
+                c.px(x, y, P["metal0"])
+    for i in range(64):
+        for y, col in ((31, P["night2"]), (32, P["night3"]), (33, P["metal2"]),
+                       (95, P["night2"]), (96, P["night3"]), (97, P["metal2"]),
+                       (64, P["night2"]), (65, P["blue1"]), (66, P["night2"])):
+            c.px(i, y, col)
+    for k in (16, 48):
+        for y in range(128):
+            if y in (31, 32, 33, 64, 65, 66, 95, 96, 97):
+                continue
+            c.px(k, y, P["night3"]); c.px(k + 1, y, P["metal2"])
+    for (x, y) in ((22, 40), (54, 40), (22, 104), (54, 104)):   # small fixing bolts
+        c.px(x, y, P["metal3"]); c.px(x + 1, y, P["night3"])
+    c.rect(26, 72, 12, 6, P["night2"]); c.rect(27, 73, 10, 4, P["night1"])   # access panel
+    c.rect(28, 74, 3, 1, P["blue1"]); c.rect(32, 74, 3, 1, P["blue1"])
+    return c
+
+
+def roll(c, dy, dx):
+    """B20 (A33): move a grid's joint lines away from the wrap edge (the converter's seam metric
+    compares the edge with the AVERAGE column jump; a joint on the edge looked like a seam).
+    The tiled picture is the same."""
+    a = c.a if hasattr(c, "a") else c
+    return np.roll(np.roll(a, dy, axis=0), dx, axis=1)
+
+
 def build():
     """name -> (image array, tiling) for every file of the group."""
     items = {
         "tex_floor_asphalt_b": (asphalt_b(), "xy"), "tex_floor_asphalt_c": (asphalt_c(), "xy"),
         "tex_floor_asphalt_d": (asphalt_d(), "xy"),
-        "tex_floor_concrete_a": (concrete_a(), "xy"), "tex_floor_concrete_b": (concrete_b(), "xy"),
+        "tex_floor_concrete_a": (concrete_a(), "xy"), "tex_floor_concrete_b": (roll(concrete_b(), 8, 8), "xy"),
         "tex_floor_metal_grate": (metal_grate(), "xy"),
         "tex_floor_markings_a": (markings_a(), "xy"), "tex_floor_markings_b": (markings_b(), "xy"),
         "tex_floor_markings_c": (markings_c(), "xy"),
-        "tex_wall_brick_a": (brick_a(), "xy"), "tex_wall_brick_b": (brick_b(), "xy"),
-        "tex_wall_concrete_a": (concrete_wall_a(), "xy"), "tex_wall_concrete_b": (concrete_wall_b(), "xy"),
+        "tex_wall_brick_a": (roll(brick_a(), 4, 4), "xy"), "tex_wall_brick_b": (roll(brick_b(), 4, 4), "xy"),
+        "tex_wall_concrete_a": (roll(concrete_wall_a(), 32, 16), "xy"), "tex_wall_concrete_b": (concrete_wall_b(), "xy"),
         "tex_wall_shutter": (shutter(), "x"),
         "tex_wall_window_lit": (window(True), "xy"), "tex_wall_window_dark": (window(False), "xy"),
         "tex_wall_graffiti_a": (graffiti_a(), "xy"), "tex_wall_graffiti_b": (graffiti_b(), "xy"),
         "tex_wall_graffiti_c": (graffiti_c(), "xy"),
-        "tex_roof_edge": (roof_edge(), "x"), "tex_railing": (railing(), "x"), "tex_pipe_cable": (pipe_cable(), "x"),
+        "tex_roof_edge": (roll(roof_edge(), 0, 8), "x"), "tex_railing": (railing(), "x"), "tex_pipe_cable": (pipe_cable(), "x"),
         "tex_door_module_closed": (door(False), None), "tex_door_module_open": (door(True), None),
         "tex_skyline_far_a": (skyline_a(), "x"), "tex_skyline_far_b": (skyline_b(), "x"),
+        "tex_floor_facility_a": (facility_floor_a(), "xy"), "tex_floor_facility_b": (facility_floor_b(), "xy"),
+        "tex_wall_facility_a": (facility_wall_a(), "xy"),
     }
     out = {}
     for name, (img, tiling) in items.items():
