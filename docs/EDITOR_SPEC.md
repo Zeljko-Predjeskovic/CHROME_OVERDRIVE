@@ -256,3 +256,38 @@ What `data/enemies.json` holds today is listed in its schema. These numbers were
   `g_boss_phase` whole (with D61/D62) would remove the constants.
 - **D71 Punk reaction.** The punk's `body.react` (20) is the start value of the debug menu's PUNK REACTION
   (`g_tune.punk_react`), which the AI reads live; the other kinds read the table.
+## 10. Proposals (INFIL)
+
+Made concrete while building the INFIL part (`tools/mapgen/infil.py`, `st_generate`). They wait for
+approval; D41–D43 and D45–D46 are already implemented this way, D44 only as warnings.
+
+- **D41 How a template is picked (D11 made concrete).** The floor's mission stays the maze's own
+  first draw (`st_mission_of(seed, level)`), so missions per seed are unchanged. A separate hash of
+  the seed and level then decides: in `ST_TPL_PCT` % of the floors that have a fitting template
+  (`levels` ∋ level and `missions` ∋ mission) one is used, chosen by `weight`. The maze's random
+  stream is never touched: with an empty table every floor is byte for byte the old maze (C test with
+  a hash recorded before the change). `st_generate_maze` is the maze alone (export tool, maze tests).
+- **D42 `ST_TPL_PCT` = 50** (`src/stealth/stealth.h`). With few templates the same hand-drawn floor
+  comes back often, so not higher; raise it as the collection grows.
+- **D43 One template, several missions.** A template lists the objectives of every mission it
+  names; `st_tpl_fill` keeps the floor's main objectives (codes: terminals + vault, rescue: hostage,
+  data: server) plus keycard and cache. The counts mirror `st_generate`: codes 3 terminals + 1 vault,
+  rescue 1 hostage, data 1 server, always 1 cache, a keycard exactly when there is a `D` tile.
+  Objectives, guards and cameras must stand on floor (`.` or `,`). Bad `format`, `name`, `levels`,
+  `missions`, `weight`, guard or objective kinds are hard errors too.
+- **D44 Warnings now, errors later?** The generator's own safety rules are checked as warnings: a
+  patrol within 150 E with sight of the start, a camera seeing the start (±65°, 150 E), the keycard
+  behind its own door, objectives closer than 40 E to each other / 64 E to the start / 32 E to the
+  exit, the start in the dark, a camera looking into its own wall, a route not starting at the guard,
+  a guard without a route, an objective kind no listed mission uses. Proposal: the first three become
+  hard errors (they make a floor unfair or unsolvable). The C test already requires all of them for
+  the committed templates and lets a bot win every template.
+- **D45 Spawns in E.** Tile centres like `st_tile_center`. A camera hangs on the neighbouring wall
+  most behind its view (ties in the order facing +x, +y, −x, −y), 2 E in front of the wall face and
+  centred on the tile along it, like `make_cam`; `base` = `dir` as `atan2` gives it. A guard spawns at
+  `at` and walks `route` as a loop (starting toward `route[1]`, like the generator's patrols); an
+  empty route = it stands on `at`.
+- **D46 Export.** `make infil-export SEEDS="seed:level …"` (host cc, `tools/infil_export.c`) writes
+  the maze `st_generate_maze` builds as format-1 JSON to `data/maps/infil/gen_<seed>_<level>.json`
+  (positions back to tiles, camera `dir` in whole degrees). Exports are templates like any other once
+  committed; delete or edit them in the editor.

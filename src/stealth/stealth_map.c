@@ -6,11 +6,14 @@
  * Steps: a random spanning tree (depth-first), the locked door on one tree edge that cuts off
  * 15-40 % of the cells (level 1+), rooms (2x2 cells, walls and pillar removed) and extra loops,
  * each only inside one side of the door, then exit, objectives, dark patches, guards, cameras.
+ * st_generate first asks the hand-drawn templates (src/gen/infil_gen.c, EDITOR_SPEC D11): with
+ * ST_TPL_PCT % per floor it takes a fitting one instead; st_generate_maze is the maze alone.
  * Pure C, no allocations, float only. */
 #include <math.h>
 #include <string.h>
 #include "stealth/stealth.h"
 #include "combat/ai.h"
+#include "gen/infil_gen.h"
 
 #define CW_MAX 15
 #define CH_MAX 13
@@ -515,7 +518,7 @@ static int make_cam(StMap *m, Cells *k, StCamSpawn *c) {
     return 1;
 }
 
-void st_generate(StMap *m, uint32_t seed, int level) {
+void st_generate_maze(StMap *m, uint32_t seed, int level) {
     static const int CWS[ST_LEVELS] = {9, 12, 15}, CHS[ST_LEVELS] = {8, 10, 13};
     static const int NG[ST_LEVELS] = {4, 6, 9}, NC[ST_LEVELS] = {2, 3, 5};
     static const int ROOMS[ST_LEVELS] = {2, 3, 4}, DARK[ST_LEVELS] = {3, 4, 6};
@@ -576,4 +579,94 @@ void st_generate(StMap *m, uint32_t seed, int level) {
         if (make_guard(m, k, &m->g[m->ng], t > 2000)) { m->ng++; i++; }
     for (int i = 0, t = 0; i < NC[level] && t < 4000; t++)
         if (make_cam(m, k, &m->cam[m->ncam])) { m->ncam++; i++; }
+}
+
+/* ------------------------------------------------------------------ hand-drawn floors (D11, D41-D46) */
+
+static const StTpl *s_tpl = 0;
+static int s_ntpl = -1;                       /* -1: not chosen yet, use the generated table */
+
+void st_tpl_use(const StTpl *t, int n) { s_tpl = t; s_ntpl = t ? n : 0; }
+
+const StTpl *st_tpl_table(int *n) {
+    if (s_ntpl < 0) { s_tpl = st_tpl_gen; s_ntpl = st_tpl_gen ? st_tpl_gen_count : 0; }
+    *n = s_ntpl;
+    return s_tpl;
+}
+
+/* the maze's own first draw (st_generate_maze: seed mix, 4 warm-up steps, then the mission) */
+StMission st_mission_of(uint32_t seed, int level) {
+    if (level < 0) level = 0;
+    if (level >= ST_LEVELS) level = ST_LEVELS - 1;
+    uint32_t r = seed * 2654435761u ^ (uint32_t)(level + 1) * 0x85EBCA6Bu;
+    if (!r) r = 0x1234567u;
+    for (int i = 0; i < 4; i++) rnd(&r);
+    return (StMission)rndn(&r, 3);
+}
+
+/* its own hash of the seed: the maze's random stream stays untouched */
+static uint32_t tpl_hash(uint32_t seed, int level, uint32_t salt) {
+    uint32_t x = seed ^ (uint32_t)(level + 1) * 0x9E3779B9u ^ salt;
+    x ^= x >> 16; x *= 0x7feb352du;
+    x ^= x >> 15; x *= 0x846ca68bu;
+    x ^= x >> 16;
+    return x;
+}
+
+int st_tpl_pick(uint32_t seed, int level, StMission mission) {
+    int n;
+    const StTpl *t = st_tpl_table(&n);
+    if (!t || n <= 0 || level < 0 || level >= ST_LEVELS) return -1;
+    if (tpl_hash(seed, level, 0x51A7E5u) % 100u >= (uint32_t)ST_TPL_PCT) return -1;
+    uint32_t total = 0;
+    for (int i = 0; i < n; i++)
+        if ((t[i].levels >> level & 1) && (t[i].missions >> mission & 1)) total += t[i].weight;
+    if (!total) return -1;
+    uint32_t r = tpl_hash(seed, level, 0xC0FFEEu) % total;
+    for (int i = 0; i < n; i++) {
+        if (!((t[i].levels >> level & 1) && (t[i].missions >> mission & 1))) continue;
+        if (r < t[i].weight) return i;
+        r -= t[i].weight;
+    }
+    return -1;
+}
+
+static int obj_for(StObjKind k, StMission mission) {
+    switch (k) {
+    case OBJ_TERMINAL: case OBJ_VAULT: return mission == MIS_CODES;
+    case OBJ_HOSTAGE: return mission == MIS_RESCUE;
+    case OBJ_SERVER:  return mission == MIS_DATA;
+    default:          return 1;               /* keycard and cache on every floor */
+    }
+}
+
+void st_tpl_fill(StMap *m, const StTpl *t, int level, StMission mission) {
+    memset(m, 0, sizeof(*m));
+    m->level = level;
+    m->mission = mission;
+    for (int y = 0; y < ST_TH; y++)
+        for (int x = 0; x < ST_TW; x++) {
+            char c = t->rows[y] ? t->rows[y][x] : '#';
+            m->t[y][x] = c == '.' ? ST_FLOOR : c == ',' ? (uint8_t)(ST_FLOOR | ST_DARK) :
+                         c == 'D' ? ST_DOOR_LOCKED : c == 'E' ? ST_EXIT : ST_WALL;
+        }
+    m->start_x = t->start_x; m->start_y = t->start_y;
+    m->exit_x = t->exit_x; m->exit_y = t->exit_y;
+    m->ng = t->ng < ST_GUARDS_MAX ? t->ng : ST_GUARDS_MAX;
+    memcpy(m->g, t->g, sizeof(m->g[0]) * (size_t)m->ng);
+    m->ncam = t->ncam < ST_CAMS_MAX ? t->ncam : ST_CAMS_MAX;
+    memcpy(m->cam, t->cam, sizeof(m->cam[0]) * (size_t)m->ncam);
+    for (int i = 0; i < t->nobj && i < ST_OBJ_MAX; i++)
+        if (obj_for(t->obj[i].kind, mission)) m->obj[m->nobj++] = t->obj[i];
+}
+
+void st_generate(StMap *m, uint32_t seed, int level) {
+    if (level < 0) level = 0;
+    if (level >= ST_LEVELS) level = ST_LEVELS - 1;
+    StMission mission = st_mission_of(seed, level);
+    int p = st_tpl_pick(seed, level, mission);
+    int n;
+    const StTpl *t = st_tpl_table(&n);
+    if (p >= 0) st_tpl_fill(m, &t[p], level, mission);
+    else st_generate_maze(m, seed, level);
 }
