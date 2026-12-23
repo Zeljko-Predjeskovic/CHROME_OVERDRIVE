@@ -48,7 +48,9 @@ typedef enum {
     ACT_COUNT
 } ActionId;
 
-enum { AF_UNPARRYABLE = 1, AF_SUPERARMOR = 2 };
+/* AF_LUNGE (B21 boss, V70): the step happens over the active frames only, not over the startup:
+ * the wind-up stands still (a readable telegraph), then the attack covers the ground fast */
+enum { AF_UNPARRYABLE = 1, AF_SUPERARMOR = 2, AF_LUNGE = 4 };
 
 typedef struct {
     int16_t startup, active, recovery;   /* frames */
@@ -94,11 +96,16 @@ extern const GunDef g_pistol;
 extern const GunDef g_jackal_pistol;    /* Gunslinger (spec 11) */
 extern const GunDef g_drone_gun;        /* guard drone (spec 11) */
 extern const GunDef g_shotgun;          /* B12, V38: pellets, close range, high poise */
+extern const GunDef g_boss_cannon;      /* B21 boss arm cannon (V73): laser, 3 bursts of a 3-bullet fan */
 
 extern const Moveset g_katana;      /* player and Razor (spec 4.1) */
 extern const Moveset g_punk_knife;  /* Street Punk (spec 11) */
 extern const Moveset g_mono_hammer; /* B12, V35-V37: slow, super armor, charge levels, 360 slam */
 extern const ActionDef g_arm_blade; /* B16, V55: the Scythe arm lunge, the same for every carrier */
+/* B21 gang leader boss (V69-V77): one moveset per phase */
+extern const Moveset g_boss_p1;     /* coat: cleaver chain, shoulder charge */
+extern const Moveset g_boss_p2;     /* coat off: shorter chain, jump slam (shock ring) */
+extern const Moveset g_boss_p3;     /* overdrive: fast chain, charge, spin slam from the chain */
 
 /* ---- stat modifiers (B12, V44): the one place upgrades and cyberware change an actor's numbers.
  * Every field is a percent or a flat bonus ADDED to the base; all zero (what combat_add sets) means
@@ -206,6 +213,9 @@ typedef struct {
     int aim_target;                      /* who the laser follows, -1 = straight on */
     int hover;                           /* drone (spec 11): melee passes under it unless it flies low */
     float hurt;                          /* extra hurtbox radius, E, for blades, bullets and ground effects (V61); 0 = body only */
+    int hp_floor;                        /* B21 boss (V71): no damage takes hp below this (0 = off): a phase cannot be skipped */
+    int hack_resist;                     /* B21 boss (V75): percent less effect of every quickhack on it (0 = full effect) */
+    int finisher_pct;                    /* B21 boss (V71): a finisher takes this percent of hp_max (0 = rule 5.5: 40, elite 20) */
     int32_t low_left;                    /* fixed: own frames it still flies low after its shot */
     int parry_stagger;                   /* parried bullets that stagger it (drone: 2), 0 = never */
     int parry_count;

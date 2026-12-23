@@ -230,10 +230,28 @@ unsigned bot_play(Bot *b, const Game *g, int *lx, int *ly) {
             if (along <= q->gun->speed * 15) incoming = 1;   /* keep walking, but start no attack */
         }
     }
+    /* B21: a red (unparryable) attack cannot be guarded: dash out of it just before it lands - to the
+     * side of a charge (AF_LUNGE), straight away from anything else */
     for (int i = 0; i < g->cb.n; i++) {
         const Actor *a = &g->cb.a[i];
         if (i == g->player || !a->alive || !(a->act >= ACT_LIGHT1 && a->act <= ACT_DASH_ATTACK)) continue;
         const ActionDef *d = &a->moves->act[a->act];
+        if (!(d->flags & AF_UNPARRYABLE) || combat_phase(a) != 0) continue;
+        float ex = a->x - p->x, ey = a->y - p->y, reach = d->range + 14 + ((d->flags & AF_LUNGE) ? d->step : 0);
+        if (ex * ex + ey * ey >= reach * reach) continue;
+        threat = 1;
+        /* a charge: dash through it on the i-frames; a slam all around: be out before it lands */
+        if (a->frame < d->startup - (d->arc >= 360.0f ? 14 : 7) || p->dash_charges <= 0) continue;
+        b->heavy = 0;
+        if (d->flags & AF_LUNGE) stick_toward(-a->face_y, a->face_x, lx, ly);
+        else stick_toward(-ex, -ey, lx, ly);
+        return (b->tick & 1) ? PAD_CROSS : 0;
+    }
+    for (int i = 0; i < g->cb.n; i++) {
+        const Actor *a = &g->cb.a[i];
+        if (i == g->player || !a->alive || !(a->act >= ACT_LIGHT1 && a->act <= ACT_DASH_ATTACK)) continue;
+        const ActionDef *d = &a->moves->act[a->act];
+        if (d->flags & AF_UNPARRYABLE) continue;   /* B21: handled above */
         float ex = a->x - p->x, ey = a->y - p->y;
         if (ex * ex + ey * ey >= (d->range + 10) * (d->range + 10) || combat_phase(a) != 0) continue;
         threat = 1;

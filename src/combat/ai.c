@@ -52,6 +52,36 @@
 #define RZ_OD_RETRY       120
 #define RZ_OD_FIRST       600       /* the first overdrive not before 10 s after it appears */
 
+/* gang leader boss (V72): reaction 14; it always holds one melee token (its adds share the other) */
+#define BOSS_REACT        14
+#define BOSS_CHARGE_CD    200       /* own frames from one charge to the next */
+#define BOSS_SHOOT_CD     300       /* ... from one barrage to the next */
+#define BOSS_FIRST_CD     90        /* the first charge / barrage of a phase not before this */
+#define BOSS_NEAR         55.0f     /* while it waits it keeps 55-90 E */
+#define BOSS_FAR          90.0f
+#define BOSS_BACK_NEAR    120.0f    /* hanging back behind its gang (phases 2, 3) */
+#define BOSS_BACK_FAR     180.0f
+
+/* what the boss does in each phase; the frame data are the phase's moveset (movesets.c) */
+typedef struct {
+    float reach;                       /* starts a chain or a close heavy at this distance */
+    int chain_min, chain_max;          /* lights per chain */
+    int combo_heavy_pct;               /* the chain ends in the heavy combo (phase 3 spin slam) */
+    int near_heavy_pct;                /* close: the heavy instead of a chain (phase 2 jump slam) */
+    float charge_min, charge_max;      /* heavy as a charge from this far (0 = no charge) */
+    int charge_pct;
+    float shoot_min, shoot_max;        /* arm cannon barrage from this far (0 = no barrage) */
+    int shoot_pct;
+    int cool_min, cool_spread;         /* own frames of waiting after an attack */
+    int hang_back;                     /* while its gang fights it keeps BOSS_BACK_NEAR..FAR and shoots */
+} BossAi;
+static const BossAi k_boss_ai[AI_BOSS_STAGES] = {
+    /*  reach chain combo near  charge          %   shoot           %   cooldown back */
+    {   38.0f, 2, 3, 0,   0,    70.0f, 170.0f, 40,  0.0f,   0.0f,   0,  50, 40,  0 },   /* 1: cleaver, charge */
+    {   38.0f, 1, 2, 0,   35,   0.0f,  0.0f,   0,   90.0f,  260.0f, 50, 40, 30,  1 },   /* 2: slam, barrage */
+    {   40.0f, 2, 3, 40,  0,    70.0f, 170.0f, 30,  110.0f, 260.0f, 30, 24, 20,  1 },   /* 3: fast, everything */
+};
+
 static uint32_t rnd(AiBrain *b) {
     uint32_t x = b->rng ? b->rng : 1u;
     x ^= x << 13; x ^= x >> 17; x ^= x << 5;
@@ -65,12 +95,25 @@ void ai_add(Ai *ai, int actor, AiKind kind, uint32_t seed) {
     memset(b, 0, sizeof(*b));
     b->kind = kind;
     b->react = kind == AI_GUNSLINGER ? GS_REACT : kind == AI_DRONE || kind == AI_SWARM ? DRONE_REACT :
-               kind == AI_RAZOR ? RZ_REACT : g_tune.punk_react;
+               kind == AI_RAZOR ? RZ_REACT : kind == AI_BOSS ? BOSS_REACT : g_tune.punk_react;
     b->rng = seed * 2654435761u + 1u;
     b->circle = (rnd(b) & 1) ? 1 : -1;
     b->think = (int32_t)(rnd(b) % AI_THINK) * FX_ONE;   /* spread the decisions over the frames */
     if (kind == AI_RAZOR) b->od_cd = RZ_OD_FIRST * FX_ONE;
     if (kind == AI_GUNSLINGER) b->hack_cd = GS_HACK_FIRST * FX_ONE;
+    if (kind == AI_BOSS) ai_boss_stage(ai, actor, 0);
+}
+
+void ai_boss_stage(Ai *ai, int actor, int stage) {
+    AiBrain *b = &ai->b[actor];
+    if (stage < 0) stage = 0;
+    if (stage >= AI_BOSS_STAGES) stage = AI_BOSS_STAGES - 1;
+    b->stage = stage;
+    b->phase = 0;
+    b->plan = 0;
+    b->combo_heavy = 0;
+    b->charge_cd = b->shoot_cd = BOSS_FIRST_CD * FX_ONE;
+    b->cooldown = 0;
 }
 
 int ai_tokens_in_use(const Ai *ai) {
@@ -370,6 +413,116 @@ static void step_razor(Ai *ai, const Combat *c, int i, Intent *out) {
     out->mx = mx; out->my = my;
 }
 
+/* V72: the gang leader. Same Intents as everybody; its phase picks the row of k_boss_ai and the
+ * game swaps its moveset and gun (boss.c). It reads the player with BOSS_REACT frames of delay. */
+static void step_boss(Ai *ai, const Combat *c, int i, Intent *out) {
+    AiBrain *b = &ai->b[i];
+    const Actor *a = &c->a[i];
+    const Actor *p = &c->a[ai->player];
+    const BossAi *k = &k_boss_ai[b->stage];
+    float dx = p->x - a->x, dy = p->y - a->y;
+    float tx = dx, ty = dy;
+    norm(&tx, &ty);
+    if (b->cooldown > 0) b->cooldown -= a->time;
+    if (b->charge_cd > 0) b->charge_cd -= a->time;
+    if (b->shoot_cd > 0) b->shoot_cd -= a->time;
+    out->mx = out->my = 0;
+
+    if (a->act == ACT_STAGGER || a->act == ACT_RECOIL) {   /* also the roar between phases */
+        b->token = 0;
+        b->gun_token = 0;
+        b->phase = 0;
+        b->mx = b->my = 0;
+        return;
+    }
+    b->token = 1;                                          /* its token: one add at most attacks with it */
+    if (a->act == ACT_SHOOT) { b->phase = 2; return; }     /* the laser aims by itself */
+
+    /* the running chain: the next light from the recovery, or the heavy combo at its end */
+    if (b->phase >= 1 && is_attack(a->act)) {
+        b->phase = 2;
+        const ActionDef *ad = &a->moves->act[a->act];
+        int lights = a->act == ACT_LIGHT1 ? 1 : a->act == ACT_LIGHT2 ? 2 : a->act == ACT_LIGHT3 ? 3 : 0;
+        int rec = a->frame - ad->startup - ad->active;
+        if (lights && rec >= a->moves->light_cancel) {
+            if (lights < b->plan) press(out, IN_LIGHT);
+            else if (b->combo_heavy && lights < 3) { press(out, IN_HEAVY); out->held &= (uint16_t)~IN_HEAVY; b->combo_heavy = 0; }
+        }
+        out->mx = tx * 0.4f; out->my = ty * 0.4f;          /* the next hit of the chain turns to the player */
+        return;
+    }
+    if (b->phase == 2 || (b->phase == 1 && a->act == ACT_IDLE && b->think <= -AI_THINK * FX_ONE)) {
+        b->phase = 0;
+        b->think = 0;
+        b->gun_token = 0;
+        b->cooldown = (k->cool_min + (int)(rnd(b) % (uint32_t)(k->cool_spread > 0 ? k->cool_spread : 1))) * FX_ONE;
+    }
+    if (b->phase == 1) { b->think -= a->time; out->mx = b->mx; out->my = b->my; return; }
+
+    b->think -= a->time;
+    if (b->think > 0 || ai->frames <= (uint32_t)b->react) { out->mx = b->mx; out->my = b->my; return; }
+    b->think += AI_THINK * FX_ONE;
+    uint32_t h = (ai->frames - 1 - (uint32_t)b->react) % AI_HISTORY;
+    float sx = ai->hx[h] - a->x, sy = ai->hy[h] - a->y, sd = sqrtf(sx * sx + sy * sy);
+    norm(&sx, &sy);
+    float mx = 0, my = 0;
+    int ready = b->cooldown <= 0 && a->act == ACT_IDLE && p->alive;
+    int gang = 0;                                          /* its gang still fights */
+    for (int j = 0; j < c->n; j++) gang += j != i && c->a[j].alive && c->a[j].team == a->team;
+    int back = k->hang_back && gang > 0;
+    int can_shoot = a->gun && a->ammo > 0 && a->reload <= 0 && !(combat_status_flags(a) & SF_NO_SHOOT) &&
+                    ai_gun_tokens_in_use(ai) < AI_GUN_TOKENS;
+    if (ready && k->shoot_pct && can_shoot && b->shoot_cd <= 0 && sd >= k->shoot_min && sd <= k->shoot_max &&
+        (int)(rnd(b) % 100u) < k->shoot_pct) {
+        press(out, IN_SHOOT);
+        b->gun_token = 1;
+        b->shoot_cd = BOSS_SHOOT_CD * FX_ONE;
+        b->phase = 1;
+        b->think = 0;
+        mx = sx * 0.5f; my = sy * 0.5f;                    /* turns toward the player; the laser follows */
+    } else if (back && !(ready && sd <= k->reach)) {      /* behind the gang: keep the distance, circle */
+        if (sd < BOSS_BACK_NEAR) { mx = -sx * 0.8f; my = -sy * 0.8f; }
+        else if (sd > BOSS_BACK_FAR) { mx = sx * 0.6f; my = sy * 0.6f; }
+        else { mx = -sy * (float)b->circle * 0.5f; my = sx * (float)b->circle * 0.5f; }
+        float lim = ai->bound - GS_WALL;                   /* backing into a wall: around instead */
+        if (ai->bound > 0 && (fabsf(a->x) > lim || fabsf(a->y) > lim) && (mx * a->x + my * a->y) > 0) {
+            b->circle = (-sy * -a->x + sx * -a->y) >= 0 ? 1 : -1;
+            mx = -sy * (float)b->circle * 0.8f; my = sx * (float)b->circle * 0.8f;
+        }
+    } else if (ready && k->charge_pct && b->charge_cd <= 0 && sd >= k->charge_min && sd <= k->charge_max &&
+               (int)(rnd(b) % 100u) < k->charge_pct) {
+        press(out, IN_HEAVY);
+        out->held &= (uint16_t)~IN_HEAVY;                  /* a tap: the boss never charges a heavy up */
+        b->charge_cd = BOSS_CHARGE_CD * FX_ONE;
+        b->plan = -1;
+        b->phase = 1;
+        b->think = 0;
+        mx = sx * 0.5f; my = sy * 0.5f;                    /* the charge runs where it saw the player */
+    } else if (ready && sd <= k->reach) {
+        if (k->near_heavy_pct && (int)(rnd(b) % 100u) < k->near_heavy_pct) {
+            press(out, IN_HEAVY);
+            out->held &= (uint16_t)~IN_HEAVY;
+            b->plan = -1;
+        } else {
+            b->plan = k->chain_min + (int)(rnd(b) % (uint32_t)(k->chain_max - k->chain_min + 1));
+            b->combo_heavy = (int)(rnd(b) % 100u) < k->combo_heavy_pct;
+            press(out, IN_LIGHT);
+        }
+        b->phase = 1;
+        b->think = 0;
+        mx = sx * 0.5f; my = sy * 0.5f;
+    } else if (b->cooldown > 0) {                          /* waiting: keep 55-90 E and circle */
+        if (sd < BOSS_NEAR) { mx = -sx * 0.6f; my = -sy * 0.6f; }
+        else if (sd > BOSS_FAR) { mx = sx; my = sy; }
+        else { mx = -sy * (float)b->circle * 0.6f; my = sx * (float)b->circle * 0.6f; }
+    } else {
+        mx = sx; my = sy;                                  /* closes in */
+    }
+    steer(c, i, &mx, &my);
+    b->mx = mx; b->my = my;
+    out->mx = mx; out->my = my;
+}
+
 void ai_step(Ai *ai, const Combat *c, Intent *out) {
     const Actor *p = &c->a[ai->player];
     ai->hx[ai->frames % AI_HISTORY] = p->x;
@@ -382,6 +535,7 @@ void ai_step(Ai *ai, const Combat *c, Intent *out) {
         if (b->kind == AI_NONE) continue;
         if (!a->alive) { if (b->token) give_back(b, 0); b->gun_token = 0; continue; }
         if (b->kind == AI_RAZOR) { step_razor(ai, c, i, &out[i]); continue; }
+        if (b->kind == AI_BOSS) { step_boss(ai, c, i, &out[i]); continue; }
 
         if (a->act == ACT_STAGGER || a->act == ACT_RECOIL) {
             if (b->token) give_back(b, STAGGER_COOLDOWN);

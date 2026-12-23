@@ -11,6 +11,7 @@
 #include "game/run_flow.h"
 #include "game/progress_flow.h"
 #include "game/stealth_flow.h"
+#include "game/boss.h"
 
 #define ARENA_HALF      230.0f     /* fighting area: -230..230 E on both axes */
 #define WAVE_FIRST      3          /* punks in wave 1, one more each wave, at most WAVE_MAX */
@@ -80,6 +81,7 @@ typedef struct Game {
     RunState run;
     ProgFlow pf;                       /* B15: XP, offers, loot, shop, cyberware (run mode only) */
     SfState sf;                        /* Infiltration (stealth_flow.h) */
+    BossState boss;                    /* B21: the gang leader of the exit room (boss.h) */
     int to_title;                      /* set when the game wants the title screen; main.c clears it */
 } Game;
 

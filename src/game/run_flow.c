@@ -69,6 +69,7 @@ static void enter_room(Game *g, int to, int from) {
     Combat *c = &g->cb;
     RunState *rs = &g->run;
     pf_enter_room(g, from, to);                  /* B15: leftover items, shop stock */
+    boss_reset(&g->boss);                        /* B21: the actors of the last room are gone */
     for (int i = 0; i < c->n; i++) if (i != g->player) c->a[i].alive = 0;
     if (g->player == 0) c->n = 1;
     for (int i = 0; i < CB_MAX_PROJ; i++) c->p[i].alive = 0;
@@ -95,7 +96,11 @@ static void enter_room(Game *g, int to, int from) {
     g->wave = r->depth + 1;                      /* the log and the stats see the depth */
     rs->wave = 0;
     if (r->nwaves == 0) rs->cleared[to] = 1;
-    if (!rs->cleared[to]) spawn_wave(g);
+    if (r->type == ROOM_EXIT && !rs->cleared[to]) {   /* B21, R76: the exit is the boss's arena, no waves */
+        rs->wave = r->nwaves;
+        game_spawn(g, AI_BOSS, 0, p->y > 0 ? -0.35f * (float)r->hh : 0.35f * (float)r->hh, r->seed);
+        boss_scale(g, runmap_tier_hp_pct(r->tier));   /* R77: the boss and its adds at the exit's tier HP */
+    } else if (!rs->cleared[to]) spawn_wave(g);
     if (r->type == ROOM_SHOP) run_on_enter_shop(g, to);
 }
 
@@ -220,7 +225,7 @@ void run_update(Game *g, unsigned pressed) {
     }
     rs->cleared[rs->room] = 1;
     sfx(g, SFX_WAVE_CLEAR);
-    if (r->type == ROOM_EXIT) { end_run(g, 1); say(g, "RUN COMPLETE"); return; }
+    if (r->type == ROOM_EXIT) { end_run(g, 1); say(g, "RUN COMPLETE"); return; }   /* R76: the boss and its adds are down */
     rs->phase = RP_OPEN;
     say(g, "ROOM CLEAR");
 }

@@ -230,9 +230,9 @@ TEST(debug_spawn_any_enemy_in_front) {
     char line[48];
     game_menu_line(DBG_SPAWN, &s_g, line, sizeof(line));
     EXPECT(strstr(line, "PUNK") != 0);
-    const char *names[] = { "PUNK", "GUNSLINGER", "DRONE", "RAZOR", "SWARM" };   /* B20: the swarm is last */
-    AiKind kinds[] = { AI_STREET_PUNK, AI_GUNSLINGER, AI_DRONE, AI_RAZOR, AI_SWARM };
-    for (int k = 0; k < 5; k++) {
+    const char *names[] = { "PUNK", "GUNSLINGER", "DRONE", "RAZOR", "SWARM", "BOSS" };   /* B20 swarm, B21 boss last */
+    AiKind kinds[] = { AI_STREET_PUNK, AI_GUNSLINGER, AI_DRONE, AI_RAZOR, AI_SWARM, AI_BOSS };
+    for (int k = 0; k < 6; k++) {
         game_menu_line(DBG_SPAWN, &s_g, line, sizeof(line));
         EXPECT(strstr(line, names[k]) != 0);
         int before = game_enemies_alive(&s_g), kb = count_kind(kinds[k]);
@@ -242,7 +242,7 @@ TEST(debug_spawn_any_enemy_in_front) {
         tapb(PAD_RIGHT);
     }
     game_menu_line(DBG_SPAWN, &s_g, line, sizeof(line));
-    EXPECT(strstr(line, "SWARM") != 0);         /* stops at the last kind */
+    EXPECT(strstr(line, "BOSS") != 0);          /* stops at the last kind */
     EXPECT(s_g.dbg.open);                        /* the menu stays open */
     int drone = -1;
     for (int i = 0; i < s_g.cb.n; i++) if (s_g.cb.a[i].alive && s_g.ai.b[i].kind == AI_DRONE) drone = i;

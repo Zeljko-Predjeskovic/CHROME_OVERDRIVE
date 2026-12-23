@@ -9,9 +9,11 @@
 #define AI_MELEE_TOKENS 2          /* spec default (10); the live value is g_tune.melee_tokens */
 #define AI_THINK       10          /* new decision every 10 frames */
 
-/* AI_SWARM (B20, V65-V67): appended after AI_RAZOR so saved / tabled kinds keep their numbers */
-typedef enum { AI_NONE, AI_STREET_PUNK, AI_GUNSLINGER, AI_DRONE, AI_RAZOR, AI_SWARM } AiKind;
-#define AI_KIND_COUNT (AI_SWARM + 1)   /* size of every table indexed by AiKind */
+/* AI_SWARM (B20, V65-V67): appended after AI_RAZOR so saved / tabled kinds keep their numbers;
+ * AI_BOSS (B21, V69-V77): the gang leader, appended after AI_SWARM */
+typedef enum { AI_NONE, AI_STREET_PUNK, AI_GUNSLINGER, AI_DRONE, AI_RAZOR, AI_SWARM, AI_BOSS } AiKind;
+#define AI_KIND_COUNT (AI_BOSS + 1)   /* size of every table indexed by AiKind */
+#define AI_BOSS_STAGES 3               /* phases of the boss's decision table (V72) */
 #define AI_GUN_TOKENS 2           /* spec 10: at most 2 shoot at the same time */
 
 typedef struct {
@@ -35,6 +37,9 @@ typedef struct {
     int circle;                    /* +1 / -1: which way it circles while waiting */
     float mx, my;                  /* stick held between decisions */
     uint32_t rng;
+    /* boss (V72): its phase 0..2 (set by the game), chain ends in a heavy, own time to the next charge / barrage */
+    int stage, combo_heavy;
+    int32_t charge_cd, shoot_cd;
 } AiBrain;
 
 typedef struct {
@@ -54,5 +59,6 @@ int  ai_tokens_in_use(const Ai *ai);
 int  ai_gun_tokens_in_use(const Ai *ai);
 int  ai_razor_reading(const Ai *ai, int actor);   /* Razor's blade glows: it may parry lights (V21) */
 int  ai_od_warning(const Ai *ai, int actor);      /* cyan glitch: overdrive in under 30 frames (spec 9) */
+void ai_boss_stage(Ai *ai, int actor, int stage); /* the boss enters phase `stage` (0..AI_BOSS_STAGES-1) */
 
 #endif

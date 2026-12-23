@@ -450,8 +450,9 @@ TEST(run_cleared_room_stays_cleared) {
 
 TEST(run_room_waves_follow_each_other) {
     fresh_run(23);
-    go_to(runmap_exit(&s_g.run.map));
-    EXPECT_EQ(s_g.run.room, runmap_exit(&s_g.run.map));
+    int elite = run_find_room(&s_g, ROOM_ELITE, 0);   /* B21: the exit is the boss's arena now (R76) */
+    go_to(elite);
+    EXPECT_EQ(s_g.run.room, elite);
     const Room *r = cur();
     EXPECT_EQ(game_enemies_alive(&s_g), runmap_wave_count(&r->wave[0]));
     kill_all();
@@ -459,7 +460,7 @@ TEST(run_room_waves_follow_each_other) {
     EXPECT_EQ(s_g.run.phase, RP_FIGHT);              /* more to come: doors stay shut */
     idle(RUN_WAVE_PAUSE);
     EXPECT_EQ(game_enemies_alive(&s_g), runmap_wave_count(&r->wave[1]));
-    EXPECT_EQ(count_kind(AI_RAZOR), r->wave[1].n[AI_RAZOR]);   /* B17, R62: the Razors come in the last two waves */
+    EXPECT_EQ(count_kind(AI_RAZOR), r->wave[1].n[AI_RAZOR]);   /* B17, R61: the Razor comes with the last wave */
 }
 
 TEST(run_shop_room_is_peaceful_and_calls_the_hook) {
