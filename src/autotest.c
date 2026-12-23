@@ -42,6 +42,15 @@ static const Step k_script[] = {
     { OP_ROOM, ROOM_COMBAT, 1, 0 }, { OP_SET, S_PLAYER_TOUGH, 0, 0 }, { OP_CLEAR, 0, 0, 0 }, { OP_PLACE, 0, 30, 0 },
     { OP_SPAWN, AI_SWARM, 0, 0 }, { OP_WAIT, 20, 0, 0 }, { OP_SHOT, 0, 0, "s10_swarm" },
     { OP_WAIT, 25, 0, 0 }, { OP_SHOT, 0, 0, "s11_swarm_later" },
+    /* B21 (R93-R95): the three vendors, their rooms and screens (4248 has a clinic, 4242 the others) */
+    { OP_RUN, 4248, 0, 0 }, { OP_SET, S_PLAYER_TOUGH, 0, 0 }, { OP_ROOM, ROOM_CLINIC, 0, 0 }, { OP_PLACE, 0, -12, 0 },
+    { OP_WAIT, 40, 0, 0 }, { OP_SHOT, 0, 0, "s13_clinic" },
+    TAP(PAD_CROSS), { OP_WAIT, 4, 0, 0 }, { OP_SHOT, 0, 0, "s13b_clinic_screen" }, TAP(PAD_CIRCLE),
+    { OP_RUN, 4242, 0, 0 }, { OP_SET, S_PLAYER_TOUGH, 0, 0 }, { OP_ROOM, ROOM_WEAPONS, 0, 0 }, { OP_PLACE, 0, -12, 0 },
+    { OP_WAIT, 40, 0, 0 }, { OP_SHOT, 0, 0, "s14_weapons" },
+    TAP(PAD_CROSS), { OP_WAIT, 4, 0, 0 }, TAP(PAD_R), { OP_WAIT, 2, 0, 0 }, { OP_SHOT, 0, 0, "s14b_weapons_mods" }, TAP(PAD_CIRCLE),
+    { OP_ROOM, ROOM_BLACKMARKET, 0, 0 }, { OP_PLACE, 0, -12, 0 }, { OP_WAIT, 40, 0, 0 }, { OP_SHOT, 0, 0, "s15_blackmarket" },
+    TAP(PAD_CROSS), { OP_WAIT, 4, 0, 0 }, { OP_SHOT, 0, 0, "s15b_blackmarket_screen" }, TAP(PAD_CIRCLE),
     /* B20 Infiltration: a guard's cone in the maze, a camera's cone, the overview map (S19, S20) */
     { OP_INFIL, 777, 0, 0 }, { OP_SET, S_PLAYER_TOUGH, 0, 0 }, { OP_ST_PLACE, 0, 0, 0 }, { OP_WAIT, 30, 0, 0 },
     { OP_SHOT, 0, 0, "s07_infil_guard_cone" },

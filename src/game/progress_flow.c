@@ -1,4 +1,6 @@
-/* Progression in the run (B15, R41-R55 in docs/PROGRESSION_SPEC.md 11). Pure C, no PSP calls. */
+/* Progression in the run (B15, R41-R55 in docs/PROGRESSION_SPEC.md 11). Pure C, no PSP calls.
+ * B21: the vendor screen of the Chromeklinik, the Waffenhaendler and the Black Market (R93-R95),
+ * and the two vendor rules the combat core does not know: Schnelllader and Blutcode. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -11,6 +13,7 @@
 #define C_GREEN    0xff78ff50u    /* RGBA(80, 255, 120) */
 #define C_CYAN     0xffffe628u    /* RGBA(40, 230, 255) */
 #define C_WHITE    0xffffffffu
+#define RGBA_RED   0xff3c32ffu    /* RGBA(255, 50, 60) */
 
 static Actor *player(Game *g) { return &g->cb.a[g->player]; }
 static const Room *room_of(const Game *g) { return &g->run.map.room[g->run.room]; }
@@ -163,6 +166,23 @@ static void on_kill(Game *g, int victim, int finisher) {
     if (d.item.type != ITEM_NONE) spawn_pickup(g, PK_ITEM, 0, d.item, v->x, v->y, n++);
 }
 
+/* R91: the missing RAM of the hack that failed costs BLOOD_HP_PER_RAM HP each (the player keeps
+ * at least 1 HP); the press is buffered again, so the upload starts in the next step */
+static void blood_hack(Game *g) {
+    Actor *p = player(g);
+    if (!(g->pf.mods.flags & PMF_BLOOD_HACK) || !p->alive) return;
+    int h = p->hack_req;
+    if (h <= HACK_NONE || h >= HACK_COUNT) return;
+    int miss = g_hacks[h].ram - p->ram, cost = miss * BLOOD_HP_PER_RAM;
+    if (miss <= 0 || p->hp - cost < 1) return;
+    p->hp -= cost;
+    p->ram += miss;
+    p->buf_age[__builtin_ctz(IN_HACK)] = 1;
+    char s[20];
+    snprintf(s, sizeof(s), "-%d HP", cost);
+    float_text(g, p->x, p->y, RGBA_RED, s);
+}
+
 void pf_events(Game *g) {
     uint8_t fin[CB_MAX_ACTORS];
     memset(fin, 0, sizeof(fin));
@@ -175,6 +195,9 @@ void pf_events(Game *g) {
             break;
         case EV_DEATH:
             if (e->dst >= 0 && e->dst < CB_MAX_ACTORS) on_kill(g, e->dst, fin[e->dst]);
+            break;
+        case EV_HACK_FAIL:                               /* B21, R91: Blutcode */
+            if (e->amount == HACK_FAIL_NO_RAM) blood_hack(g);
             break;
         case EV_PERFECT_PARRY: {                         /* R2: +2 */
             int lv = g->pf.p.level;
@@ -240,13 +263,14 @@ void pf_enter_room(Game *g, int from, int to) {
         progress_shop_open(&f->p, 0);
         f->shop_room = to;
     }
+    if (runmap_is_vendor(g->run.map.room[to].type)) vendor_visit(&f->p);   /* B21: the box is back */
     f->last_room = to;
 }
 
 /* ------------------------------------------------------------------ screens */
 
 int pf_near_merchant(const Game *g) {
-    if (g->mode != GAME_MODE_RUN || room_of(g)->type != ROOM_SHOP || g->run.phase != RP_OPEN) return 0;
+    if (g->mode != GAME_MODE_RUN || !runmap_peaceful(room_of(g)->type) || g->run.phase != RP_OPEN) return 0;
     const Actor *p = &g->cb.a[g->player];
     float dx = p->x - PF_MERCHANT_X, dy = p->y - PF_MERCHANT_Y;
     return p->alive && dx * dx + dy * dy <= PF_SHOP_REACH * PF_SHOP_REACH;
@@ -309,11 +333,280 @@ static void shop_input(Game *g, unsigned pressed) {
                     r == CW_NO_CAPACITY ? "NOT ENOUGH CAPACITY" : "-");
 }
 
+/* ------------------------------------------------------------------ B21 vendors (R93-R95) */
+
+/* R87: the combat core reloads at its own pace; the Schnelllader takes the rest off the timer
+ * (pct = share of the reload saved: 40 % shorter = 1/0.6 the speed). The last fixed unit stays
+ * for combat.c, so the magazine is refilled where it always is. */
+static void speedloader(Game *g) {
+    Actor *p = player(g);
+    int pct = g->pf.mods.reload_pct;
+    if (pct <= 0 || pct >= 100 || p->reload <= FX_ONE || !p->alive) return;
+    p->reload -= p->time * pct / (100 - pct);
+    if (p->reload < 1) p->reload = 1;
+}
+
+const char *pf_vendor_npc(int t) {
+    return t == ROOM_CLINIC ? "CYBERDOC" : t == ROOM_WEAPONS ? "DEALER" : t == ROOM_BLACKMARKET ? "FIXER" : "MERCHANT";
+}
+const char *pf_vendor_title(int t) {
+    return t == ROOM_CLINIC ? "CLINIC" : t == ROOM_WEAPONS ? "WEAPONS" : t == ROOM_BLACKMARKET ? "BLACK MARKET" : "SHOP";
+}
+const char *pf_vendor_tab_name(int v, int tab) {
+    static const char *const k[3][PF_VENDOR_TABS] = { { "IMPLANTS", "CARE" }, { "WEAPONS", "MODS" }, { "DEALS", "SELL" } };
+    if (!runmap_is_vendor(v) || tab < 0 || tab >= PF_VENDOR_TABS) return "-";
+    return k[v - ROOM_CLINIC][tab];
+}
+
+int pf_vendor_rows(const Game *g, int v, int tab, VendorRow *out, int max) {
+    VendorRow r[UP_COUNT + IMP_COUNT];
+    int n = 0;
+    switch (v * 2 + tab) {
+    case ROOM_CLINIC * 2:          for (int i = 0; i < IMP_COUNT; i++) r[n++] = (VendorRow){ VR_IMPLANT, (int8_t)i }; break;
+    case ROOM_CLINIC * 2 + 1:      r[n++] = (VendorRow){ VR_HEAL, 0 }; r[n++] = (VendorRow){ VR_CAPACITY, 0 }; break;
+    case ROOM_WEAPONS * 2:         for (int i = 0; i < PW_COUNT; i++) r[n++] = (VendorRow){ VR_WEAPON, (int8_t)i }; break;
+    case ROOM_WEAPONS * 2 + 1:     for (int i = 0; i < WM_COUNT; i++) r[n++] = (VendorRow){ VR_MOD, (int8_t)i }; break;
+    case ROOM_BLACKMARKET * 2:
+        for (int i = 0; i < CU_COUNT; i++) r[n++] = (VendorRow){ VR_CURSE, (int8_t)i };
+        r[n++] = (VendorRow){ VR_BOX, 0 };
+        break;
+    case ROOM_BLACKMARKET * 2 + 1: /* R92: one row per upgrade the player has */
+        for (int i = 0; i < UP_COUNT; i++) if (g->pf.p.stacks[i]) r[n++] = (VendorRow){ VR_SELL, (int8_t)i };
+        break;
+    default: break;
+    }
+    if (n > max) n = max;
+    for (int k = 0; k < n; k++) out[k] = r[k];
+    return n;
+}
+
+const char *pf_vendor_row_name(VendorRow r) {
+    int i = r.id;
+    switch (r.kind) {
+    case VR_IMPLANT:  return i >= 0 && i < IMP_COUNT ? g_implants[i].name : "?";
+    case VR_HEAL:     return "Notfall-Patch";
+    case VR_CAPACITY: return "Kapazitaets-Ausbau";
+    case VR_WEAPON:   return item_name((ItemRef){ ITEM_WEAPON, (int8_t)i });
+    case VR_MOD:      return i >= 0 && i < WM_COUNT ? g_wmods[i].name : "?";
+    case VR_CURSE:    return i >= 0 && i < CU_COUNT ? g_curses[i].name : "?";
+    case VR_BOX:      return "Blackbox";
+    case VR_SELL:     return i >= 0 && i < UP_COUNT ? g_upgrades[i].name : "?";
+    default:          return "-";
+    }
+}
+
+const char *pf_vendor_row_desc(VendorRow r) {
+    int i = r.id;
+    switch (r.kind) {
+    case VR_IMPLANT:  return i >= 0 && i < IMP_COUNT ? g_implants[i].desc : "";
+    case VR_HEAL:     return "Volle HP. 1 CR je fehlendem HP (mindestens 10 CR).";
+    case VR_CAPACITY: return "+4 Kapazitaet fuer Cyberware. Einmal pro Run.";
+    case VR_WEAPON:
+        return i == PW_KATANA ? "Schnelle Klinge. Slot 1." : i == PW_PISTOL ? "Die Pistole. Ersetzt die Waffe in der Hand." :
+               i == PW_MELEE2 ? "Langsam, Superpanzer, Ladestufen. Slot 2 (unten wechselt)." :
+               "6 Schrot auf kurze Distanz. Ersetzt die Waffe in der Hand.";
+    case VR_MOD:      return i >= 0 && i < WM_COUNT ? g_wmods[i].desc : "";
+    case VR_CURSE:    return i >= 0 && i < CU_COUNT ? g_curses[i].desc : "";
+    case VR_BOX:      return "Zufall: Implantat, Upgrade-Chip, Waffe, Credits oder nichts. Einmal pro Besuch.";
+    case VR_SELL:     return i >= 0 && i < UP_COUNT ? g_upgrades[i].desc : "";
+    default:          return "";
+    }
+}
+
+int pf_vendor_row_price(const Game *g, VendorRow r) {
+    const Progress *p = &g->pf.p;
+    const Actor *a = &g->cb.a[g->player];
+    switch (r.kind) {
+    case VR_IMPLANT:  return vendor_tier_price(p, r.id);           /* the price of the next tier ([]) */
+    case VR_HEAL:     return vendor_heal_price(a->hp, a->hp_max);
+    case VR_CAPACITY: return p->cap_bonus ? 0 : PRICE_CAPACITY;
+    case VR_WEAPON:   return vendor_weapon_price(p, r.id);
+    case VR_MOD:      return r.id >= 0 && r.id < WM_COUNT && !((p->wmods >> r.id) & 1) ? g_wmods[r.id].price : 0;
+    case VR_CURSE:    return r.id >= 0 && r.id < CU_COUNT && !((p->curses >> r.id) & 1) ? g_curses[r.id].price : 0;
+    case VR_BOX:      return p->box_used ? 0 : PRICE_BOX;
+    case VR_SELL:     return vendor_sell_price(r.id);              /* what the fixer pays */
+    default:          return 0;
+    }
+}
+
+static int weapon_in_hand(const Actor *a, int w) {
+    int slot;
+    const WeaponDef *d = weapon_get((WeaponId)pf_weapon_of(w, &slot));
+    if (!d) return 0;
+    return d->kind == WK_GUN ? a->gun == d->gun : a->moves == d->melee;
+}
+
+/* owned / in hand / bought / installed: the row's thing is done */
+int pf_vendor_row_done(const Game *g, VendorRow r) {
+    const Progress *p = &g->pf.p;
+    switch (r.kind) {
+    case VR_IMPLANT:  return r.id >= 0 && r.id < IMP_COUNT && progress_has_implant(p, (ImplantId)r.id);
+    case VR_HEAL:     return pf_vendor_row_price(g, r) == 0;
+    case VR_CAPACITY: return p->cap_bonus != 0;
+    case VR_WEAPON:   return weapon_in_hand(&g->cb.a[g->player], r.id);
+    case VR_MOD:      return (p->wmods >> r.id) & 1;
+    case VR_CURSE:    return (p->curses >> r.id) & 1;
+    case VR_BOX:      return p->box_used;
+    default:          return 0;
+    }
+}
+
+static const char *vend_msg(VendResult r) {
+    switch (r) {
+    case VEND_NO_CREDITS: return "NOT ENOUGH CREDITS";
+    case VEND_OWNED:      return "ALREADY OWNED";
+    case VEND_MAXED:      return "MK III: MAXED";
+    case VEND_NOT_OWNED:  return "NOT OWNED";
+    case VEND_FULL_HP:    return "HP FULL";
+    case VEND_USED:       return "ONE BOX PER VISIT";
+    default:              return "-";
+    }
+}
+
+static void bought(Game *g, const char *text) {
+    g->pf.bought++;
+    pf_apply(g);
+    message(g, text);
+    sfx(g, SFX_BUY);
+}
+
+/* puts an owned weapon in hand: melee into its slot and active, guns replace the gun (R86) */
+static void equip(Game *g, int w) {
+    Actor *p = player(g);
+    int slot;
+    WeaponId id = (WeaponId)pf_weapon_of(w, &slot);
+    const WeaponDef *d = weapon_get(id);
+    if (!d) return;
+    if (d->kind == WK_MELEE && p->melee[slot] != d->melee) weapon_equip(p, id, slot);
+    if (d->kind == WK_MELEE) {
+        p->melee_slot = slot;
+        p->moves = p->melee[slot];
+    } else if (p->gun != d->gun) {
+        weapon_equip(p, id, slot);
+    }
+}
+
+static void vendor_box(Game *g) {
+    ProgFlow *f = &g->pf;
+    ItemRef got; int cr; BoxOutcome o;
+    VendResult r = vendor_open_box(&f->p, &got, &cr, &o);
+    if (r != VEND_OK) { message(g, vend_msg(r)); return; }
+    f->credits_earned += cr;
+    if (got.type == ITEM_WEAPON) {                     /* R90: into its slot; a melee one is not taken in hand */
+        int slot;
+        WeaponId id = (WeaponId)pf_weapon_of(got.id, &slot);
+        weapon_equip(player(g), id, slot);
+    }
+    if (o == BOX_NOTHING) snprintf(f->msg_buf, sizeof(f->msg_buf), "BOX: EMPTY");
+    else if (got.type != ITEM_NONE) snprintf(f->msg_buf, sizeof(f->msg_buf), "BOX: %s", item_name(got));
+    else snprintf(f->msg_buf, sizeof(f->msg_buf), "BOX: +%d CR", cr);
+    bought(g, f->msg_buf);
+}
+
+/* X on a row (and [] on an implant row at the clinic) */
+static void vendor_act(Game *g, VendorRow row, int square) {
+    ProgFlow *f = &g->pf;
+    Progress *pr = &f->p;
+    Actor *p = player(g);
+    VendResult r = VEND_BAD;
+    if (row.kind == VR_IMPLANT && square) {            /* R82: [] upgrades the implant's tier */
+        r = vendor_upgrade_tier(pr, row.id);
+        if (r == VEND_OK) bought(g, pr->imp_tier[row.id] == IMP_TIER_MAX ? "UPGRADED: MK III" : "UPGRADED: MK II");
+        else message(g, vend_msg(r));
+        return;
+    }
+    if (square) return;
+    switch (row.kind) {
+    case VR_IMPLANT: {                                  /* R81: install, swap or remove in one press */
+        ImplantId id = (ImplantId)row.id;
+        CyberSlot slot = g_implants[id].slot;
+        CwResult c = pr->installed[slot] == (int8_t)id ? progress_remove(pr, slot) : progress_swap(pr, id);
+        if (c == CW_OK) {
+            pf_apply(g);
+            message(g, pr->installed[slot] == (int8_t)id ? "INSTALLED" : "REMOVED");
+            sfx(g, SFX_MENU_OK);
+        } else {
+            message(g, c == CW_NOT_OWNED ? "NOT OWNED" : c == CW_NO_CAPACITY ? "NOT ENOUGH CAPACITY" : "-");
+        }
+        return;
+    }
+    case VR_HEAL:
+        r = vendor_heal(pr, &p->hp, p->hp_max);
+        if (r == VEND_OK) { bought(g, "PATCHED UP"); return; }
+        break;
+    case VR_CAPACITY:
+        r = vendor_buy_capacity(pr);
+        if (r == VEND_OK) { bought(g, "CAPACITY +4"); return; }
+        break;
+    case VR_WEAPON:
+        if (vendor_weapon_price(pr, row.id) == 0) {     /* owned: in hand for free */
+            if ((pr->weapons_owned >> row.id) & 1) { equip(g, row.id); message(g, "EQUIPPED"); sfx(g, SFX_MENU_OK); }
+            return;
+        }
+        r = vendor_buy_weapon(pr, row.id);
+        if (r == VEND_OK) { equip(g, row.id); bought(g, "BOUGHT"); return; }
+        break;
+    case VR_MOD:
+        r = vendor_buy_mod(pr, row.id);
+        if (r == VEND_OK) { bought(g, "MOD FITTED"); return; }
+        break;
+    case VR_CURSE:
+        r = vendor_buy_curse(pr, row.id);
+        if (r == VEND_OK) { bought(g, "DEAL"); return; }
+        break;
+    case VR_BOX:
+        vendor_box(g);
+        return;
+    case VR_SELL: {
+        int cr = vendor_sell_price(row.id);
+        r = vendor_sell_upgrade(pr, row.id);
+        if (r == VEND_OK) {
+            f->credits_earned += cr;
+            pf_apply(g);
+            snprintf(f->msg_buf, sizeof(f->msg_buf), "SOLD: +%d CR", cr);
+            message(g, f->msg_buf);
+            sfx(g, SFX_BUY);
+            return;
+        }
+        break;
+    }
+    default: return;
+    }
+    message(g, vend_msg(r));
+}
+
+static void vendor_input(Game *g, unsigned pressed) {
+    ProgFlow *f = &g->pf;
+    if (pressed & PAD_CIRCLE) { f->screen = PF_NONE; f->sel = f->top = 0; f->tab = 0; return; }
+    if (pressed & (PAD_L | PAD_R)) {
+        f->tab = wrap(f->tab + ((pressed & PAD_R) ? 1 : -1), PF_VENDOR_TABS);
+        f->sel = f->top = 0;
+        sfx(g, SFX_MENU_MOVE);
+        return;
+    }
+    VendorRow rows[UP_COUNT + IMP_COUNT];
+    int n = pf_vendor_rows(g, f->vendor, f->tab, rows, UP_COUNT + IMP_COUNT);
+    if (pressed & (PAD_UP | PAD_DOWN)) {
+        f->sel = wrap(f->sel + ((pressed & PAD_DOWN) ? 1 : -1), n);
+        if (n > 0) sfx(g, SFX_MENU_MOVE);
+    }
+    if (n > 0 && (pressed & (PAD_CROSS | PAD_SQUARE))) {
+        if (f->sel >= n) f->sel = n - 1;
+        vendor_act(g, rows[f->sel], !(pressed & PAD_CROSS));
+        n = pf_vendor_rows(g, f->vendor, f->tab, rows, UP_COUNT + IMP_COUNT);   /* a sold upgrade leaves the list */
+    }
+    if (f->sel >= n) f->sel = n > 0 ? n - 1 : 0;
+    if (f->sel < f->top) f->top = f->sel;
+    if (f->sel >= f->top + PF_VENDOR_VISIBLE) f->top = f->sel - PF_VENDOR_VISIBLE + 1;
+}
+
 int pf_update(Game *g, unsigned *pressed) {
     ProgFlow *f = &g->pf;
     if (f->msg_frames > 0 && --f->msg_frames == 0) f->msg = 0;
     if (f->screen == PF_OFFER) { offer_input(g, *pressed); return 1; }   /* the frame of the pick stays frozen too */
     if (f->screen == PF_SHOP) { shop_input(g, *pressed); return 1; }
+    if (f->screen == PF_VENDOR) { vendor_input(g, *pressed); return 1; }
+    speedloader(g);
 
     for (int k = 0; k < PF_FLOAT_MAX; k++)
         if (f->ft[k].age > 0 && ++f->ft[k].age > PF_FLOAT_FRAMES) f->ft[k].age = 0;
@@ -334,10 +627,13 @@ int pf_update(Game *g, unsigned *pressed) {
         message(g, "POOL EMPTY: +50 CR");
     }
     if ((*pressed & PAD_CROSS) && pf_near_merchant(g)) {   /* R49: X at the merchant (the frozen frame: no dash) */
-        f->screen = PF_SHOP;
+        int t = room_of(g)->type;
+        f->screen = t == ROOM_SHOP ? PF_SHOP : PF_VENDOR;   /* B21: the vendors have their own screen */
+        f->vendor = t;
         f->tab = PF_TAB_SHOP;
-        f->sel = 0;
+        f->sel = f->top = 0;
         f->shop_opened++;
+        if (t != ROOM_SHOP) sfx(g, SFX_MENU_OK);
         return 1;
     }
     return 0;

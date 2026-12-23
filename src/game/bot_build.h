@@ -25,6 +25,14 @@ struct Game;
 /* R67: the room the bot heads for: the nearest fight room not cleared yet, then (once all are
  * cleared, with credits to spend) the shop, then the exit. final_shop_done: the last shop visit is over */
 int bot_route_target(const struct Game *g, int final_shop_done);
+/* B21 (R95): the same, with a vendor only where the policy would buy something (bot_vendor_pick) */
+int bot_route_target_policy(const struct Game *g, int final_shop_done, int policy);
+/* B21 (R95): at a vendor (the room the player stands in): the row to press in tab *tab of its
+ * screen (pf_vendor_rows), *square = 1 for [] (tier up); -1 = nothing more to do, leave.
+ * Clinic: patch up when hurt, put the build's implants in, capacity when one does not fit, tiers
+ * of the best one in. Weapons: the build weapon (buy or equip), then the build's mods. Black
+ * market: the box with credits to spare; never a curse, never sells. BOT_FIRST: leaves. */
+int bot_vendor_pick(int policy, const struct Game *g, int *tab, int *square);
 /* the door of the current room on the shortest way to `target`, or -1 */
 int bot_door_towards(const struct Game *g, int target);
 

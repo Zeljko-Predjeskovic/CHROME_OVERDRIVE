@@ -56,7 +56,7 @@ TEST(decor_inside_the_arena_only_pillar_stacks_and_the_merchant) {
             int on_pillar = 0;
             for (int p = 0; p < r->npillars; p++)
                 on_pillar |= fabsf(d[k].x - r->pillar[p].x) <= RUN_PILLAR_HALF && fabsf(d[k].y - r->pillar[p].y) <= RUN_PILLAR_HALF;
-            int shop = r->type == ROOM_SHOP && fabsf(d[k].x) <= 40 && d[k].y <= -20 && d[k].y >= -60;
+            int shop = runmap_peaceful(r->type) && fabsf(d[k].x) <= 40 && d[k].y <= -20 && d[k].y >= -60;   /* B21: vendors too */
             EXPECT(on_pillar || shop);
             stacked += on_pillar;
         }
@@ -130,4 +130,41 @@ TEST(decor_lanterns_hang_never_stand_on_the_floor) {
         }
     }
     EXPECT(lanterns > 10);
+}
+
+/* B21 (R94): each vendor stands beside its own prop like the merchant; the pictures exist */
+static int prop_file(const char *name, int npc) {
+    char path[96];
+    snprintf(path, sizeof(path), npc ? "assets/fix/prop/%s_s.png" : "assets/fix/prop/%s.png", name);
+    FILE *f = fopen(path, "rb");
+    if (f) fclose(f);
+    return f != 0;
+}
+TEST(decor_vendors_stand_beside_their_props) {
+    static const struct { RoomType t; const char *npc, *prop; } k[3] = {
+        { ROOM_CLINIC, "npc_cyberdoc", "prop_cyberdoc_chair" },
+        { ROOM_WEAPONS, "npc_merchant", "prop_weapon_rack" },
+        { ROOM_BLACKMARKET, "npc_fixer", "prop_blackmarket_crate" },
+    };
+    for (int i = 0; i < 3; i++) {
+        Room r;
+        room(&r, k[i].t, 170, 150);
+        DecorItem d[DECOR_MAX];
+        int n = decor_layout(&r, d, DECOR_MAX), npc = -1, prop = -1, npcs = 0;
+        for (int j = 0; j < n; j++) {
+            if (d[j].npc) { npcs++; if (strcmp(d[j].name, k[i].npc) == 0) npc = j; }
+            if (strcmp(d[j].name, k[i].prop) == 0 && prop < 0 && fabsf(d[j].x) <= 40) prop = j;
+        }
+        EXPECT_EQ(npcs, 1);
+        EXPECT(npc >= 0 && prop >= 0);
+        if (npc >= 0 && prop >= 0) {
+            float dx = fabsf(d[npc].x - d[prop].x);
+            EXPECT(dx >= 24 && dx <= 48);
+            EXPECT(d[npc].h == 0);
+            EXPECT(fabsf(d[npc].x) <= 40 && d[npc].y <= -20 && d[npc].y >= -60);   /* where X reaches him */
+        }
+        EXPECT(prop_file(k[i].npc, 1));
+        EXPECT(prop_file(k[i].prop, 0));
+        EXPECT_EQ(count(d, n, "prop_merchant_stand"), 0);
+    }
 }

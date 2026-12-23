@@ -31,7 +31,7 @@ static void stick_toward(float dx, float dy, int *lx, int *ly) {
 /* B17, R67: every fight room (nearest first), then a last shop visit, then the exit */
 int bot_next_door(const Bot *b, const Game *g) {
     int done = b->final_shop == g->run.seed + 1u;
-    return bot_door_towards(g, bot_route_target(g, done));
+    return bot_door_towards(g, bot_route_target_policy(g, done, b->policy));
 }
 
 /* B17, R68: a build policy buys what it wants, rerolls the special slots (at most twice, with
@@ -80,10 +80,22 @@ static unsigned shop_play(Bot *b, const Game *g) {
     }
     const ImplantDef *d = &g_implants[s];
     if ((pr->implants_owned & (1u << s)) && pr->installed[d->slot] == IMP_NONE &&
-        progress_capacity_used(pr) + d->cost <= PROG_CAPACITY)
+        progress_capacity_used(pr) + d->cost <= progress_capacity(pr))
         return PAD_CROSS;
     if (s == IMP_COUNT - 1) return PAD_CIRCLE;
     return PAD_DOWN;
+}
+
+/* B21 (R95): the vendor screen: to the tab and row the build wants, X or [], then O */
+#define VEND_PRESSES_MAX 40
+static unsigned vendor_play(Bot *b, const Game *g) {
+    const ProgFlow *f = &g->pf;
+    if (b->tick & 1) return 0;
+    int tab, square, row = bot_vendor_pick(b->policy, g, &tab, &square);
+    if (row < 0 || ++b->vend_presses > VEND_PRESSES_MAX) return PAD_CIRCLE;
+    if (f->tab != tab) return PAD_R;
+    if (f->sel != row) return f->sel < row ? PAD_DOWN : PAD_UP;
+    return square ? PAD_SQUARE : PAD_CROSS;
 }
 
 /* walks to (tx, ty); goes around a pillar on a straight line first */
@@ -143,17 +155,18 @@ static unsigned run_explore(Bot *b, const Game *g, int *lx, int *ly) {
     }
     /* B17: once per visit (the stock is new on every visit, R49) */
     uint32_t shop_key = g->run.seed ^ ((uint32_t)g->run.room << 24) ^ ((uint32_t)g->run.shop_visits << 16) ^ 1u;
-    if (r->type == ROOM_SHOP && b->shop_key != shop_key) {
+    if (runmap_peaceful(r->type) && b->shop_key != shop_key) {   /* B21: the vendors the same way */
         if (pf_near_merchant(g)) {
             if (b->tick & 1) return 0;
             b->shop_key = shop_key;
             b->shop_bought = 0;
+            b->vend_presses = 0;
             return PAD_CROSS;
         }
         walk_to(g, PF_MERCHANT_X, PF_MERCHANT_Y + 16, lx, ly);
         return 0;
     }
-    if (r->type == ROOM_SHOP && bot_route_target(g, 0) == g->run.room) b->final_shop = g->run.seed + 1u;   /* R67: the last visit is over */
+    if (r->type == ROOM_SHOP && bot_route_target_policy(g, 0, b->policy) == g->run.room) b->final_shop = g->run.seed + 1u;   /* R67: the last visit is over */
     int d = bot_next_door(b, g);
     if (d < 0) return 0;
     const RoomDoor *D = &r->door[d];
@@ -206,6 +219,7 @@ unsigned bot_play(Bot *b, const Game *g, int *lx, int *ly) {
             return g->pf.sel == want ? PAD_CROSS : PAD_RIGHT;
         }
         if (g->pf.screen == PF_SHOP) return shop_play(b, g);
+        if (g->pf.screen == PF_VENDOR) return vendor_play(b, g);
         if (run_frozen(g)) return 0;
         if (p->alive && g->run.phase == RP_OPEN && game_enemies_alive(g) == 0) return run_explore(b, g, lx, ly);
     }

@@ -46,6 +46,7 @@ static inline int draw_run_wall_strips(const Room *r, WallStrip *out, int max) {
 /* the wall texture of a room: brick in the street rooms, concrete in the shop and the elite room */
 static inline const char *draw_run_wall_texture(const Room *r, int index) {
     if (r->type == ROOM_SHOP) return "tex_wall_concrete_b";
+    if (r->type == ROOM_CLINIC) return "tex_wall_facility_a";   /* B21: the clinic is clean; the other vendors are street */
     if (r->type == ROOM_ELITE || r->type == ROOM_EXIT) return "tex_wall_concrete_a";
     return (index + (int)(r->seed & 1u)) % 2 ? "tex_wall_brick_b" : "tex_wall_brick_a";
 }
