@@ -1,4 +1,4 @@
-CHROME//OVERDRIVE  -  v0.1 Alpha
+CHROME//OVERDRIVE  -  v0.2 Alpha
 ================================
 
 A cyberpunk isometric action-roguelike for the PSP: katana and mono hammer, pistol and shotgun,
@@ -26,6 +26,9 @@ CONTROLS
   Up (tap)       quickhack the locked target   Up (hold)  choose the hack, left/right
   Left           cyberware                     Square on a staggered enemy: finisher
   Start          pause (shows the controls)
+  Title screen   Up/Down: RUN or INFILTRATION
+  Infiltration   Up near a terminal/hostage/server: interact; Square from behind: takedown;
+                 Select: facility map; lock a camera (R) and hack it (Up)
 
 FILES THE GAME WRITES (next to the EBOOT)
   meta.sav  your permanent unlocks         log.txt  a session log - attach it to bug reports
@@ -34,5 +37,8 @@ LICENSE
   Code: MIT. Art, sound, name and logo: CC BY-NC 4.0. See LICENSE and LICENSE-ASSETS.
 
 CHANGES
+  v0.2 Alpha (build 20): new mode INFILTRATION (stealth: mazes, guards with vision cones,
+  hackable cameras, codes / hostage / data objectives, 3 floors, GHOST/SILENT/LOUD rating).
+  Hold Circle to fire automatically. Drones: bigger hitbox, slower, fewer; new drone swarm.
   v0.1 Alpha (build 19): first public build. Run mode with 4-6 rooms, shop, level-ups,
   cyberware, 5 enemy types, pixel-art sprites, new HUD, title screen.
