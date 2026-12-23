@@ -2,6 +2,7 @@
  * where the RAM pips sit in the frame's trough. Pure C, host-tested in tests/test_hud.c. */
 #ifndef GAME_HUD_NAMES_H
 #define GAME_HUD_NAMES_H
+#include "run/runmap.h"
 #include "combat/combat.h"
 #include "combat/status.h"
 
@@ -23,6 +24,10 @@ const char *hud_icon_melee(const Moveset *m);   /* NULL = no art for it */
 const char *hud_icon_gun(const GunDef *g);
 const char *hud_icon_hack(HackId h);
 const char *hud_icon_status(StatusId s);
+/* B21 merge: frame of minimap_icons for a room type (0 start .. 4 exit; vendors use the shop icon 2,
+ * the art has no frames for them); hud_minimap_letter: a letter drawn on top for a vendor, else 0 */
+int  hud_minimap_icon(int room_type);
+char hud_minimap_letter(int room_type);
 /* pip k of rmax inside the RAM trough: x offset from the trough's left and width, whole pixels,
  * 1 px gaps, together exactly the trough's width */
 void hud_ram_pip(int k, int rmax, int *x, int *w);

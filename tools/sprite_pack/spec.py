@@ -54,7 +54,7 @@ CELLS = {
     "fx_hack_glyphs": (32, 32), "fx_oil_splat": (32, 32), "fx_blood_splat": (32, 32),
     "prop_lantern": (16, 32), "prop_streetlamp": (16, 64), "prop_dumpster": (64, 32), "prop_vending": (32, 64),
     "prop_ramen_stall": (128, 64), "prop_pillar": (32, 64), "prop_blackmarket_crate": (64, 32),
-    "prop_merchant_stand": (64, 64), "prop_cyberdoc_chair": (64, 64),
+    "prop_merchant_stand": (64, 64), "prop_cyberdoc_chair": (64, 64), "prop_weapon_rack": (64, 64),   # B21 (PROGRESSION_SPEC R94)
     "tex_roof_edge": (64, 32), "tex_railing": (64, 32), "tex_pipe_cable": (64, 32), "tex_skyline_far": (256, 128),
     "hud_frame_top_left": (128, 64), "hud_frame_slot": (32, 32), "card_frame": (128, 128),
     "shop_frame": (256, 256), "minimap_icons": (8, 8), "font_main": (128, 64), "logo_title": (256, 64),

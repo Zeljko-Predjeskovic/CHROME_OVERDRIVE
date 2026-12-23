@@ -16,6 +16,7 @@ typedef struct {
     int policy;
     uint32_t final_shop;           /* run seed + 1 once the last shop visit before the exit is over */
     int heavy;                     /* holding a heavy to full charge */
+    int vend_presses;              /* B21: presses on this vendor screen (a stuck plan leaves) */
 } Bot;
 
 /* returns the buttons to hold this frame and sets the stick (0..255) */

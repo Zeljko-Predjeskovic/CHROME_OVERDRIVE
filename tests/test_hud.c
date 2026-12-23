@@ -44,3 +44,14 @@ TEST(hud_ram_pips_fill_the_trough_without_overlap) {
         EXPECT(end - 1 == HUD_RAM_W);             /* the last pip ends at the trough's right edge */
     }
 }
+
+/* B21 merge: vendor rooms get a real minimap frame (0-4), never the player marker (5) or a missing frame */
+TEST(minimap_icon_for_every_room_type) {
+    for (int t = 0; t < ROOM_TYPE_COUNT; t++) {
+        int f = hud_minimap_icon(t);
+        EXPECT(f >= 0 && f <= 4);
+        EXPECT_EQ(hud_minimap_letter(t) != 0, t == ROOM_CLINIC || t == ROOM_WEAPONS || t == ROOM_BLACKMARKET);
+    }
+    EXPECT_EQ(hud_minimap_icon(ROOM_EXIT), 4);
+    EXPECT_EQ(hud_minimap_icon(ROOM_CLINIC), ROOM_SHOP);
+}

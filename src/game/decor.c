@@ -53,6 +53,18 @@ int decor_layout(const Room *r, DecorItem *out, int max) {
         add(&o, "prop_merchant_stand", 0, -30, 0, 0, 0);
         add(&o, "npc_merchant", 32, -30, 0, 1, 0);
     }
+    /* B21 (R94): the vendors the same way: their prop where the stand is, the NPC beside it */
+    if (r->type == ROOM_CLINIC) {
+        add(&o, "prop_cyberdoc_chair", 0, -30, 0, 0, 0);
+        add(&o, "npc_cyberdoc", 32, -30, 0, 1, 0);
+    } else if (r->type == ROOM_WEAPONS) {
+        add(&o, "prop_weapon_rack", 0, -34, 0, 0, 0);
+        add(&o, "npc_merchant", 32, -30, 0, 1, 0);
+    } else if (r->type == ROOM_BLACKMARKET) {
+        add(&o, "prop_blackmarket_crate", 0, -30, 0, 0, 0);
+        add(&o, "prop_crate_b", -30, -38, 0, 0, 0);
+        add(&o, "npc_fixer", 32, -30, 0, 1, 0);
+    }
 
     /* the street behind the far wall (-y): props between the doors, one ramen stall at most */
     float yb = -hh - DECOR_WALL_T - DECOR_OUT_GAP;

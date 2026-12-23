@@ -99,7 +99,7 @@ Phasen nicht: Gates und Phase 5 (Polish, Veröffentlichung) bleiben.
 - [ ] Pixel-Art-Pipeline: PNG-Sprites (Aseprite o. ä.) → Konverter auf dem Mac → T4/T8-Atlas
   (Asset-Liste, Größen, Palette und Prompt-Vorlagen für ChatGPT: `docs/ASSETS.md`, A1–A14 freigegeben.)
   (Entscheidung 2026-12-22: kein vorgezogener Grafik-Test nach Phase 1b; Design und Assets beginnen erst hier.)
-- [ ] Chromeklinik (Cyberdoc), Waffenhändler, Black Market
+- [x] Chromeklinik (Cyberdoc), Waffenhändler, Black Market (B21: R76–R95, 1–2 Händler-Räume pro Run als Umweg; auf der PSP noch nicht getestet)
 - [ ] Miniboss und Boss (Gang-Anführer, 2–3 Phasen)
   - [x] Boss „JACKAL KING“ mit 3 Phasen im Ausgang (Build 21, COMBAT_SPEC 24 V69–V77, RUN_SPEC 14 R76–R80)
   - [ ] Miniboss („Enforcer“, Grafik `miniboss_*` liegt bereit), Beute und XP für den Boss (R80), Test auf der PSP, Musik im Bosskampf (anderer Agent)

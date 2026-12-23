@@ -34,9 +34,13 @@ int run_frozen(const Game *g) {
 
 /* B15: the stock is rolled in pf_enter_room; X at the merchant opens the shop screen (progress_flow.c) */
 void run_on_enter_shop(Game *g, int r) {
-    (void)r;
     g->run.shop_visits++;
-    say(g, "SHOP: X AT THE MERCHANT");
+    switch (g->run.map.room[r].type) {           /* B21 (R93): the three vendors greet the same way */
+    case ROOM_CLINIC:      say(g, "CLINIC: X AT THE CYBERDOC"); break;
+    case ROOM_WEAPONS:     say(g, "WEAPONS: X AT THE DEALER"); break;
+    case ROOM_BLACKMARKET: say(g, "BLACK MARKET: X AT THE FIXER"); break;
+    default:               say(g, "SHOP: X AT THE MERCHANT"); break;
+    }
 }
 
 /* R32: enemies of a wave stand in the half of the room away from the player */
@@ -101,7 +105,7 @@ static void enter_room(Game *g, int to, int from) {
         game_spawn(g, AI_BOSS, 0, p->y > 0 ? -0.35f * (float)r->hh : 0.35f * (float)r->hh, r->seed);
         boss_scale(g, runmap_tier_hp_pct(r->tier));   /* R77: the boss and its adds at the exit's tier HP */
     } else if (!rs->cleared[to]) spawn_wave(g);
-    if (r->type == ROOM_SHOP) run_on_enter_shop(g, to);
+    if (runmap_peaceful(r->type)) run_on_enter_shop(g, to);   /* B21: and the vendors */
 }
 
 void run_start(Game *g, uint32_t seed) {

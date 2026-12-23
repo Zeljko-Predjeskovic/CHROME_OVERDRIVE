@@ -204,9 +204,11 @@ int hud_art_minimap(const Game *g) {
         int here = i == g->run.room;
         uint32_t c = here ? C_WHITE : g->run.cleared[i] ? RGBA(150, 225, 255, 255)
                    : g->run.visited[i] ? RGBA(205, 205, 220, 255) : RGBA(110, 110, 140, 255);
-        int type = m->room[i].type < ROOM_TYPE_COUNT ? m->room[i].type : ROOM_COMBAT;
+        int type = m->room[i].type;
         if (here) gfx_frame(x - 6, y - 6, 12, 12, 1, (g->frame / 20) % 2 ? C_WHITE : C_RIM);
-        draw_ui("minimap_icons", type, x - 4, y - 4, c);
+        draw_ui("minimap_icons", hud_minimap_icon(type), x - 4, y - 4, c);   /* B21 merge: vendors */
+        char vl[2] = { hud_minimap_letter(type), 0 };
+        if (vl[0]) gfx_text(x + 3, y - 2, vl, C_WHITE, 1);
         if (here) draw_ui("minimap_icons", 5, x + 3, y - 9, C_WHITE);   /* the player marker */
     }
     return 1;

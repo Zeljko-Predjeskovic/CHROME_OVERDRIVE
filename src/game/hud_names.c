@@ -45,3 +45,13 @@ void hud_ram_pip(int k, int rmax, int *x, int *w) {
     *x = a;
     *w = b - a - 1;
 }
+
+int hud_minimap_icon(int t) {
+    if (t >= ROOM_START && t <= ROOM_EXIT) return t;
+    if (t == ROOM_CLINIC || t == ROOM_WEAPONS || t == ROOM_BLACKMARKET) return ROOM_SHOP;
+    return ROOM_COMBAT;
+}
+
+char hud_minimap_letter(int t) {
+    return t == ROOM_CLINIC ? '+' : t == ROOM_WEAPONS ? 'W' : t == ROOM_BLACKMARKET ? '?' : 0;
+}

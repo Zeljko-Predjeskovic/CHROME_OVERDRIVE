@@ -26,27 +26,29 @@ static int reach(const RunMap *m, int from, uint8_t *seen) {
     return n;
 }
 
-/* simple paths start -> exit that always go one room deeper */
+/* simple paths start -> exit that always go one room deeper (B21: over the core, the vendor rooms
+ * of R76 add their own routes and have tests in test_vendor_map.c) */
 static int routes(const RunMap *m, int r) {
     if (r == runmap_exit(m)) return 1;
     int n = 0;
     for (int d = 0; d < m->room[r].ndoors; d++) {
         int t = m->room[r].door[d].to;
-        if (m->room[t].depth > m->room[r].depth) n += routes(m, t);
+        if (m->room[t].depth > m->room[r].depth && !runmap_is_vendor(m->room[t].type)) n += routes(m, t);
     }
     return n;
 }
 
 TEST(runmap_has_4_to_6_rooms_and_every_count_occurs) {
     RunMap m;
-    int seen[RUN_ROOMS_MAX + 1] = { 0 }, bad = 0;
+    int seen[RUN_CORE_MAX + 1] = { 0 }, bad = 0;
     for (uint32_t s = 0; s < SEEDS; s++) {
         runmap_generate(&m, s * 7919u + 1u);
-        if (m.nrooms < RUN_ROOMS_MIN || m.nrooms > RUN_ROOMS_MAX) bad++;
-        else seen[m.nrooms]++;
+        int core = m.nrooms - runmap_vendor_count(&m);   /* B21: the vendor rooms come on top (R76) */
+        if (core < RUN_ROOMS_MIN || core > RUN_CORE_MAX || m.nrooms > RUN_ROOMS_MAX) bad++;
+        else seen[core]++;
     }
     EXPECT_EQ(bad, 0);
-    for (int n = RUN_ROOMS_MIN; n <= RUN_ROOMS_MAX; n++) EXPECT(seen[n] > SEEDS / 6);
+    for (int n = RUN_ROOMS_MIN; n <= RUN_CORE_MAX; n++) EXPECT(seen[n] > SEEDS / 6);
 }
 
 TEST(runmap_is_connected_and_the_exit_is_reachable) {
@@ -73,7 +75,7 @@ TEST(runmap_room_types_one_start_shop_elite_exit) {
         for (int r = 0; r < m.nrooms; r++) cnt[m.room[r].type]++;
         if (cnt[ROOM_START] != 1 || cnt[ROOM_SHOP] != 1 || cnt[ROOM_ELITE] != 1 || cnt[ROOM_EXIT] != 1) bad++;
         if (m.room[0].type != ROOM_START || m.room[runmap_exit(&m)].type != ROOM_EXIT) bad++;
-        if (cnt[ROOM_COMBAT] != m.nrooms - 4) bad++;
+        if (cnt[ROOM_COMBAT] != m.nrooms - 4 - runmap_vendor_count(&m)) bad++;   /* B21: vendors on top */
         combat_seen += cnt[ROOM_COMBAT];
         for (int r = 1; r < runmap_exit(&m); r++)   /* depth: start 0 < middle < exit */
             if (m.room[r].depth < 1 || m.room[r].depth >= m.room[runmap_exit(&m)].depth) bad++;
@@ -145,7 +147,7 @@ TEST(runmap_pillars_stay_inside_and_off_the_entry_spots) {
                 if (abs(P->x) > R->hw - RUN_PILLAR_HALF - 20) bad++;
                 if (abs(P->y) > R->hh - RUN_ENTRY_IN - RUN_PILLAR_HALF - 20) bad++;   /* doors and entry free */
             }
-            if (R->type == ROOM_SHOP && R->npillars) bad++;
+            if (runmap_peaceful(R->type) && R->npillars) bad++;   /* B21: shop and vendors */
         }
     }
     EXPECT_EQ(bad, 0);
@@ -178,7 +180,7 @@ TEST(runmap_waves_spend_the_budget_with_kinds_by_depth) {
         for (int r = 0; r < m.nrooms; r++) {
             const Room *R = &m.room[r];
             if (runmap_room_cost(R) != runmap_room_budget(R)) bad++;
-            if ((R->type == ROOM_SHOP) != (R->nwaves == 0)) bad++;
+            if (runmap_peaceful(R->type) != (R->nwaves == 0)) bad++;   /* B21: shop and vendors */
             int razors = 0;
             for (int w = 0; w < R->nwaves; w++) {
                 const RoomWave *W = &R->wave[w];

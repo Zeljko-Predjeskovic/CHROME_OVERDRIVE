@@ -144,24 +144,37 @@ void progress_mods(const Progress *p, PlayerMods *m) {
     if (st[UP_BULLET_REFLECT]) m->flags |= PMF_BULLET_REFLECT;
     if (st[UP_HEAVY_WAVE]) m->flags |= PMF_HEAVY_WAVE;
 
+    /* B21 (R82): the clinic's tier t (Mk I = 0 .. Mk III = 2) strengthens the installed implant */
     for (int s = 0; s < SLOT_COUNT; s++) {
-        switch (p->installed[s]) {
-        case IMP_WEAKSPOT_OPTIK: m->crit_pct_bonus += 10; m->flags |= PMF_WEAKSPOTS; break;
-        case IMP_DATA_OPTIK:     m->ram_max_bonus += 4; m->ram_regen_mul = PM_ONE * 3 / 2; break;
-        case IMP_SCYTHE_ARMS:    poise += 15; m->flags |= PMF_ARM_BLADE; break;
-        case IMP_SUBDERMAL:      m->armor_bonus += 20; m->max_hp_bonus += 10; move -= 5; break;
-        case IMP_OD_PHANTOM:     m->od_world_factor = PM_ONE * 15 / 100; drain += 25; break;
-        case IMP_REFLEX_TUNER:   m->parry_window_bonus += 1; break;
+        int id = p->installed[s], t = id >= 0 && id < IMP_COUNT ? p->imp_tier[id] : 0;
+        if (t > IMP_TIER_MAX) t = IMP_TIER_MAX;
+        switch (id) {
+        case IMP_WEAKSPOT_OPTIK: m->crit_pct_bonus += 10 + 5 * t; m->flags |= PMF_WEAKSPOTS; break;
+        case IMP_DATA_OPTIK:     m->ram_max_bonus += 4 + 2 * t; m->ram_regen_mul = PM_ONE * (150 + 25 * t) / 100; break;
+        case IMP_SCYTHE_ARMS:    poise += 15 + 10 * t; m->flags |= PMF_ARM_BLADE; break;
+        case IMP_SUBDERMAL:      m->armor_bonus += 20 + 10 * t; m->max_hp_bonus += 10 + 5 * t; move -= 5; break;
+        case IMP_OD_PHANTOM:     m->od_world_factor = PM_ONE * (15 - 3 * t) / 100; drain += 25 - 10 * t; break;
+        case IMP_REFLEX_TUNER:   m->parry_window_bonus += t ? 2 : 1; m->crit_pct_bonus += t == 2 ? 5 : 0; break;
         default: break;
         }
     }
+    /* B21 weapon mods (R87) and curses (R89) */
+    uint8_t wm = p->wmods, cu = p->curses;
+    if (wm & (1u << WM_EDGE)) dmg += 10;
+    if (wm & (1u << WM_IMPACT)) poise += 20;
+    if (wm & (1u << WM_DRUM)) m->pistol_mag_bonus += 4;
+    if (wm & (1u << WM_SPEEDLOADER)) m->reload_pct = 40;
+    if (wm & (1u << WM_HOLLOW)) m->crit_pct_bonus += 10;
+    if (cu & (1u << CU_BERSERK)) { dmg += 30; m->max_hp_bonus -= 20; }
+    if (cu & (1u << CU_ADRENALINE)) { move += 15; m->dash_charge_bonus += 1; drain += 30; }
+    if (cu & (1u << CU_BLOODCODE)) m->flags |= PMF_BLOOD_HACK;
     m->damage_mul    = clamp32(pct_mul(dmg), PM_ONE, PM_DAMAGE_MAX);
     m->poise_dmg_mul = clamp32(pct_mul(poise), PM_ONE, PM_POISE_MAX);
     m->move_mul      = clamp32(pct_mul(move), PM_MOVE_MIN, PM_MOVE_MAX);
     m->od_drain_mul  = clamp32(pct_mul(drain), PM_DRAIN_MIN, 2 * PM_ONE);
     m->od_gain_mul   = pct_mul(gain);
     m->crit_pct_bonus = clampi(m->crit_pct_bonus, 0, PM_CRIT_MAX);
-    m->max_hp_bonus = clampi(m->max_hp_bonus, 0, PM_MAX_HP_MAX);
+    m->max_hp_bonus = clampi(m->max_hp_bonus, PM_MAX_HP_MIN, PM_MAX_HP_MAX);
     m->parry_window_bonus = clampi(m->parry_window_bonus, 0, PM_PARRY_WIN_MAX);
 }
 
@@ -169,7 +182,8 @@ void progress_mods(const Progress *p, PlayerMods *m) {
  *  0 version | 1 level | 2 xp u32 | 6 credits u32 | 10 pending | 11 stacks[12] | 23 offer_n |
  * 24 offer[3] | 27 implants_owned | 28 installed[3] | 31 weapons_owned | 32 rng_offer | 36 rng_loot |
  * 40 rng_shop | 44 shop items (type,id)x4 | 52 prices u16 x4 | 60 sold bits | 61 rerolls | 62 area |
- * 63 open */
+ * 63 open | B21 (version 2): 64 imp_tier[6] | 70 cap_bonus | 71 wmods | 72 curses | 73 box_used |
+ * 74..79 zero */
 static void put32(uint8_t *b, uint32_t v) { b[0] = (uint8_t)v; b[1] = (uint8_t)(v >> 8); b[2] = (uint8_t)(v >> 16); b[3] = (uint8_t)(v >> 24); }
 static uint32_t get32(const uint8_t *b) { return b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24; }
 
@@ -200,6 +214,11 @@ int progress_serialize(const Progress *p, uint8_t *b, int cap) {
     b[61] = p->shop.rerolls;
     b[62] = p->shop.area;
     b[63] = p->shop.open;
+    memcpy(b + 64, p->imp_tier, IMP_COUNT);
+    b[70] = p->cap_bonus;
+    b[71] = p->wmods;
+    b[72] = p->curses;
+    b[73] = p->box_used;
     return PROG_SAVE_SIZE;
 }
 
@@ -241,6 +260,16 @@ int progress_deserialize(Progress *out, const uint8_t *b, int len) {
     }
     p.implants_owned = b[27];
     if (p.implants_owned >> IMP_COUNT) return 0;
+    for (int i = 0; i < IMP_COUNT; i++) {          /* B21: tiers only on owned implants */
+        p.imp_tier[i] = b[64 + i];
+        if (p.imp_tier[i] > IMP_TIER_MAX || (p.imp_tier[i] && !(p.implants_owned & (1u << i)))) return 0;
+    }
+    p.cap_bonus = b[70];
+    p.wmods = b[71];
+    p.curses = b[72];
+    p.box_used = b[73];
+    if ((p.cap_bonus && p.cap_bonus != CLINIC_CAP_BONUS) || (p.wmods >> WM_COUNT) || (p.curses >> CU_COUNT) || p.box_used > 1) return 0;
+    for (int k = 74; k < PROG_SAVE_SIZE; k++) if (b[k]) return 0;
     int used = 0;
     for (int s = 0; s < SLOT_COUNT; s++) {
         p.installed[s] = (int8_t)b[28 + s];
@@ -250,7 +279,7 @@ int progress_deserialize(Progress *out, const uint8_t *b, int len) {
         if (!(p.implants_owned & (1u << id))) return 0;
         used += g_implants[id].cost;
     }
-    if (used > PROG_CAPACITY) return 0;
+    if (used > progress_capacity(&p)) return 0;
     p.weapons_owned = b[31];
     if (p.weapons_owned >> PW_COUNT) return 0;
     p.rng_offer = get32(b + 32);

@@ -23,7 +23,7 @@ CwResult progress_install(Progress *p, ImplantId id) {
     if (!(p->implants_owned & (1u << id))) return CW_NOT_OWNED;
     CyberSlot s = g_implants[id].slot;
     if (p->installed[s] != IMP_NONE) return CW_SLOT_TAKEN;   /* remove first: no silent swap */
-    if (progress_capacity_used(p) + g_implants[id].cost > PROG_CAPACITY) return CW_NO_CAPACITY;
+    if (progress_capacity_used(p) + g_implants[id].cost > progress_capacity(p)) return CW_NO_CAPACITY;   /* B21: + clinic */
     p->installed[s] = (int8_t)id;
     return CW_OK;
 }

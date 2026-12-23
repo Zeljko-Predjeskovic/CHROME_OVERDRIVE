@@ -1,7 +1,8 @@
 /* B15: code-drawn graybox UI of the run progression. Only reads the Game state.
  * B20: the level-up cards, the shop and the level strip use the ui art of chrome.pak (card_frame,
  * shop_frame, hud_frame_bottom_right, the upgrade / implant / item icons); the graybox stays the
- * fallback when a picture is missing. */
+ * fallback when a picture is missing.
+ * B21: the vendor screen (Chromeklinik, Waffenhaendler, Black Market) in the same frame. */
 #include <stdio.h>
 #include <string.h>
 #include "gfx.h"
@@ -311,16 +312,146 @@ static void shop_screen(const Game *g) {
     if (f->msg) gfx_text_c(SCR_W / 2, y + h - 28, f->msg, C_YELLOW, 1);
 }
 
+/* ------------------------------------------------------------------ B21 vendors (R93-R95) */
+
+/* the icon of a vendor row: the cards' and the shop's own icons, reused */
+static const char *vendor_icon(VendorRow r) {
+    static const int k_mod[WM_COUNT] = { UP_SHARP_EDGE, UP_POISE_BREAKER, UP_EXT_MAG, UP_FINISHER_RAM, -1 };
+    static const int k_curse[CU_COUNT] = { UP_KILL_EXTEND, UP_EXTRA_DASH, UP_PARRY_HEAL };
+    switch (r.kind) {
+    case VR_IMPLANT:  return hud_implant_icon(r.id);
+    case VR_HEAL:     return "icon_pickup_hp";
+    case VR_CAPACITY: return "icon_pickup_item";
+    case VR_WEAPON:   return hud_item_icon((ItemRef){ ITEM_WEAPON, r.id });
+    case VR_MOD:      return r.id == WM_HOLLOW ? hud_implant_icon(IMP_WEAKSPOT_OPTIK) :
+                             r.id >= 0 && r.id < WM_COUNT ? hud_upgrade_icon(k_mod[r.id]) : 0;
+    case VR_CURSE:    return r.id >= 0 && r.id < CU_COUNT ? hud_upgrade_icon(k_curse[r.id]) : 0;
+    case VR_BOX:      return "icon_pickup_item";
+    case VR_SELL:     return hud_upgrade_icon(r.id);
+    default:          return 0;
+    }
+}
+
+static const char *const k_tier_name[IMP_TIER_MAX + 1] = { "MK I", "MK II", "MK III" };
+
+/* the small line under a row's name (left) and its state or price (right, s) */
+static void vendor_row_text(const Game *g, VendorRow r, char *sub, int nsub, char *s, int ns, uint32_t *sc) {
+    const Progress *p = &g->pf.p;
+    int price = pf_vendor_row_price(g, r), done = pf_vendor_row_done(g, r);
+    sub[0] = 0;
+    *sc = C_YELLOW;
+    snprintf(s, (size_t)ns, "%d CR", price);
+    switch (r.kind) {
+    case VR_IMPLANT: {
+        int owned = (p->implants_owned >> r.id) & 1;
+        snprintf(sub, (size_t)nsub, "%s %s", k_slot_name[g_implants[r.id].slot], owned ? k_tier_name[p->imp_tier[r.id]] : "-");
+        if (!owned) { snprintf(s, (size_t)ns, "NOT OWNED"); *sc = C_DARK; }
+        else if (!price) { snprintf(s, (size_t)ns, done ? "IN / MAX" : "MAX"); *sc = C_CYAN; }
+        else snprintf(s, (size_t)ns, "MK+ %d CR", price);
+        break;
+    }
+    case VR_WEAPON:
+        snprintf(sub, (size_t)nsub, "%s", r.id == PW_KATANA || r.id == PW_MELEE2 ? "MELEE" : "GUN");
+        if (done) { snprintf(s, (size_t)ns, "IN HAND"); *sc = C_CYAN; }
+        else if (!price) { snprintf(s, (size_t)ns, "EQUIP"); *sc = C_WHITE; }
+        break;
+    case VR_SELL:
+        snprintf(sub, (size_t)nsub, "%s  x%d", k_rarity_name[g_upgrades[r.id].rarity], p->stacks[r.id]);
+        snprintf(s, (size_t)ns, "+%d CR", price);
+        *sc = C_GREEN;
+        break;
+    case VR_HEAL:
+        snprintf(sub, (size_t)nsub, "HP %d/%d", g->cb.a[g->player].hp, g->cb.a[g->player].hp_max);
+        if (!price) { snprintf(s, (size_t)ns, "HP FULL"); *sc = C_DARK; }
+        break;
+    case VR_CAPACITY:
+        snprintf(sub, (size_t)nsub, "%d/%d", progress_capacity_used(p), progress_capacity(p));
+        if (done) { snprintf(s, (size_t)ns, "DONE"); *sc = C_CYAN; }
+        break;
+    case VR_MOD: case VR_CURSE: case VR_BOX:
+        snprintf(sub, (size_t)nsub, "%s", r.kind == VR_MOD ? "MOD" : r.kind == VR_CURSE ? "RISKY" : "MYSTERY");
+        if (done) { snprintf(s, (size_t)ns, r.kind == VR_BOX ? "OPENED" : "OWNED"); *sc = C_CYAN; }
+        break;
+    default: break;
+    }
+}
+
+static const char *vendor_footer(int v, int tab) {
+    if (v == ROOM_CLINIC) return tab ? "X BUY   O LEAVE" : "X IN/OUT  [] MK UP  O LEAVE";
+    if (v == ROOM_WEAPONS) return tab ? "X BUY   O LEAVE" : "X BUY / EQUIP   O LEAVE";
+    return tab ? "X SELL   O LEAVE" : "X BUY   O LEAVE";
+}
+
+/* shop_frame geometry for both looks: the art frame, or panels where the art is missing */
+static void vendor_screen(const Game *g) {
+    const ProgFlow *f = &g->pf;
+    const Progress *p = &f->p;
+    int art = draw_ui_has("shop_frame") && draw_ui_has("font_main");
+    char s[64], sub[40];
+    const float x = hud_shop_x(), y = HUD_SHOP_Y;
+    const float lx = x + HUD_SHOP_LIST_X, ly = y + HUD_SHOP_LIST_Y, lw = HUD_SHOP_LIST_W;
+    const float dx = x + HUD_SHOP_DETAIL_X + 4, dy = y + HUD_SHOP_ICON_Y + HUD_SHOP_ICON_H + 8;
+    gfx_rect(0, 0, SCR_W, SCR_H, RGBA(0, 0, 10, 140));
+    if (art) {
+        draw_ui("shop_frame", 0, x, y, C_WHITE);
+    } else {
+        gfx_rect(x, y, HUD_SHOP_SIZE, HUD_SHOP_SIZE - 8, C_PANEL);
+        gfx_frame(x, y, HUD_SHOP_SIZE, HUD_SHOP_SIZE - 8, 1, C_YELLOW);
+        gfx_frame(lx, ly, lw, HUD_SHOP_LIST_H, 1, C_DARK);
+        gfx_frame(x + HUD_SHOP_ICON_X, y + HUD_SHOP_ICON_Y, HUD_SHOP_ICON_W, HUD_SHOP_ICON_H, 1, C_DARK);
+    }
+    float tx = x + HUD_SHOP_TITLE_X;
+    for (int t = 0; t < PF_VENDOR_TABS; t++) {
+        const char *name = pf_vendor_tab_name(f->vendor, t);
+        float tw = (float)gfx_text_w(name, 1) + 8;
+        if (t == f->tab) gfx_rect(tx, y + HUD_SHOP_TITLE_Y, tw, HUD_SHOP_TITLE_H, col_a(C_YELLOW, 60));
+        gfx_text(tx + 4, y + HUD_SHOP_TITLE_Y + 4, name, t == f->tab ? C_WHITE : C_DIM, 1);
+        tx += tw + 4;
+    }
+    snprintf(s, sizeof(s), "%d CR", p->credits);
+    gfx_text(x + 190 - (float)gfx_text_w(s, 1), y + HUD_SHOP_TITLE_Y + 4, s, C_YELLOW, 1);
+
+    VendorRow rows[UP_COUNT + IMP_COUNT];
+    int n = pf_vendor_rows(g, f->vendor, f->tab, rows, UP_COUNT + IMP_COUNT);
+    if (n == 0) gfx_text(lx + 6, ly + 4, "NOTHING TO SELL", C_DARK, 1);
+    for (int i = f->top; i < n && i < f->top + PF_VENDOR_VISIBLE; i++) {
+        float ry = ly + 2 + (float)((i - f->top) * HUD_SHOP_ROW_H);
+        int price = pf_vendor_row_price(g, rows[i]), done = pf_vendor_row_done(g, rows[i]);
+        uint32_t sc;
+        if (i == f->sel) gfx_rect(lx + 3, ry - 1, lw - 6, HUD_SHOP_ROW_H - 1, col_a(C_PINK, 60));
+        uint32_t c = done ? C_CYAN : rows[i].kind == VR_SELL || price == 0 || p->credits >= price ? C_WHITE : C_DIM;
+        gfx_text(lx + 6, ry + 1, pf_vendor_row_name(rows[i]), c, 1);
+        vendor_row_text(g, rows[i], sub, sizeof(sub), s, sizeof(s), &sc);
+        gfx_text(lx + 6, ry + 10, sub, C_DARK, 1);
+        gfx_text(lx + lw - 6 - (float)gfx_text_w(s, 1), ry + 10, s, sc, 1);
+    }
+    if (f->top > 0) gfx_text(lx + lw - 10, ly - 8, "^", C_PINK, 1);
+    if (f->top + PF_VENDOR_VISIBLE < n) gfx_text(lx + lw - 10, ly + 2 + PF_VENDOR_VISIBLE * HUD_SHOP_ROW_H, "v", C_PINK, 1);
+    if (n > 0) {
+        VendorRow r = rows[f->sel < n ? f->sel : n - 1];
+        const char *icon = vendor_icon(r);
+        if (icon) detail_icon(icon, x, y);
+        gfx_text(dx, dy, pf_vendor_title(f->vendor), C_PINK, 1);
+        wrapped_n(dx, dy + 12, pf_vendor_row_desc(r), (HUD_SHOP_DETAIL_W - 8) / 6, C_DIM, 8);
+    }
+    const char *foot = vendor_footer(f->vendor, f->tab);
+    gfx_text_c(x + HUD_SHOP_FOOTER_X + HUD_SHOP_FOOTER_W / 2, y + HUD_SHOP_FOOTER_Y + 5, foot, C_PINK, 1);
+    if (f->msg) gfx_text_c(lx + lw / 2, ly + HUD_SHOP_LIST_H - 12, f->msg, C_YELLOW, 1);
+}
+
 void ui_progress_hud(const Game *g) {
     if (g->mode != GAME_MODE_RUN) return;
     floats(g);
     if (pf_near_merchant(g) && g->pf.screen == PF_NONE) {
         float sx, sy;
         gfx_project(PF_MERCHANT_X, PF_MERCHANT_Y, 40, &sx, &sy);
-        gfx_text_c(sx, sy + 10, "X: SHOP", C_WHITE, 1);
+        char s[32];
+        snprintf(s, sizeof(s), "X: %s", pf_vendor_title(g->run.map.room[g->run.room].type));   /* B21 */
+        gfx_text_c(sx, sy + 10, s, C_WHITE, 1);
     }
     strip(g);
     if (g->pf.screen == PF_NONE && g->pf.msg) gfx_text_c(SCR_W / 2, SCR_H - 46, g->pf.msg, C_YELLOW, 1);
     if (g->pf.screen == PF_OFFER) offer_screen(g);
     if (g->pf.screen == PF_SHOP) shop_screen(g);
+    if (g->pf.screen == PF_VENDOR) vendor_screen(g);
 }

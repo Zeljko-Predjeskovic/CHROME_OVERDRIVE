@@ -118,19 +118,23 @@ void draw_run_world(const Game *g) {
     /* B19 (A26): room props and the merchant as sprites; the graybox stays where art is missing.
      * decor_layout lists the pillar stacks first (4 per pillar, in pillar order), then the shop. */
     DecorItem d[DECOR_MAX];
-    int n = decor_layout(r, d, DECOR_MAX), stand = 0, merchant = 0;
+    int n = decor_layout(r, d, DECOR_MAX), stand = 0, merchant = 0;   /* stand: the vendor's prop (B21) */
     int dressed[RUN_PILLARS_MAX] = { 0 };
     for (int k = 0; k < n; k++) {
         int ok = draw_sprites_prop(d[k].name, d[k].npc, d[k].anim, d[k].x, d[k].y, d[k].h, g->frame);
         if (k < 4 * r->npillars) dressed[k / 4] += ok;
         if (ok && d[k].npc) merchant = 1;
-        if (ok && strcmp(d[k].name, "prop_merchant_stand") == 0) stand = 1;
+        if (ok && (strcmp(d[k].name, "prop_merchant_stand") == 0 || strcmp(d[k].name, "prop_cyberdoc_chair") == 0 ||
+                   strcmp(d[k].name, "prop_weapon_rack") == 0 || strcmp(d[k].name, "prop_blackmarket_crate") == 0)) stand = 1;
     }
     for (int k = 0; k < r->npillars; k++)
         if (dressed[k] < 4) gfx3d_box(r->pillar[k].x, r->pillar[k].y, 0, 2 * RUN_PILLAR_HALF, 2 * RUN_PILLAR_HALF, 34, C_PILLAR);
-    if (r->type == ROOM_SHOP) {   /* merchant placeholder: a booth and a yellow figure */
-        if (!stand) gfx3d_box(0, -30, 0, 50, 14, 10, RGBA(90, 70, 40, 255));
-        if (!merchant) gfx3d_box(0, -44, 0, 12, 12, 26, C_YELLOW);
+    if (runmap_peaceful(r->type)) {   /* merchant placeholder: a booth and a figure (B21: per vendor) */
+        static const uint32_t k_booth[3] = { RGBA(60, 90, 140, 255), RGBA(70, 72, 108, 255), RGBA(40, 70, 50, 255) };
+        static const uint32_t k_npc[3] = { RGBA(80, 160, 255, 255), RGBA(255, 220, 60, 255), RGBA(190, 80, 255, 255) };
+        int v = runmap_is_vendor(r->type) ? r->type - ROOM_CLINIC : -1;
+        if (!stand) gfx3d_box(0, -30, 0, 50, 14, v == 1 ? 30 : 10, v >= 0 ? k_booth[v] : RGBA(90, 70, 40, 255));
+        if (!merchant) gfx3d_box(32, -30, 0, 12, 12, 26, v >= 0 ? k_npc[v] : C_YELLOW);
     }
 }
 
@@ -156,7 +160,7 @@ static void draw_minimap(const Game *g) {
             node_pos(m, t, x0, y0, &bx, &by);
             gfx_line(ax, ay, bx, by, 1, RGBA(120, 120, 160, 200));
         }
-    static const char k_letter[ROOM_TYPE_COUNT] = { 'S', 'F', '$', 'E', 'X' };
+    static const char k_letter[ROOM_TYPE_COUNT] = { 'S', 'F', '$', 'E', 'X', '+', 'W', '?' };   /* B21: vendors */
     for (int i = 0; i < m->nrooms; i++) {
         float x, y;
         node_pos(m, i, x0, y0, &x, &y);
@@ -184,10 +188,10 @@ void draw_run_hud(const Game *g) {
     }
     if (rs->phase == RP_OPEN) gfx_text_c(SCR_W / 2, 8, "DOORS OPEN", C_OPEN, 1);
     draw_minimap(g);
-    if (r->type == ROOM_SHOP && rs->phase != RP_FADE_OUT) {
+    if (runmap_peaceful(r->type) && rs->phase != RP_FADE_OUT) {   /* B21: CYBERDOC, DEALER, FIXER */
         float sx, sy;
         gfx_project(0, -44, 40, &sx, &sy);
-        gfx_text_c(sx, sy, "MERCHANT", C_YELLOW, 1);
+        gfx_text_c(sx, sy, pf_vendor_npc(r->type), C_YELLOW, 1);
     }
 
     int fade = 0;
