@@ -32,9 +32,7 @@ static int pick_stealth(const Game *g) {
 }
 
 int music_pick(const Game *g) {
-    /* HUB HOOK (B21 merge): the hub work package adds its mode; then
-     *     if (g->mode == GAME_MODE_HUB) return MUS_HUB;
-     * goes here, before the other modes. */
+    if (g->mode == GAME_MODE_HUB) return MUS_HUB;   /* B21 merge: the hideout */
     switch (g->mode) {
     case GAME_MODE_RUN:     return pick_run(g);
     case GAME_MODE_STEALTH: return pick_stealth(g);

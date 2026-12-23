@@ -486,12 +486,12 @@ TEST(infil_three_floors_then_the_report_then_the_title) {
     }
     EXPECT(s_g.sf.won);
     EXPECT_EQ(s_g.sf.credits, credits);
-    EXPECT(!s_g.to_title);
+    EXPECT_EQ(s_g.mode, GAME_MODE_STEALTH);
     tap(PAD_CROSS);
-    EXPECT(s_g.to_title);
+    EXPECT_EQ(s_g.mode, GAME_MODE_HUB);              /* B21 (H21): the report leads to the hideout */
 }
 
-TEST(infil_death_shows_the_report_then_the_title) {
+TEST(infil_death_shows_the_report_then_the_hub) {
     start(55);
     pl()->hp = 0; pl()->alive = 0;
     idle(1);
@@ -501,7 +501,7 @@ TEST(infil_death_shows_the_report_then_the_title) {
     EXPECT(!s_g.sf.won);
     idle(SF_SCREEN_MIN);
     tap(PAD_CROSS);
-    EXPECT(s_g.to_title);
+    EXPECT_EQ(s_g.mode, GAME_MODE_HUB);
 }
 
 TEST(infil_lost_floor_ends_the_mission) {

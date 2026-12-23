@@ -251,16 +251,16 @@ TEST(meta_other_version_or_magic_is_rejected_even_with_a_good_checksum) {
     uint8_t buf[META_BYTES];
     meta_serialize(&a, buf, sizeof(buf));
     EXPECT(buf[0] == 'C' && buf[4] == META_VERSION && buf[8] == 77);
-    uint32_t h = fnv(buf, 28);                         /* the checksum is FNV-1a of bytes 0..27 */
-    EXPECT(buf[28] == (uint8_t)h && buf[31] == (uint8_t)(h >> 24));
+    uint32_t h = fnv(buf, 60);                         /* B21 (v2): the checksum is FNV-1a of bytes 0..59 */
+    EXPECT(buf[60] == (uint8_t)h && buf[63] == (uint8_t)(h >> 24));
     buf[4] = META_VERSION + 1;
-    h = fnv(buf, 28);
-    buf[28] = (uint8_t)h; buf[29] = (uint8_t)(h >> 8); buf[30] = (uint8_t)(h >> 16); buf[31] = (uint8_t)(h >> 24);
+    h = fnv(buf, 60);
+    buf[60] = (uint8_t)h; buf[61] = (uint8_t)(h >> 8); buf[62] = (uint8_t)(h >> 16); buf[63] = (uint8_t)(h >> 24);
     EXPECT_EQ(meta_deserialize(&b, buf, META_BYTES), 0);
     EXPECT_EQ(b.total_kills, 0);
     buf[4] = META_VERSION; buf[0] = 'X';
-    h = fnv(buf, 28);
-    buf[28] = (uint8_t)h; buf[29] = (uint8_t)(h >> 8); buf[30] = (uint8_t)(h >> 16); buf[31] = (uint8_t)(h >> 24);
+    h = fnv(buf, 60);
+    buf[60] = (uint8_t)h; buf[61] = (uint8_t)(h >> 8); buf[62] = (uint8_t)(h >> 16); buf[63] = (uint8_t)(h >> 24);
     EXPECT_EQ(meta_deserialize(&b, buf, META_BYTES), 0);
 }
 
@@ -488,13 +488,14 @@ TEST(run_clearing_the_exit_wins_and_counts_in_meta) {
     EXPECT_EQ(s_g.run.phase, RP_WON);
     idle(RUN_WON_MIN);
     tapb(PAD_CROSS);
+    EXPECT_EQ(s_g.mode, GAME_MODE_HUB);              /* B21 (H21): X goes to the hideout */
+    run_start(&s_g, run_next_seed(31));
     EXPECT_EQ(s_g.run.room, 0);
     EXPECT_EQ(s_g.run.phase, RP_FIGHT);
-    EXPECT(s_g.run.seed != 31);
     EXPECT_EQ(s_g.run.meta.wins, 1);                 /* meta survives the new run */
 }
 
-TEST(run_death_starts_a_new_run_with_a_new_seed) {
+TEST(run_death_goes_to_the_hub_and_the_next_run_is_fresh) {
     fresh_run(37);
     clear_room();
     through(0);
@@ -506,6 +507,8 @@ TEST(run_death_starts_a_new_run_with_a_new_seed) {
     idle(RUN_DEAD_FRAMES - 2);
     EXPECT_EQ(s_g.run.phase, RP_DEAD);
     idle(2);
+    EXPECT_EQ(s_g.mode, GAME_MODE_HUB);              /* B21 (H21): the hideout, then the terminal */
+    run_start(&s_g, run_next_seed(37));
     EXPECT_EQ(s_g.run.room, 0);
     EXPECT_EQ(s_g.run.phase, RP_FIGHT);
     EXPECT(s_g.run.seed != 37);
@@ -530,6 +533,8 @@ TEST(run_unlock_after_40_kills_gives_overdrive_at_the_start) {
     EXPECT(meta_has(&s_g.run.meta, META_UNLOCK_OD_START));
     EXPECT_EQ(s_g.run.new_unlocks, META_UNLOCK_OD_START);
     idle(RUN_DEAD_FRAMES);
+    EXPECT_EQ(s_g.mode, GAME_MODE_HUB);              /* B21: the next run starts from the hideout */
+    run_start(&s_g, 42);
     EXPECT_EQ(s_g.run.phase, RP_FIGHT);
     EXPECT_EQ(P()->od, META_PERK_OD * FX_ONE);
 }

@@ -231,6 +231,7 @@ void sf_begin(Game *g) {
     for (int k = 0; k < ST_LEVELS; k++) f->rating[k] = -1;
     g->to_title = 0;
     floor_start(g, 0);
+    hub_apply_run_start(g, 1);     /* B21 (H13): the hideout's permanent upgrades */
 }
 
 /* ------------------------------------------------------------------ the frame */
@@ -336,7 +337,8 @@ void sf_events(Game *g) {
             break;
         case EV_HACK_DONE:
             if (cam >= 0 && sf_cam_hack_frames((HackId)e->amount)) {
-                st_cam_hack(s, cam, sf_cam_hack_frames((HackId)e->amount));
+                int fr = sf_cam_hack_frames((HackId)e->amount);
+                st_cam_hack(s, cam, fr > 0 ? fr + hub_perk_cam_loop(&g->run.meta) : fr);   /* B21: LOOP DAEMON */
                 say(g, e->amount == HACK_CAM_LOOP ? "CAMERA LOOPED" : "CAMERA SHUT DOWN");
             }
             break;
@@ -345,7 +347,8 @@ void sf_events(Game *g) {
     }
     /* S11: the noise of this step, heard by the next st_step */
     int dash = p->alive && p->act == ACT_DASH && f->prev_act != ACT_DASH;
-    f->noise.radius = p->alive ? sf_noise_radius(sf_noise_sources(c, g->player, dash)) : 0.0f;
+    unsigned src = sf_noise_sources(c, g->player, dash);
+    f->noise.radius = !p->alive ? 0.0f : src == SF_SRC_DASH ? hub_perk_dash_noise(&g->run.meta, SF_NOISE_DASH) : sf_noise_radius(src);   /* B21: GHOST STEP */
     f->noise.x = p->x;
     f->noise.y = p->y;
     f->prev_act = p->act;
@@ -391,6 +394,7 @@ static void end_floor(Game *g) {
     } else {
         f->phase = SF_REPORT;
         f->won = 1;
+        hub_on_infil_end(g, 1);    /* B21: meta, DATA, summary */
         say(g, "MISSION COMPLETE");
     }
     sfx(g, SFX_WAVE_CLEAR);
@@ -405,20 +409,20 @@ void sf_update(Game *g, unsigned pressed) {
         if (f->map_open) return;
         if (!p->alive) { f->phase = SF_DEAD; f->timer = 0; say(g, "FLATLINED"); return; }
         if (f->st.phase == ST_WON) end_floor(g);
-        else if (f->st.phase == ST_LOST) { f->phase = SF_REPORT; f->timer = 0; f->won = 0; say(g, "MISSION FAILED"); }
+        else if (f->st.phase == ST_LOST) { f->phase = SF_REPORT; f->timer = 0; f->won = 0; hub_on_infil_end(g, 0); say(g, "MISSION FAILED"); }
         return;
     case SF_FLOOR_DONE:
         if (f->timer >= SF_SCREEN_MIN && (pressed & PAD_CROSS)) {
-            p->hp += p->hp_max * SF_HEAL_PCT / 100;
+            p->hp += p->hp_max * (SF_HEAL_PCT + hub_perk_heal_pct(&g->run.meta)) / 100;   /* B21: FIELD MEDIC */
             if (p->hp > p->hp_max) p->hp = p->hp_max;
             floor_start(g, f->level + 1);
         }
         return;
     case SF_DEAD:
-        if (f->timer >= SF_DEAD_FRAMES) { f->phase = SF_REPORT; f->timer = 0; }
+        if (f->timer >= SF_DEAD_FRAMES) { f->phase = SF_REPORT; f->timer = 0; hub_on_infil_end(g, 0); }
         return;
     case SF_REPORT:
-        if (f->timer >= SF_SCREEN_MIN && (pressed & PAD_CROSS)) g->to_title = 1;
+        if (f->timer >= SF_SCREEN_MIN && (pressed & PAD_CROSS)) hub_enter(g, 0);   /* B21 (H21): to the hideout */
         return;
     }
 }

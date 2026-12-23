@@ -116,6 +116,7 @@ void run_begin(Game *g) {
     Actor *p = &g->cb.a[g->player];
     if (meta_has(&rs->meta, META_UNLOCK_OD_START)) p->od = META_PERK_OD * FX_ONE;   /* R34 */
     pf_run_start(g);                             /* B15: fresh Progress with this run's seed */
+    hub_apply_run_start(g, 0);                   /* B21 (H13): the hideout's permanent upgrades */
     enter_room(g, 0, -1);
     rs->phase = RP_FIGHT;
     g->state = GS_FIGHT;
@@ -124,16 +125,13 @@ void run_begin(Game *g) {
 
 static void end_run(Game *g, int won) {
     RunState *rs = &g->run;
-    rs->new_unlocks = meta_end_run(&rs->meta, g->kills, won, rs->depth_max);
-    rs->meta_dirty = 1;
+    hub_on_run_end(g, won);                      /* B21: meta counts, DATA, summary, meta_dirty */
     rs->phase = won ? RP_WON : RP_DEAD;
     rs->timer = won ? 0 : RUN_DEAD_FRAMES;
 }
 
-static void next_run(Game *g) {
-    g->run.seed = run_next_seed(g->run.seed);
-    game_new_run(g);
-}
+/* B21 (H21): both ends lead to the hideout; the next run starts at its terminal */
+static void next_run(Game *g) { hub_enter(g, 0); }
 
 /* walls of the room (the arena clamp of game.c already ran) and pillars */
 void run_constrain(Game *g) {
@@ -215,7 +213,7 @@ void run_update(Game *g, unsigned pressed) {
     }
     if (!rs->cleared[rs->room]) {                /* B17, R64: a breather: clearing an area heals, once */
         Actor *pl = &g->cb.a[g->player];
-        pl->hp += pl->hp_max * RUN_CLEAR_HEAL_PCT / 100;
+        pl->hp += pl->hp_max * (RUN_CLEAR_HEAL_PCT + hub_perk_heal_pct(&g->run.meta)) / 100;   /* B21: FIELD MEDIC */
         if (pl->hp > pl->hp_max) pl->hp = pl->hp_max;
     }
     rs->cleared[rs->room] = 1;

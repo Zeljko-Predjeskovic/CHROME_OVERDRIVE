@@ -11,6 +11,7 @@
 #include "game/run_flow.h"
 #include "game/progress_flow.h"
 #include "game/stealth_flow.h"
+#include "game/hub.h"
 
 #define ARENA_HALF      230.0f     /* fighting area: -230..230 E on both axes */
 #define WAVE_FIRST      3          /* punks in wave 1, one more each wave, at most WAVE_MAX */
@@ -44,7 +45,7 @@ typedef struct {
     unsigned acc_pressed;          /* presses during skipped frames are kept for the next step */
 } DebugState;
 
-enum { GAME_MODE_WAVES, GAME_MODE_RUN, GAME_MODE_STEALTH };   /* debug menu MODE (B14); STEALTH from the title (S1) */
+enum { GAME_MODE_WAVES, GAME_MODE_RUN, GAME_MODE_STEALTH, GAME_MODE_HUB };   /* debug menu MODE (B14); STEALTH from the hub (S1); B21: HUB = the hideout (hub.h) */
 
 typedef struct Game {
     Combat cb;
@@ -81,6 +82,7 @@ typedef struct Game {
     ProgFlow pf;                       /* B15: XP, offers, loot, shop, cyberware (run mode only) */
     SfState sf;                        /* Infiltration (stealth_flow.h) */
     int to_title;                      /* set when the game wants the title screen; main.c clears it */
+    HubState hub;                      /* B21: the hideout (hub.h); kept across runs */
 } Game;
 
 void game_init(Game *g);
