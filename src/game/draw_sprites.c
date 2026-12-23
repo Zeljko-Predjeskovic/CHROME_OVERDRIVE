@@ -233,43 +233,19 @@ static void queue_gun(const Game *g, int i, const AnimPick *p) {
                p->dir == PAK_DIR_N || p->dir == PAK_DIR_NE ? 0 : 2);
 }
 
-/* B20 swarm (V65-V67): up to 5 small drones circle the one actor's centre; fewer as its HP falls.
- * The art is "drone_mini_*" (or "enemy_drone_mini_*") with the drone's animation names; without it
- * the drone sprite is drawn at half size. */
-#define SWARM_ORBIT  16.0f            /* E from the centre: inside the shared hurtbox (CB_SWARM_HURT) */
-#define SWARM_HEIGHT 6.0f
-static const PakSprite *swarm_mini(const AnimPick *p) {
-    static const char *const k_pre[2] = { "drone_mini_", "enemy_drone_mini_" };
-    if (strncmp(p->name, "drone_", 6) != 0) return 0;
-    for (int k = 0; k < 2; k++) {
-        char name[PAK_NAME_MAX + 1];
-        size_t a = strlen(k_pre[k]), b = strlen(p->name + 6);
-        if (a + b > PAK_NAME_MAX) continue;
-        memcpy(name, k_pre[k], a);
-        memcpy(name + a, p->name + 6, b + 1);
-        const PakSprite *s = pak_find(&s_pak, name, p->dir);
-        if (s && s->n_frames > 0) return s;
-    }
-    return 0;
-}
-
+/* B20 swarm (V65-V68): up to 5 drones around the one actor's centre, fewer as its HP falls.
+ * V68 (user 2026-12-23): full drone size, each drone weaving on its own (combat_swarm_offset). */
 static int draw_swarm(const Game *g, int i, const AnimPick *p, uint32_t c) {
     const Actor *a = &g->cb.a[i];
     int n = combat_swarm_drones(a);
-    const PakSprite *mini = swarm_mini(p);
-    const PakSprite *full = pak_find(&s_pak, p->name, p->dir);
-    if (!mini && !full) return 0;
+    const PakSprite *s = pak_find(&s_pak, p->name, p->dir);
+    if (!s || s->n_frames == 0) return 0;
     for (int k = 0; k < n; k++) {
-        float ang = (float)g->frame * 0.05f + 6.2831853f * (float)k / (float)n + (float)i;
-        float x = a->x + cosf(ang) * SWARM_ORBIT, y = a->y + sinf(ang) * SWARM_ORBIT;
-        float h = SWARM_HEIGHT + sinf((float)g->frame * 0.15f + (float)k * 1.7f) * 2.0f;
-        int first = s_nq;
-        const PakSprite *s = mini ? mini : full;
+        float dx, dy, dh;
+        combat_swarm_offset(k, n, g->frame, (uint32_t)i * 977u + 13u, &dx, &dy, &dh);
         int frame = (p->frame + k) % s->n_frames;
-        if (!queue_anchored(s, frame, p->mirror, x, y, h, c, GFX_SPR_OPAQUE, 1)) continue;
-        if (g->flash[i] > 0) queue_anchored(s, frame, p->mirror, x, y, h, C_WHITE, GFX_SPR_FLASH, 1);
-        if (!mini)   /* half size about the anchor */
-            for (int q = first; q < s_nq; q++) { s_q[q].px *= 0.5f; s_q[q].py *= 0.5f; s_q[q].w *= 0.5f; s_q[q].hh *= 0.5f; }
+        if (!queue_anchored(s, frame, p->mirror, a->x + dx, a->y + dy, dh, c, GFX_SPR_OPAQUE, 1)) continue;
+        if (g->flash[i] > 0) queue_anchored(s, frame, p->mirror, a->x + dx, a->y + dy, dh, C_WHITE, GFX_SPR_FLASH, 1);
     }
     return 1;
 }

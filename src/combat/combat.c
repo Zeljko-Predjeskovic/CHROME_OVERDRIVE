@@ -1068,3 +1068,14 @@ void combat_step(Combat *c, const Intent *in) {
     c->frame++;
 }
 
+
+/* V68: the ring turns slowly and breathes; each drone weaves its own angle and wobble on top, so
+ * the swarm looks alive but stays inside CB_SWARM_SPREAD (22 + 4 + 1.5 ring + 3 * sqrt 2 wobble = 31.7 at the very worst) */
+void combat_swarm_offset(int k, int n, uint32_t t, uint32_t seed, float *dx, float *dy, float *dh) {
+    float ft = (float)t, fk = (float)k, ph = (float)(((seed * 2654435761u) >> 16) % 628u) * 0.01f;
+    float ang = ph + ft * 0.03f + 6.2831853f * fk / (float)(n > 0 ? n : 1) + 0.15f * sinf(ft * 0.07f + fk * 2.4f);
+    float r = n == 1 ? 6.0f : 22.0f + 4.0f * sinf(ft * 0.045f + ph) + 1.5f * sinf(ft * 0.09f + fk * 1.3f);
+    *dx = cosf(ang) * r + 3.0f * sinf(ft * 0.11f + fk * 2.1f + ph);
+    *dy = sinf(ang) * r + 3.0f * cosf(ft * 0.13f + fk * 1.7f);
+    *dh = 5.0f + 3.0f * sinf(ft * 0.15f + fk * 1.7f);
+}

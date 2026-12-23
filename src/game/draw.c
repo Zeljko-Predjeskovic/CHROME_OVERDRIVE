@@ -38,7 +38,6 @@
 #define C_RAZOR     RGBA(70, 70, 100, 255)    /* the elite: black chrome */
 #define DRONE_HIGH  20.0f                     /* hover height out of blade reach, E */
 #define DRONE_LOWH  5.0f
-#define SWARM_ORBIT 16.0f                     /* B20: the swarm's drones circle inside its hurtbox */
 #define C_WHITE     RGBA(255, 255, 255, 255)
 #define C_RED       RGBA(255, 50, 60, 255)
 #define C_YELLOW    RGBA(255, 220, 60, 255)
@@ -157,15 +156,15 @@ static void draw_body(const Game *g, int i) {
     float wob = a->act == ACT_STAGGER ? sinf((float)g->frame * 0.5f) * 2.0f : 0;
     float bx = a->x + wob, by = a->y;
     uint32_t c = body_color(g, i);
-    if (!a->is_player && g->ai.b[i].kind == AI_SWARM) {   /* B20 (V65-V67): small discs around one centre */
+    if (!a->is_player && g->ai.b[i].kind == AI_SWARM) {   /* B20 (V65-V68): drone-size boxes, each weaving */
         int n = combat_swarm_drones(a);
         for (int k = 0; k < n; k++) {
-            float ang = (float)g->frame * 0.05f + 6.2831853f * (float)k / (float)n + (float)i;
-            float x = bx + cosf(ang) * SWARM_ORBIT, y = by + sinf(ang) * SWARM_ORBIT;
-            float h = DRONE_LOWH + 3 + sinf((float)g->frame * 0.15f + (float)k * 1.7f) * 1.5f;
-            gfx3d_box(x, y, h, 6, 6, 3, c);
-            gfx3d_box(x + a->face_x * 3, y + a->face_y * 3, h + 0.5f, 2, 2, 2, RGBA(255, 40, 40, 255));
-            gfx3d_disc(x, y, h + 3.5f, 3, col_a(C_NEON_CYAN, 110 + (int)(60 * sinf((float)g->frame * 0.9f + (float)k))));
+            float dx, dy, dh;
+            combat_swarm_offset(k, n, g->frame, (uint32_t)i * 977u + 13u, &dx, &dy, &dh);
+            float x = bx + dx, y = by + dy, h = DRONE_LOWH + dh;
+            gfx3d_box(x, y, h, 13, 13, 6, c);
+            gfx3d_box(x + a->face_x * 6, y + a->face_y * 6, h + 1, 3, 3, 3, RGBA(255, 40, 40, 255));
+            gfx3d_disc(x, y, h + 6.5f, 6, col_a(C_NEON_CYAN, 110 + (int)(60 * sinf((float)g->frame * 0.9f + (float)k))));
         }
         return;
     }

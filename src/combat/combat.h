@@ -288,12 +288,15 @@ int combat_flies_high(const Actor *a);  /* a hovering drone out of melee reach *
 void combat_make_drone(Actor *a);   /* hover, 2 parries, machine, hurtbox and legs of the guard drone */
 /* V65-V67 (user playtest 2026-12-23): the drone swarm is ONE actor with one big shared hurtbox,
  * drawn as up to 5 small drones around its centre; fewer drones are drawn as its HP falls */
-#define CB_SWARM_HURT     20.0f     /* E added to every reach against it (the drawn ring is 16 E) */
-#define CB_SWARM_MOVE_PCT (-50)     /* walks 0.9 E per frame */
+#define CB_SWARM_HURT     30.0f     /* E added to every reach against it; V68: was 20, the drones now spread to 32 E */
+#define CB_SWARM_MOVE_PCT CB_DRONE_MOVE_PCT   /* V68: walks like a drone, 1.08 E per frame (was -50) */
 #define CB_SWARM_DRONES   5         /* drones drawn at full HP */
 #define CB_SWARM_PARRIES  3         /* parried bullets that stagger it */
 void combat_make_swarm(Actor *a);   /* low (no hover), machine, 3 parries, hurtbox and legs of the swarm */
-int  combat_swarm_drones(const Actor *a);   /* drones to draw: 0 dead, else 1..CB_SWARM_DRONES by HP */
+int  combat_swarm_drones(const Actor *a);
+/* V68: offset of drone k of n from the swarm's centre at frame t (seed: each swarm its own dance) */
+#define CB_SWARM_SPREAD   32.0f     /* E: no drone flies further from the centre */
+void combat_swarm_offset(int k, int n, uint32_t t, uint32_t seed, float *dx, float *dy, float *dh);   /* drones to draw: 0 dead, else 1..CB_SWARM_DRONES by HP */
 int combat_gun_frames(const GunDef *g); /* one trigger pull, laser to end of recovery */
 /* R: lock the nearest enemy (4.5) or release the lock; returns the target or -1 */
 int combat_lock(Combat *c, int i);

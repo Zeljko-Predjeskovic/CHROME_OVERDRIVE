@@ -12,7 +12,8 @@
 
 enum { OP_WAIT, OP_PRESS, OP_HOLD, OP_STICK, OP_BOT, OP_SHOT, OP_UNTIL, OP_SET, OP_CHECK, OP_END,
        OP_RUN, OP_ROOM, OP_PLACE, OP_CLEAR,     /* picture test (SHOTS, B19) */
-       OP_INFIL, OP_ST_PLACE };                 /* B20: Infiltration with seed a; player near guard 0 (a = 0) or camera 0 (a = 1) */
+       OP_INFIL, OP_ST_PLACE,
+       OP_SPAWN };                              /* B20b: debug spawn of AiKind a in front of the player */                 /* B20: Infiltration with seed a; player near guard 0 (a = 0) or camera 0 (a = 1) */
 /* conditions for OP_UNTIL / OP_CHECK */
 enum { C_LOCKED, C_PLAYER_ACTIVE, C_ENEMY_SIGNAL, C_PARRY_BANNER, C_OD_ACTIVE, C_STAGGER_NEAR,
        C_FINISHERS, C_KILLS, C_WAVE, C_DEAD, C_WAVE1_FRESH, C_PAUSED, C_NOT_PAUSED, C_PARRIES,
@@ -37,6 +38,10 @@ static const Step k_script[] = {
     { OP_WAIT, 30, 0, 0 }, { OP_SHOT, 0, 0, "s04_pillars" },
     { OP_ROOM, ROOM_ELITE, 0, 0 }, { OP_SET, S_PLAYER_TOUGH, 0, 0 }, { OP_PLACE, 0, 30, 0 }, { OP_WAIT, 70, 0, 0 },
     { OP_SHOT, 0, 0, "s05_fight" }, { OP_BOT, 0, 90, 0 }, { OP_SHOT, 0, 0, "s06_fight_later" },
+    /* B20b (V68): the swarm at full drone size, weaving */
+    { OP_ROOM, ROOM_COMBAT, 1, 0 }, { OP_SET, S_PLAYER_TOUGH, 0, 0 }, { OP_CLEAR, 0, 0, 0 }, { OP_PLACE, 0, 30, 0 },
+    { OP_SPAWN, AI_SWARM, 0, 0 }, { OP_WAIT, 20, 0, 0 }, { OP_SHOT, 0, 0, "s10_swarm" },
+    { OP_WAIT, 25, 0, 0 }, { OP_SHOT, 0, 0, "s11_swarm_later" },
     /* B20 Infiltration: a guard's cone in the maze, a camera's cone, the overview map (S19, S20) */
     { OP_INFIL, 777, 0, 0 }, { OP_SET, S_PLAYER_TOUGH, 0, 0 }, { OP_ST_PLACE, 0, 0, 0 }, { OP_WAIT, 30, 0, 0 },
     { OP_SHOT, 0, 0, "s07_infil_guard_cone" },
@@ -304,6 +309,10 @@ int autotest_input(unsigned *held, unsigned *pressed, int *lx, int *ly) {
 #else
     case OP_INFIL: case OP_ST_PLACE: g_pc++; break;
 #endif
+    case OP_SPAWN:
+        game_debug_spawn(g_g, (AiKind)s->a);
+        g_pc++;
+        break;
     case OP_CLEAR:
         for (int i = 0; i < g_g->cb.n; i++)
             if (i != g_g->player && g_g->cb.a[i].alive) g_g->cb.a[i].hp = 0, g_g->cb.a[i].alive = 0;

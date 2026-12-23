@@ -496,3 +496,55 @@ TEST(arena_swarm_replaces_the_drone_every_4th_wave_from_8) {
         for (int f = 0; f < WAVE_PAUSE + 2; f++) game_update(&s_g, 0, 0, 128, 128);
     }
 }
+
+/* B20b (V68, user 2026-12-23: "too small, as big as normal drones, and they may move"):
+ * full-size drones that each move on their own, always inside the shared hurtbox */
+static float sw_dist(float ax, float ay, float bx, float by) { return sqrtf((ax - bx) * (ax - bx) + (ay - by) * (ay - by)); }
+
+TEST(swarm_drones_stay_inside_the_shared_hurtbox) {
+    EXPECT(CB_SWARM_SPREAD >= 26.0f);                          /* full-size drones need room */
+    EXPECT(CB_SWARM_SPREAD <= CB_SWARM_HURT + CB_BODY_RADIUS);  /* a blade at a drone always hits */
+    float far = 0;
+    for (uint32_t t = 0; t < 2000; t++)
+        for (int n = 1; n <= CB_SWARM_DRONES; n++)
+            for (int k = 0; k < n; k++) {
+                float dx, dy, dh;
+                combat_swarm_offset(k, n, t, 7, &dx, &dy, &dh);
+                float d = sqrtf(dx * dx + dy * dy);
+                EXPECT(d <= CB_SWARM_SPREAD);
+                EXPECT(dh >= 0.0f && dh <= 10.0f);
+                if (d > far) far = d;
+            }
+    EXPECT(far > 22.0f);                                       /* and they do use the room */
+}
+
+TEST(swarm_drones_move_each_on_their_own) {
+    float x0[5], y0[5], x1[5], y1[5], h;
+    for (int k = 0; k < 5; k++) { combat_swarm_offset(k, 5, 100, 7, &x0[k], &y0[k], &h); combat_swarm_offset(k, 5, 130, 7, &x1[k], &y1[k], &h); }
+    int changed = 0;
+    for (int a = 0; a < 5; a++) {
+        EXPECT(sw_dist(x0[a], y0[a], x1[a], y1[a]) > 4.0f);   /* every drone moves */
+        for (int b = a + 1; b < 5; b++)                       /* not one rigid ring turning */
+            changed += fabsf(sw_dist(x0[a], y0[a], x0[b], y0[b]) - sw_dist(x1[a], y1[a], x1[b], y1[b])) > 3.0f;
+    }
+    EXPECT(changed >= 5);
+    float a0, b0, c0;
+    combat_swarm_offset(0, 5, 100, 7, &a0, &b0, &c0);
+    float a1, b1, c1;
+    combat_swarm_offset(0, 5, 100, 8, &a1, &b1, &c1);
+    EXPECT(sw_dist(a0, b0, a1, b1) > 1.0f);                    /* two swarms do not move in step */
+}
+
+TEST(swarm_drones_do_not_pile_up) {
+    float worst = 1e9f;
+    for (uint32_t t = 0; t < 2000; t++) {
+        float x[5], y[5], h;
+        for (int k = 0; k < 5; k++) combat_swarm_offset(k, 5, t, 7, &x[k], &y[k], &h);
+        for (int a = 0; a < 5; a++) for (int b = a + 1; b < 5; b++) if (sw_dist(x[a], y[a], x[b], y[b]) < worst) worst = sw_dist(x[a], y[a], x[b], y[b]);
+    }
+    EXPECT(worst >= 8.0f);
+}
+
+TEST(swarm_moves_like_a_drone) {
+    EXPECT_EQ(CB_SWARM_MOVE_PCT, CB_DRONE_MOVE_PCT);
+}
