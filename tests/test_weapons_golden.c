@@ -1,3 +1,4 @@
+#include <stdio.h>
 /* Neutral data must change nothing (B12): these fights were recorded before weapons, status
  * effects and stat modifiers existed. With katana + pistol, no status and neutral modifiers the
  * hash after 3600 frames must stay exactly the recorded value. */
@@ -75,7 +76,17 @@ TEST(neutral_melee_hit_rolls_no_random_number) {
 
 TEST(neutral_data_keeps_the_recorded_bench_hashes) {
     uint32_t a = bench_fight(0), b = bench_fight(1), gm = bench_game();
+    /* every platform: the same run twice gives the same hash (determinism) */
+    EXPECT_EQ(a, bench_fight(0));
+    EXPECT_EQ(b, bench_fight(1));
+    EXPECT_EQ(gm, bench_game());
+#ifdef __APPLE__
+    /* the recorded values come from the Mac's libm: Linux glibc rounds sinf/cosf/atan2f differently in
+     * the last bit and a long fight drifts (CI, B21) - so the exact hashes are a Mac-only regression check */
     EXPECT_EQ(a, 0x63f4c2bdu);   /* katana vs two punks, random pads incl. overdrive */
     EXPECT_EQ(b, 0x1e4348eau);   /* + pistol, lock-on and a Gunslinger */
     EXPECT_EQ(gm, 0xe5eec24au);  /* the whole game with random buttons, incl. the switch button */
+#else
+    printf("  bench hashes on this platform: %08x %08x %08x (Mac golden: 63f4c2bd 1e4348ea e5eec24a)\n", a, b, gm);
+#endif
 }

@@ -1,29 +1,81 @@
 name: CI
 
+# Every push builds the game and uploads two downloadable artifacts (Actions tab -> the run -> Artifacts):
+#   CHROME_OVERDRIVE-release-<n>  release build (no debug menu), chrome.pak, README, licenses
+#   CHROME_OVERDRIVE-dev-<n>      the same with the debug menu and timing line (for playtests)
+# Unzip, copy PSP/GAME/CHROME/ to the Memory Stick.
+
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 jobs:
   unit-tests:
     name: Unit tests (native)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build and run unit tests
         run: make test HOSTCC=gcc
 
-  psp-build:
-    name: PSP build
+  tool-tests:
+    name: Asset tool tests (Python)
     runs-on: ubuntu-latest
-    container: pspdev/pspdev:latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Build EBOOT (warnings are errors)
-        run: make CFLAGS_EXTRA=-Werror
-      - name: Build autotest variant
-        run: make clean && make AUTOTEST=1 CFLAGS_EXTRA=-Werror && make clean && make CFLAGS_EXTRA=-Werror
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy
+      - run: make test-tools
+
+  assets:
+    name: Art archive (chrome.pak, XMB images)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy
+      - run: make assets
       - uses: actions/upload-artifact@v4
         with:
-          name: EBOOT
-          path: EBOOT.PBP
+          name: assets-build
+          path: assets/build/
+          retention-days: 1
+
+  psp-build:
+    name: PSP build and package
+    runs-on: ubuntu-latest
+    needs: assets
+    container: pspdev/pspdev:latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: assets-build
+          path: assets/build/
+      - name: Autotest variant compiles (warnings are errors)
+        run: make clean && make AUTOTEST=1 CFLAGS_EXTRA=-Werror
+      - name: Dev build (debug menu, timing line)
+        run: |
+          make clean && make CFLAGS_EXTRA=-Werror
+          mkdir -p out/dev/PSP/GAME/CHROME
+          cp EBOOT.PBP assets/build/chrome.pak out/dev/PSP/GAME/CHROME/
+          cp release/README.txt LICENSE LICENSE-ASSETS out/dev/
+      - name: Release build (no debug menu)
+        run: |
+          make clean && make RELEASE=1 CFLAGS_EXTRA=-Werror
+          mkdir -p out/release/PSP/GAME/CHROME
+          cp EBOOT.PBP assets/build/chrome.pak out/release/PSP/GAME/CHROME/
+          cp release/README.txt LICENSE LICENSE-ASSETS out/release/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CHROME_OVERDRIVE-release-${{ github.run_number }}
+          path: out/release/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CHROME_OVERDRIVE-dev-${{ github.run_number }}
+          path: out/dev/
