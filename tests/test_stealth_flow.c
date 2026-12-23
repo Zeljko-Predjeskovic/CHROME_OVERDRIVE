@@ -523,3 +523,21 @@ TEST(infil_select_shows_the_map_and_stops_the_fight) {
     idle(1);
     EXPECT(s_g.cb.frame > f);
 }
+
+TEST(infil_shots_stop_at_the_maze_walls) {
+    start(21);
+    clear_guards();
+    int wx = -1, wy = -1;
+    for (int y = 1; y < ST_TH - 1 && wx < 0; y++)
+        for (int x = 1; x < ST_TW - 1; x++)
+            if (ST_KIND(st()->map.t[y][x]) == ST_WALL) { wx = x; wy = y; break; }
+    EXPECT(wx >= 0);
+    float cx, cy;
+    st_tile_center(wx, wy, &cx, &cy);
+    Projectile *p = &s_g.cb.p[0];
+    memset(p, 0, sizeof(*p));
+    p->alive = 1; p->owner = s_g.player; p->team = 0; p->gun = &g_pistol;
+    p->x = cx; p->y = cy; p->dx = 1; p->dy = 0; p->left = 200;
+    idle(1);
+    EXPECT(!p->alive);
+}

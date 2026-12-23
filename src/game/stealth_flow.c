@@ -310,8 +310,6 @@ void sf_after_ai(Game *g, Intent *in, int lx, int ly) {
     StEvents ev;
     memset(&ev, 0, sizeof(ev));
     st_step(s, c, g->player, sf_stick01(lx, ly), &f->noise, in, &ev);
-    for (int k = 0; k < s->map.ncam; k++)   /* a camera never acts by itself */
-        if (s->cam[k].actor >= 0) memset(&in[s->cam[k].actor], 0, sizeof(Intent));
     sf_apply_events(g, &ev);
     for (int i = 0; i < c->n; i++) { f->ox[i] = c->a[i].x; f->oy[i] = c->a[i].y; }
 }
@@ -369,6 +367,10 @@ void sf_constrain(Game *g) {
         a->x = f->ox[i];
         a->y = f->oy[i];
         st_move(&s->map, &a->x, &a->y, nx - f->ox[i], ny - f->oy[i], MOVE_R);
+    }
+    for (int k = 0; k < CB_MAX_PROJ; k++) {   /* bullets stop at the walls (at most 8 E a step, walls 16 E) */
+        Projectile *pr = &c->p[k];
+        if (pr->alive && st_blocked(&s->map, pr->x, pr->y)) pr->alive = 0;
     }
 }
 
