@@ -6,7 +6,7 @@
 #define START_HALF 180
 #define EXIT_HALF  230
 #define DOOR_MARGIN (RUN_DOOR_HALF + 8)
-#define RUN_TIER_HP_STEP 45
+#define RUN_TIER_HP_STEP 50          /* R63: 45; R75 (B20): 50, the runs lost their drones' share */
 
 static uint32_t rnd(uint32_t *s) {          /* LCG, upper bits */
     *s = *s * 1664525u + 1013904223u;
@@ -21,8 +21,18 @@ int runmap_kind_cost(AiKind kind) {
     case AI_GUNSLINGER:  return 2;
     case AI_DRONE:       return 2;
     case AI_RAZOR:       return 5;
+    case AI_SWARM:       return 2;          /* R74: takes a drone's place */
     default:             return 0;
     }
+}
+
+/* R71: drones from tier 2, one per wave, two at the top tier */
+int runmap_wave_drones(int tier) { return tier < 2 ? 0 : tier >= RUN_TIER_MAX ? 2 : 1; }
+
+int runmap_room_swarms(const Room *r) {
+    int n = 0;
+    for (int w = 0; w < r->nwaves; w++) n += r->wave[w].n[AI_SWARM];
+    return n;
 }
 
 /* ---- B17 pacing (R57-R62) */
@@ -75,7 +85,7 @@ int runmap_wave_budget(RoomType type, int tier, int w, int nwaves) {
     return escorts + razors * runmap_kind_cost(AI_RAZOR);
 }
 
-/* R63: deeper enemies take longer to kill: +45 % HP per tier (tier 4: x2.8); damage and poise stay */
+/* R63: deeper enemies take longer to kill: +45 % HP per tier; R75: +50 % (tier 4: x3.0); damage and poise stay */
 int runmap_tier_hp_pct(int tier) {
     if (tier < 0) tier = 0;
     if (tier > RUN_TIER_MAX) tier = RUN_TIER_MAX;
@@ -84,18 +94,18 @@ int runmap_tier_hp_pct(int tier) {
 
 int runmap_room_budget(const Room *r) {
     int b = 0;
-    for (int w = 0; w < r->nwaves; w++) b += runmap_wave_budget((RoomType)r->type, r->tier, w, r->nwaves);
+    for (int w = 0; w < r->nwaves; w++) b += runmap_wave_budget((RoomType)r->type, r->tier, w, r->nwaves) - r->wave[w].dropped;
     return b;
 }
 
 int runmap_wave_cost(const RoomWave *w) {
     int c = 0;
-    for (int k = AI_STREET_PUNK; k <= AI_RAZOR; k++) c += w->n[k] * runmap_kind_cost((AiKind)k);
+    for (int k = AI_STREET_PUNK; k < AI_KIND_COUNT; k++) c += w->n[k] * runmap_kind_cost((AiKind)k);
     return c;
 }
 int runmap_wave_count(const RoomWave *w) {
     int c = 0;
-    for (int k = AI_STREET_PUNK; k <= AI_RAZOR; k++) c += w->n[k];
+    for (int k = AI_STREET_PUNK; k < AI_KIND_COUNT; k++) c += w->n[k];
     return c;
 }
 int runmap_room_cost(const Room *r) {
@@ -122,7 +132,8 @@ int runmap_exit(const RunMap *m) { return m->nrooms - 1; }
 /* one wave from a point budget (R59, R60): the Razors first; then a random mix of punks and
  * shooters (gunslingers from tier 1, drones from tier 2, at most runmap_wave_shooters), never more
  * than runmap_wave_bodies bodies; runmap_wave_budget keeps every budget inside what fits */
-static void fill_wave(RoomWave *w, int budget, int tier, int razors, uint32_t *s) {
+/* room_drones: drones placed in the room so far; swarm: 1 = this room gets one swarm (R74), 2 = placed */
+static void fill_wave(RoomWave *w, int budget, int tier, int razors, int *room_drones, int *swarm, uint32_t *s) {
     memset(w, 0, sizeof(*w));
     w->n[AI_RAZOR] = (uint8_t)razors;
     budget -= razors * runmap_kind_cost(AI_RAZOR);
@@ -138,17 +149,27 @@ static void fill_wave(RoomWave *w, int budget, int tier, int razors, uint32_t *s
         int room = slots - 1 + (shooters - nr < slots - 1 ? shooters - nr : slots - 1);   /* points left if a punk now */
         if (nr < shooters && budget - 1 > room) k = allowed[na - 1];   /* must spend faster to fit */
         if (nr >= shooters || runmap_kind_cost(k) > budget) k = AI_STREET_PUNK;
+        /* R71-R72: a drone over its caps becomes a punk; points the wave then cannot spend are dropped */
+        if (k == AI_DRONE && *swarm) {      /* R74: the swarm takes the first drone's place, then no drones */
+            k = *swarm == 1 ? AI_SWARM : AI_STREET_PUNK;
+            *swarm = 2;
+        } else if (k == AI_DRONE && (w->n[AI_DRONE] >= runmap_wave_drones(tier) || *room_drones >= RUN_ROOM_DRONES)) {
+            k = AI_STREET_PUNK;
+        }
+        *room_drones += k == AI_DRONE;
         nr += k != AI_STREET_PUNK;
         w->n[k]++;
         budget -= runmap_kind_cost(k);
     }
+    w->dropped = (uint8_t)budget;          /* R72: only where drones were capped (0 otherwise, R59) */
 }
 
 static void build_waves(Room *r, int ncombat, uint32_t *s) {
     r->nwaves = (uint8_t)runmap_waves_for((RoomType)r->type, ncombat);
+    int drones = 0, swarm = r->tier >= RUN_SWARM_TIER && r->nwaves && rnd_n(s, 100) < RUN_SWARM_PCT;
     for (int w = 0; w < r->nwaves; w++)
         fill_wave(&r->wave[w], runmap_wave_budget((RoomType)r->type, r->tier, w, r->nwaves), r->tier,
-                  runmap_wave_razors((RoomType)r->type, w, r->nwaves), s);
+                  runmap_wave_razors((RoomType)r->type, w, r->nwaves), &drones, &swarm, s);
 }
 
 static void add_door(Room *r, RoomWall wall, int to) {

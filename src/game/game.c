@@ -13,7 +13,8 @@
 #define GUN_HP         35          /* COMBAT_SPEC 11: Gunslinger */
 #define GUN_POISE      25
 #define DRONE_HP       30          /* COMBAT_SPEC 11: guard drone, no poise */
-#define DRONE_PARRIES  2
+#define SWARM_HP       70          /* V65 (B20): one actor for the whole swarm, no poise */
+#define SWARM_WAVE_FROM 8          /* R74 (B20): in the arena the swarm replaces the drone in wave 8, 12, 16 ... */
 #define RAZOR_HP       120         /* COMBAT_SPEC 11: the elite */
 #define RAZOR_POISE    80
 #define PLAYER_RAM     10          /* COMBAT_SPEC 5.1 */
@@ -41,17 +42,18 @@ static int spawn_enemy(Game *g, AiKind kind, float x, float y, uint32_t seed) {
         if (i != g->player && !c->a[i].alive) { slot = i; break; }
     int keep = c->n;
     if (slot >= 0) c->n = slot;                    /* combat_add writes at index n */
-    int gun = kind == AI_GUNSLINGER, drone = kind == AI_DRONE, razor = kind == AI_RAZOR;
-    /* Gunslinger and drone have the punk's legs, never its knife; Razor has the player's katana */
+    int gun = kind == AI_GUNSLINGER, drone = kind == AI_DRONE, razor = kind == AI_RAZOR, swarm = kind == AI_SWARM;
+    /* Gunslinger, drone and swarm have the punk's legs, never its knife; Razor has the player's katana */
     int id = combat_add(c, razor ? &g_katana : &g_punk_knife, 1,
-                        gun ? GUN_HP : drone ? DRONE_HP : razor ? RAZOR_HP : PUNK_HP,
-                        gun ? GUN_POISE : drone ? 0 : razor ? RAZOR_POISE : PUNK_POISE, x, y);
+                        gun ? GUN_HP : drone ? DRONE_HP : swarm ? SWARM_HP : razor ? RAZOR_HP : PUNK_HP,
+                        gun ? GUN_POISE : drone || swarm ? 0 : razor ? RAZOR_POISE : PUNK_POISE, x, y);
     if (slot >= 0) c->n = keep;
     if (id < 0) return -1;
     float dx = c->a[g->player].x - x, dy = c->a[g->player].y - y, l = sqrtf(dx * dx + dy * dy);
     if (l > 0.001f) { c->a[id].face_x = dx / l; c->a[id].face_y = dy / l; }
-    combat_give_gun(c, id, gun ? &g_jackal_pistol : drone ? &g_drone_gun : 0);
-    if (drone) { c->a[id].hover = 1; c->a[id].parry_stagger = DRONE_PARRIES; c->a[id].machine = 1; }
+    combat_give_gun(c, id, gun ? &g_jackal_pistol : drone || swarm ? &g_drone_gun : 0);
+    if (drone) combat_make_drone(&c->a[id]);   /* V61-V63 */
+    if (swarm) combat_make_swarm(&c->a[id]);   /* V65-V67 */
     if (gun) { c->a[id].ram = c->a[id].ram_max = GUN_RAM; c->a[id].hacks = HACK_BIT(HACK_OPTICS); }
     if (razor) { c->a[id].elite = 1; c->a[id].od = 100 * FX_ONE; }
     ai_add(&g->ai, id, kind, seed);
@@ -71,14 +73,14 @@ static void start_wave(Game *g, int wave) {
     int n = WAVE_FIRST + wave - 1;
     if (n > WAVE_MAX) n = WAVE_MAX;
     int guns = wave >= 3 ? WAVE_GUNS_MAX : wave - 1;   /* V15: none in wave 1, one in wave 2, then two */
-    int drones = wave >= 5 ? WAVE_DRONES_MAX : wave == 4 ? 1 : 0;   /* V19 */
+    int drones = wave >= 4 ? WAVE_DRONES_MAX : 0;   /* V19; R73 (B20): one at most, never alone */
     int razors = wave >= 6 && wave % 3 == 0;                         /* V23: waves 6, 9, 12 ... */
     const Actor *p = &g->cb.a[g->player];
     for (int k = 0; k < n; k++) {
         float a = 6.2831853f * (float)k / (float)n + 0.4f * (float)wave;
         float x = clampf(p->x + SPAWN_RING * cosf(a), ARENA_HALF - 10);
         float y = clampf(p->y + SPAWN_RING * sinf(a), ARENA_HALF - 10);
-        AiKind kind = k < guns ? AI_GUNSLINGER : k < guns + drones ? AI_DRONE :
+        AiKind kind = k < guns ? AI_GUNSLINGER : k < guns + drones ? (wave >= SWARM_WAVE_FROM && wave % 4 == 0 ? AI_SWARM : AI_DRONE) :
                       k < guns + drones + razors ? AI_RAZOR : AI_STREET_PUNK;
         spawn_enemy(g, kind, x, y, (uint32_t)wave * 31u + (uint32_t)k);
     }
@@ -252,8 +254,8 @@ static void tick_feedback(Game *g) {
 
 typedef struct { const char *name; int *v; int min, max, step; } Item;
 
-static const AiKind k_spawn_kind[4] = { AI_STREET_PUNK, AI_GUNSLINGER, AI_DRONE, AI_RAZOR };
-static const char *const k_spawn_name[4] = { "PUNK", "GUNSLINGER", "DRONE", "RAZOR" };
+static const AiKind k_spawn_kind[5] = { AI_STREET_PUNK, AI_GUNSLINGER, AI_DRONE, AI_RAZOR, AI_SWARM };
+static const char *const k_spawn_name[5] = { "PUNK", "GUNSLINGER", "DRONE", "RAZOR", "SWARM" };
 
 static Item item(Game *g, int i) {
     CombatTuning *t = &g_tune;
@@ -271,7 +273,7 @@ static Item item(Game *g, int i) {
     case DBG_OD_DRAIN:      return (Item){ "OD DRAIN /S", &t->od_drain, 10, 80, 5 };
     case DBG_REACT:         return (Item){ "PUNK REACTION", &t->punk_react, 0, 40, 2 };
     case DBG_TOKENS:        return (Item){ "MELEE TOKENS", &t->melee_tokens, 1, 4, 1 };
-    case DBG_SPAWN:         return (Item){ "SPAWN ENEMY (X)", &g->dbg.spawn, 0, 3, 1 };
+    case DBG_SPAWN:         return (Item){ "SPAWN ENEMY (X)", &g->dbg.spawn, 0, 4, 1 };
     case DBG_MELEE2:        return (Item){ "2ND MELEE", &g->dbg.melee2, 0, 1, 1 };
     case DBG_GUN:           return (Item){ "GUN", &g->dbg.gun, 0, 1, 1 };
     case DBG_STATUS:        return (Item){ "STATUS ON LOCK (X)", &g->dbg.status, 0, ST_COUNT - 2, 1 };

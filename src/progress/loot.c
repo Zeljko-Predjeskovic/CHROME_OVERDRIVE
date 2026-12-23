@@ -10,6 +10,7 @@ static const DropRow k_drop[] = {
     [AI_GUNSLINGER]  = {10, 18, 20, 15, 4, 1},
     [AI_DRONE]       = {12, 20, 35, 5, 0, 3},
     [AI_RAZOR]       = {60, 90, 100, 100, 25, 20},
+    [AI_SWARM]       = {20, 32, 50, 10, 0, 5},   /* B20: a richer drone */
 };
 #define DUP_IMPLANT_CREDITS 50
 #define DUP_WEAPON_CREDITS  25
@@ -33,7 +34,7 @@ static int pick_new_weapon(const Progress *p, uint32_t *s) {
 Drop progress_roll_drop(Progress *p, AiKind kind) {
     Drop d;
     memset(&d, 0, sizeof(d));
-    if ((int)kind <= AI_NONE || kind > AI_RAZOR) return d;
+    if ((int)kind <= AI_NONE || kind >= AI_KIND_COUNT) return d;
     const DropRow *r = &k_drop[kind];
     uint32_t *s = &p->rng_loot;
     /* always the same number of draws, whatever comes out: drops stay in step across a run */

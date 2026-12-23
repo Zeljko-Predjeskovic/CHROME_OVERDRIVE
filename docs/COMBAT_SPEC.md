@@ -1,6 +1,6 @@
 # CHROME//OVERDRIVE – Combat-Spezifikation
 
-**Version 1.13** · 2026-12-22 · gehört zu GDD v0.3 · Status: **freigegeben** (F1–F6, V1–V60)
+**Version 1.14** · 2026-12-23 · gehört zu GDD v0.3 · Status: **freigegeben** (F1–F6, V1–V60; V61–V67 Auftrag Nutzer 2026-12-23, umgesetzt)
 
 Diese Spezifikation beschreibt den Kampf von Prototyp 1a und 1b so genau, dass er ohne Rückfragen
 umgesetzt und getestet werden kann. Alle Zahlen sind **Startwerte** zum Ausprobieren auf der PSP; sie
@@ -26,6 +26,7 @@ Markierungen wie im GDD: **[B]** bestätigt, **[V]** Vorschlag, **[F]** frühere
 | 1.11 | 2026-12-22 | V20–V23 freigegeben, ohne Änderung |
 | 1.12 | 2026-12-22 | Abschnitte 20–22 neu: Quickhacks und HUD (V24–V33), Waffen und Statuseffekte (V34–V45), Regeln für Upgrades und Cyberware (V46–V60). Freigegebene Regeln unverändert |
 | 1.13 | 2026-12-22 | V24–V60 freigegeben, ohne Änderung; dazu Abschnitt 6 korrigiert: Upload im eigenen Overdrive viermal statt fünfmal schneller (V32) |
+| 1.14 | 2026-12-23 | Abschnitt 23 neu: Spieltest des Nutzers. Fairere Wachdrohne (V61–V63), Dauerfeuer durch Halten (V64), Drohnenschwarm (V65–V67). Auftrag Nutzer 2026-12-23, umgesetzt in Build 20 |
 
 ---
 
@@ -542,3 +543,23 @@ SHOCK TRAIL, BULLET REFLECT, HEAVY WAVE, WEAK SPOTS, ARM BLADE oder ALL. Andere 
 die Wahl gilt auch für den nächsten Lauf. Darstellung (Graubox): Schockspur als hellblaue, flackernde
 Linie am Boden, Schockwelle als gelber Ring, der auf 72 E wächst, zurückgeworfene Kugeln pink,
 Armklinge als zwei pinke Klingen aus den Unterarmen, Schwachstellen als gelber Punkt am Rücken.
+
+## 23. Festlegungen aus Build 20 (Spieltest des Nutzers), Auftrag Nutzer 2026-12-23, umgesetzt
+
+Der Nutzer hat gespielt und sagt: Die Drohnen sind zu stark (zu kleine Trefferfläche, zu schnell),
+Dauerfeuern durch Hämmern auf ○ tut am Finger weh, es kommen zu viele Drohnen, ein Schwarm wäre gut,
+aber mit gemeinsamer Trefferfläche. Code: `src/combat/combat.c` (`combat_make_drone`,
+`combat_make_swarm`, `combat_swarm_drones`, Dauerfeuer in `decide`), `src/combat/ai.c` (Schwarm-KI),
+`src/game/game.c` (Erscheinen, Debug-Menü). Tests in `tests/test_feedback.c`.
+
+| ID | Frage | Entscheidung |
+|---|---|---|
+| V61 | Wie groß ist die Trefferfläche der Drohne? | Neues Actor-Feld `hurt`: so viele E kommen zu **jeder** Reichweite gegen diese Figur dazu. Drohne: **10 E**. Die Katana-Leichte (34 E) trifft sie damit bis 44 E, Kugeln bis 8 + 3 + 10 = 21 E neben ihrer Mitte (vorher 11 E). Gilt auch für Funkenspur (V50) und Schockwelle (V52). Andere Figuren haben 0: alles wie vorher. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| V62 | Wie schnell ist die Drohne? | **−40 %** Laufen (über `move_pct`, V44): 1,08 statt 1,8 E pro Frame, beim seitlichen Ausweichen entsprechend langsamer. Der Schuss-Takt (90 Frames, V16) bleibt. So kann man sie einholen und lesen. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| V63 | Wann trifft die Klinge die Drohne? | Sie fliegt jetzt **während des ganzen Schusses tief** (auch in der Laserphase, also 53 Frames) und wie bisher 45 Frames nach dem Schuss: von 90 Frames im Takt ist sie 79 tief (vorher 45). Die rote Laserlinie ist das Zeichen "jetzt zuschlagen". Dazu reicht ein **schwerer Angriff** (schwer und schwer aus der Combo) immer nach oben und trifft sie auch hoch. Leichte Angriffe, Funkenspur und Schockwelle gehen unter einer hohen Drohne weiter durch. Kugeln treffen immer. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| V64 | Wie funktioniert Dauerfeuer? | ○ **halten** schießt von selbst weiter, im eigenen Takt der Waffe: Pistole alle **13 Frames** (4,6 Schuss pro Sekunde), Schrotflinte alle **29 Frames** (Pumpe). Das ist genau der schnellste Takt beim Tippen. Regel: Ein ○-Druck setzt den "Abzug"; solange ○ gehalten bleibt, startet im Stand der nächste Schuss von selbst. Loslassen beendet es. Tippen bleibt genau wie vorher (ein kurzer Druck = ein Schuss). Leeres Magazin: es lädt **einmal** nach (wie immer automatisch beim letzten Schuss), danach schießt der gehaltene Abzug weiter. Ein Druck während des Nachladens, gehalten, schießt, sobald die Waffe bereit ist. Weben aus einem leichten Angriff (V9) braucht weiter einen Druck. Gilt für alle Figuren; die KI drückt nur einen Frame lang, für sie ändert sich nichts. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| V65 | Was ist der Drohnenschwarm? | Ein neuer Gegner `AI_SWARM` (in `AiKind` nach `AI_RAZOR`). Er ist **ein** Kampf-Actor mit **einer großen gemeinsamen Trefferfläche** (`hurt` **20 E**: die Katana-Leichte trifft bis 54 E, Kugeln bis 31 E neben der Mitte). Gezeichnet werden bis zu 5 kleine Drohnen, die 16 E um die Mitte kreisen. **70 HP** (Drohne 30), keine Haltung, Maschine (Kurzschluss doppelt, V28). Er schwebt **nicht** hoch: jede Klinge erreicht ihn. Laufen −50 % (0,9 E pro Frame). Auftrag Nutzer 2026-12-23, umgesetzt. |
+| V66 | Wie kämpft der Schwarm? | Wie die Drohne (Laser 30 Frames, ein Schuss, Schaden 6, Kugel 5 E pro Frame, 120–180 E Abstand, kein Dash, Reaktion 12), aber **langsamer: ein Schuss alle 150 Frames** (Drohne 90). Er teilt sich die 2 Schuss-Marken. **3** parierte Kugeln staggern ihn (Drohne 2). Auftrag Nutzer 2026-12-23, umgesetzt. |
+| V67 | Woran sieht man seinen Schaden? | Die Zahl der gezeichneten Drohnen folgt den HP, aufgerundet: 5 bei 81–100 %, 4 bei 61–80 %, 3 bei 41–60 %, 2 bei 21–40 %, 1 bei 1–20 %. Grafik: Sprite-Satz `drone_mini_*` (oder `enemy_drone_mini_*`) mit den Animationsnamen der Drohne, sonst die normale Drohne in halber Größe; Graubox: kleine stahlfarbene Kästchen mit rotem Auge. Mit HITBOXES im Debug-Menü zeigt ein zweiter Ring die Trefferfläche von Drohne und Schwarm. Auftrag Nutzer 2026-12-23, umgesetzt. |
+
+Debug-Menü (keine Regel): **SPAWN ENEMY** hat als fünften Eintrag **SWARM**.

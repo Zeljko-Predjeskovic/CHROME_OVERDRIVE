@@ -35,8 +35,11 @@ typedef struct {
 
 typedef struct { int16_t x, y; } RoomPillar;
 
-/* enemies of one wave, per AiKind (index AI_STREET_PUNK..AI_RAZOR) */
-typedef struct { uint8_t n[AI_RAZOR + 1]; } RoomWave;
+/* enemies of one wave, per AiKind (index AI_STREET_PUNK..AI_SWARM) */
+typedef struct {
+    uint8_t n[AI_KIND_COUNT];
+    uint8_t dropped;               /* R72: points of drones over the cap that became punks */
+} RoomWave;
 
 typedef struct {
     uint8_t type;                  /* RoomType */
@@ -69,10 +72,16 @@ int  runmap_tier(int depth, int exit_depth);                /* R57: 0 .. RUN_TIE
 int  runmap_waves_for(RoomType type, int ncombat);          /* R58: waves of a room; ncombat = combat rooms of the map */
 int  runmap_wave_razors(RoomType type, int w, int nwaves);  /* R61, R62: Razors in wave w */
 int  runmap_wave_budget(RoomType type, int tier, int w, int nwaves);   /* R59: points of wave w, Razors included */
-int  runmap_room_budget(const Room *r);                     /* all its waves (what runmap_room_cost must equal) */
+int  runmap_room_budget(const Room *r);                     /* all its waves less the dropped points (what runmap_room_cost must equal) */
 int  runmap_tier_hp_pct(int tier);                          /* R63: enemy HP in percent of the spec value */
 int  runmap_wave_bodies(int tier);                          /* R60: enemies in one wave at most (Razors included) */
 int  runmap_wave_shooters(int tier, int razors);            /* R60: gunslingers + drones in one wave at most */
+/* R71-R73 (user playtest 2026-12-23): drones are assistance, never the main force */
+#define RUN_ROOM_DRONES  3          /* R72: drones in all waves of one room together */
+int  runmap_wave_drones(int tier);                          /* R71: drones in one wave at most */
+#define RUN_SWARM_TIER   3          /* R74: the drone swarm appears from this tier */
+#define RUN_SWARM_PCT    35         /* R74: share of those rooms that hold one swarm */
+int  runmap_room_swarms(const Room *r);                     /* swarms in all its waves (0 or 1) */
 int  runmap_kind_cost(AiKind kind);
 int  runmap_wave_cost(const RoomWave *w);
 int  runmap_wave_count(const RoomWave *w);

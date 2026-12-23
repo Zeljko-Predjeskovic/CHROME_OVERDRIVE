@@ -78,7 +78,8 @@ void cb_trail_hits(Combat *c, int i, CbHit *hits, int *n) {
         const Actor *b = &c->a[j];
         if (j == i || !b->alive || b->team == a->team || (a->trail_hit & (1u << j))) continue;
         if (combat_flies_high(b)) continue;                 /* on the ground: a hovering drone is above it */
-        if (seg_dist2(b->x, b->y, a->trail_x0, a->trail_y0, a->trail_x1, a->trail_y1) > TRAIL_REACH * TRAIL_REACH) continue;
+        float tr = TRAIL_REACH + b->hurt;                    /* V61 */
+        if (seg_dist2(b->x, b->y, a->trail_x0, a->trail_y0, a->trail_x1, a->trail_y1) > tr * tr) continue;
         a->trail_hit |= 1u << j;
         add_hit(hits, n, i, j, HK_TRAIL);
     }
@@ -98,8 +99,8 @@ void cb_wave_hits(Combat *c, int i, CbHit *hits, int *n) {
         const Actor *b = &c->a[j];
         if (j == i || !b->alive || b->team == a->team || (a->hit_mask & (1u << j))) continue;   /* the blade had it */
         if (combat_flies_high(b)) continue;
-        float dx = b->x - a->x, dy = b->y - a->y;
-        if (dx * dx + dy * dy > WAVE_RANGE * WAVE_RANGE) continue;
+        float dx = b->x - a->x, dy = b->y - a->y, wr = WAVE_RANGE + b->hurt;   /* V61 */
+        if (dx * dx + dy * dy > wr * wr) continue;
         a->hit_mask |= 1u << j;
         add_hit(hits, n, i, j, HK_WAVE);
     }

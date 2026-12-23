@@ -59,7 +59,7 @@ TEST(drone_flies_low_for_45_frames_after_its_shot) {
     duel(20);
     press(D, IN_SHOOT);
     for (int s = 1; s <= 33; s++) step();
-    EXPECT(combat_flies_high(&c.a[D]));
+    EXPECT(!combat_flies_high(&c.a[D]));         /* V63 (B20): low during its whole shot, laser included */
     step();                                      /* step 34: the shot leaves */
     EXPECT_EQ(combat_count(&c, EV_SHOT), 1);
     EXPECT(!combat_flies_high(&c.a[D]));
@@ -274,6 +274,7 @@ static int count_kind(AiKind k) {
     return n;
 }
 
+/* B20, R73: from wave 4 one drone per wave (was: two from wave 5), always with others */
 TEST(drone_waves_from_4_one_from_5_two) {
     game_init(&s_g);
     clear_wave(); clear_wave();
@@ -284,11 +285,11 @@ TEST(drone_waves_from_4_one_from_5_two) {
     EXPECT_EQ(count_kind(AI_GUNSLINGER), 2);
     EXPECT_EQ(count_kind(AI_STREET_PUNK), 3);
     clear_wave();
-    EXPECT_EQ(count_kind(AI_DRONE), 2);
+    EXPECT_EQ(count_kind(AI_DRONE), 1);
     EXPECT_EQ(count_kind(AI_GUNSLINGER), 2);
-    EXPECT_EQ(count_kind(AI_STREET_PUNK), 2);
+    EXPECT_EQ(count_kind(AI_STREET_PUNK), 3);
     for (int w = 0; w < 6; w++) clear_wave();
-    EXPECT_EQ(count_kind(AI_DRONE), 2);
+    EXPECT_EQ(count_kind(AI_DRONE), 1);
     EXPECT_EQ(game_enemies_alive(&s_g), WAVE_MAX);
 }
 

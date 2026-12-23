@@ -9,7 +9,9 @@
 #define AI_MELEE_TOKENS 2          /* spec default (10); the live value is g_tune.melee_tokens */
 #define AI_THINK       10          /* new decision every 10 frames */
 
-typedef enum { AI_NONE, AI_STREET_PUNK, AI_GUNSLINGER, AI_DRONE, AI_RAZOR } AiKind;
+/* AI_SWARM (B20, V65-V67): appended after AI_RAZOR so saved / tabled kinds keep their numbers */
+typedef enum { AI_NONE, AI_STREET_PUNK, AI_GUNSLINGER, AI_DRONE, AI_RAZOR, AI_SWARM } AiKind;
+#define AI_KIND_COUNT (AI_SWARM + 1)   /* size of every table indexed by AiKind */
 #define AI_GUN_TOKENS 2           /* spec 10: at most 2 shoot at the same time */
 
 typedef struct {

@@ -210,8 +210,8 @@ TEST(razor_waves_6_9_12_replace_a_punk) {
     EXPECT_EQ(s_g.wave, 6);
     EXPECT_EQ(count_kind(AI_RAZOR), 1);
     EXPECT_EQ(count_kind(AI_GUNSLINGER), 2);
-    EXPECT_EQ(count_kind(AI_DRONE), 2);
-    EXPECT_EQ(count_kind(AI_STREET_PUNK), 1);
+    EXPECT_EQ(count_kind(AI_DRONE), 1);          /* B20, R73: one drone at most */
+    EXPECT_EQ(count_kind(AI_STREET_PUNK), 2);
     clear_wave();
     EXPECT_EQ(count_kind(AI_RAZOR), 0);
     clear_wave(); clear_wave();
@@ -230,9 +230,9 @@ TEST(debug_spawn_any_enemy_in_front) {
     char line[48];
     game_menu_line(DBG_SPAWN, &s_g, line, sizeof(line));
     EXPECT(strstr(line, "PUNK") != 0);
-    const char *names[] = { "PUNK", "GUNSLINGER", "DRONE", "RAZOR" };
-    AiKind kinds[] = { AI_STREET_PUNK, AI_GUNSLINGER, AI_DRONE, AI_RAZOR };
-    for (int k = 0; k < 4; k++) {
+    const char *names[] = { "PUNK", "GUNSLINGER", "DRONE", "RAZOR", "SWARM" };   /* B20: the swarm is last */
+    AiKind kinds[] = { AI_STREET_PUNK, AI_GUNSLINGER, AI_DRONE, AI_RAZOR, AI_SWARM };
+    for (int k = 0; k < 5; k++) {
         game_menu_line(DBG_SPAWN, &s_g, line, sizeof(line));
         EXPECT(strstr(line, names[k]) != 0);
         int before = game_enemies_alive(&s_g), kb = count_kind(kinds[k]);
@@ -242,7 +242,7 @@ TEST(debug_spawn_any_enemy_in_front) {
         tapb(PAD_RIGHT);
     }
     game_menu_line(DBG_SPAWN, &s_g, line, sizeof(line));
-    EXPECT(strstr(line, "RAZOR") != 0);         /* stops at the last kind */
+    EXPECT(strstr(line, "SWARM") != 0);         /* stops at the last kind */
     EXPECT(s_g.dbg.open);                        /* the menu stays open */
     int drone = -1;
     for (int i = 0; i < s_g.cb.n; i++) if (s_g.cb.a[i].alive && s_g.ai.b[i].kind == AI_DRONE) drone = i;
