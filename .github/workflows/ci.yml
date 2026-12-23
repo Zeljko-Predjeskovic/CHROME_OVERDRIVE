@@ -20,15 +20,21 @@ jobs:
         run: make test HOSTCC=gcc
 
   tool-tests:
-    name: Asset tool tests (Python)
+    name: Tool and editor tests (Python, JS)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
       - run: pip install numpy
       - run: make test-tools
+      - run: make test-editor
+      - name: Generated C is up to date with data/ (make data)
+        run: python3 -m tools.mapgen --check
 
   assets:
     name: Art archive (chrome.pak, XMB images)

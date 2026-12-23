@@ -159,3 +159,31 @@ All JSON unless noted. Paths are checked against traversal. The server writes on
   - C (`make test`): every generated template is valid in the game and is actually picked, and the
     same seed gives the same map.
   - CI runs all three.
+
+## 12. Proposals (CORE)
+
+- **D81 Asset paths.** `GET /api/assets` entries carry `path` with the layer first (`fix/player/x.png`,
+  as in §5) and also `rel` (`player/x.png`, relative to `assets/<layer>/`), plus `sprite`, `dir`,
+  `kind`, `layers` (every layer that has the file, winner first) and `anchor` (the spec anchor).
+  `GET /assets/<layer>/<path>` accepts both forms, so `api.assetUrl(a.layer, a.rel)` and
+  `api.assetUrl(a.layer, a.path)` both work.
+- **D82 Only our own page.** The server refuses any request whose `Host` is not `127.0.0.1:<port>`,
+  `localhost:<port>` or `[::1]:<port>`, and any request with an `Origin` from elsewhere (403), so a
+  web page open in the same browser cannot write files or run `make` (DNS rebinding, cross-site POST).
+- **D83 Hand files keep the size.** `PUT /api/hand/<group>/<name>.png` refuses a PNG whose size differs
+  from `assets/fix/<group>/<name>.png` (D15: never resize). Paths are `<group>/<name>.png` with plain
+  segments only; `.trash` and other dot folders cannot be written.
+- **D84 Tab lifecycle.** Tabs are mounted once and stay mounted (unsaved work survives a switch).
+  `mount(root, ctx, args)`; later `ctx.open(id, args)` calls the module's `open(args)`; `show()` /
+  `hide()` are called on switches when present. `ctx.args` holds the latest args, `ctx.setDirty(bool)`
+  marks the tab and asks before closing the page; leaving a dirty tab calls `beforeLeave()` (false or
+  Promise<false> cancels). Keys 1–6 switch tabs except in ASSETS and PIXEL (Alt+1–6 there).
+- **D85 Deleted maps go to `data/.trash/`** (git-ignored) instead of being removed, like hand files.
+- **D86 Asset check levels.** Errors: wrong strip size / frame count against docs/ASSETS.md, reserved
+  signal colours, unreadable files. Warnings: more than 15 colours in a T4 sprite (the build merges
+  the rarest), colours outside the palette, semi-transparency, a texture seam ratio over 1.5, anchor
+  frame count ≠ frames, a gun anchor outside the cell. `src/` images are not checked (the build
+  converts them). Today the repo gives 0 errors and 131 warnings (124 "16 colours > 15", 6 texture seams, 1 gun anchor at y = 66 in `player_death_s` frame 5).
+- **D87 `props` in `/api/meta`** lists every image name in the `prop` group of any layer, which
+  includes `neon_sign_*` and the `npc_*_s` figures; the rooms validator may want to narrow it to
+  `prop_*` / `neon_sign_*`.

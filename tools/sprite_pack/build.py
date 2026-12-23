@@ -1,4 +1,5 @@
-"""The converter: assets/fix/** (final size, preferred) and assets/src/** (ChatGPT size) ->
+"""The converter: assets/hand/** (painted in the editor, wins, docs/EDITOR_SPEC.md D16),
+assets/fix/** (final size) and assets/src/** (ChatGPT size) ->
 assets/build/chrome.pak (format in pak.py) + assets/build/xmb/*.PNG.
 
 Run from the repo root:  python3 -m tools.sprite_pack [--testdata] [--out PATH]   (or: make assets)"""
@@ -13,6 +14,7 @@ from . import spec, image, atlas, gpu, pak
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 FIX = os.path.join(ROOT, "assets", "fix")
+HAND = os.path.join(ROOT, "assets", "hand")     # D16: hand-painted files win over fix and src
 SRC = os.path.join(ROOT, "assets", "src")
 OUT = os.path.join(ROOT, "assets", "build", "chrome.pak")
 TESTDATA = os.path.join(os.path.dirname(__file__), "testdata", "fix")
@@ -195,7 +197,7 @@ def _scan(root):
     if not root or not os.path.isdir(root):
         return found
     for dp, dn, fn in os.walk(root):
-        dn.sort()
+        dn[:] = sorted(d for d in dn if not d.startswith("."))   # assets/hand/.trash: reverted edits
         for f in sorted(fn):
             if f.lower().endswith(".png"):
                 found.setdefault(f[:-4], os.path.join(dp, f))
@@ -210,6 +212,7 @@ def _anchors(roots):
         if not root or not os.path.isdir(root):
             continue
         for dp, dn, fn in os.walk(root):
+            dn[:] = sorted(d for d in dn if not d.startswith("."))
             for f in sorted(fn):
                 if f.endswith("_anchors.json"):
                     with open(os.path.join(dp, f)) as fh:
@@ -222,15 +225,35 @@ def _anchors(roots):
     return out
 
 
-def collect(fix_root=FIX, src_root=SRC, extra_fix=(), warn=None, xmb_out=None):
-    """Every packable image at final size. A fix/ file wins over a src/ file with the same name;
-    extra_fix roots (test placeholders) come last."""
+def hand_root_for(fix_root):
+    """assets/hand belongs to the real assets/fix; a test's own fix root gets no hand layer."""
+    return HAND if fix_root and os.path.abspath(fix_root) == FIX else None
+
+
+def size_problems(name, cell, n):
+    """The docs/ASSETS.md size rules for a strip of n cells (shared with the editor's checks)."""
+    sp = spec.info(name)
+    out = []
+    if sp.frames and n != sp.frames:
+        out.append("%d frames, docs/ASSETS.md says %d" % (n, sp.frames))
+    if sp.cell and tuple(cell) != tuple(sp.cell) and not name.startswith(("neon_sign_", "tex_")):
+        out.append("cell %s, docs/ASSETS.md says %s" % (tuple(cell), tuple(sp.cell)))
+    return out
+
+
+def collect(fix_root=FIX, src_root=SRC, extra_fix=(), warn=None, xmb_out=None, hand_root="auto"):
+    """Every packable image at final size. A hand/ file wins over a fix/ file wins over a src/ file
+    with the same name (D16); extra_fix roots (test placeholders) come after fix. hand_root "auto" =
+    assets/hand when fix_root is the real assets/fix."""
     warn = warn or (lambda m: None)
+    if hand_root == "auto":
+        hand_root = hand_root_for(fix_root)
     chosen = {}
-    for origin, root in [("fix", fix_root)] + [("fix", r) for r in extra_fix] + [("src", src_root)]:
+    for origin, root in ([("hand", hand_root), ("fix", fix_root)] + [("fix", r) for r in extra_fix]
+                         + [("src", src_root)]):
         for stem, path in _scan(root).items():
             chosen.setdefault(stem, (origin, path))
-    hands = _anchors([fix_root] + list(extra_fix))
+    hands = _anchors([hand_root, fix_root] + list(extra_fix))
     items = []
     for stem in sorted(chosen):
         origin, path = chosen[stem]
@@ -256,10 +279,8 @@ def collect(fix_root=FIX, src_root=SRC, extra_fix=(), warn=None, xmb_out=None):
             warn("%s: name longer than %d, skipped" % (stem, pak.NAME_MAX)); continue
         if it.cell[0] > 512 or it.cell[1] > 512:
             warn("%s: cell %s over 512, skipped" % (stem, it.cell)); continue
-        if sp.frames and it.n != sp.frames:
-            warn("%s: %d frames, docs/ASSETS.md says %d" % (stem, it.n, sp.frames))
-        if sp.cell and it.cell != sp.cell and not name.startswith(("neon_sign_", "tex_")):
-            warn("%s: cell %s, docs/ASSETS.md says %s" % (stem, it.cell, sp.cell))
+        for m in size_problems(name, it.cell, it.n):
+            warn("%s: %s" % (stem, m))
         items.append(it)
     return items
 
@@ -370,10 +391,11 @@ def build_pak(items, warn=None):
     return pak.write(pages, sprites, None)
 
 
-def build(fix_root=FIX, src_root=SRC, out=OUT, extra_fix=(), verbose=False):
+def build(fix_root=FIX, src_root=SRC, out=OUT, extra_fix=(), verbose=False, hand_root="auto"):
     msgs = []
     warn = msgs.append
-    items = collect(fix_root, src_root, extra_fix, warn, xmb_out=os.path.join(os.path.dirname(out), "xmb"))
+    items = collect(fix_root, src_root, extra_fix, warn, xmb_out=os.path.join(os.path.dirname(out), "xmb"),
+                    hand_root=hand_root)
     data = build_pak(items, warn)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "wb") as f:
@@ -383,10 +405,11 @@ def build(fix_root=FIX, src_root=SRC, out=OUT, extra_fix=(), verbose=False):
               t4=sum(p.pixel_bytes for p in pk.pages if p.fmt == 4),
               t8=sum(p.pixel_bytes for p in pk.pages if p.fmt == 8),
               src=sum(1 for i in items if i.origin == "src"), fix=sum(1 for i in items if i.origin == "fix"),
+              hand=sum(1 for i in items if i.origin == "hand"),
               warnings=msgs)
     if verbose:
-        print("chrome.pak: %d sprites (%d fix, %d src), %d frames, %d pages, %d KB (T4 %d KB, T8 %d KB)" % (
-            st["sprites"], st["fix"], st["src"], st["frames"], st["pages"], st["bytes"] // 1024,
+        print("chrome.pak: %d sprites (%d hand, %d fix, %d src), %d frames, %d pages, %d KB (T4 %d KB, T8 %d KB)" % (
+            st["sprites"], st["hand"], st["fix"], st["src"], st["frames"], st["pages"], st["bytes"] // 1024,
             st["t4"] // 1024, st["t8"] // 1024))
         for i, p in enumerate(pk.pages):
             print("  page %2d: T%d %3dx%-3d %s %6d bytes" % (i, p.fmt, p.w, p.h,

@@ -19,7 +19,10 @@ make assets          # assets/build/chrome.pak and the XMB images (Python)
 make                 # EBOOT.PBP for the PSP (dev build: debug menu on Select, timing line)
 make RELEASE=1       # release build: no debug menu, no timing line
 make test            # unit tests on the Mac/PC, no PSP SDK needed
-make test-tools      # Python tests of the art tools
+make test-tools      # Python tests of the art tools and the editor server
+make test-editor     # JS tests of the editor (node --test, Node 20+)
+make editor          # the WORKSHOP content editor on http://127.0.0.1:8765/
+make data            # data/*.json -> src/gen/*.c (validates first)
 scripts/make_release.sh 0.3-alpha   # release ZIP in release/
 ```
 
@@ -34,6 +37,34 @@ art archive, and the PSP dev and release builds. Each run uploads two artifacts,
 folder with README and licenses). Pushing a tag `v*` (for example `git tag -a v0.4-alpha -m ... &&
 git push origin v0.4-alpha`) also publishes a GitHub Release with the release package as
 `CHROME_OVERDRIVE_<tag>.zip`; alpha and beta tags are marked as pre-release.
+
+## Editor (WORKSHOP)
+
+A local web app to draw maps, check and paint the art and edit enemy data, so content can be built
+by hand ([docs/EDITOR_SPEC.md](EDITOR_SPEC.md)). It needs only Python 3 with numpy and a browser.
+
+```bash
+make editor                                  # = python3 -m tools.editor, opens the browser
+python3 -m tools.editor --no-browser --port 8800   # other port, no browser
+```
+
+It listens on `127.0.0.1` only and refuses requests from other web pages (Host and Origin are
+checked). It writes only below `data/` and `assets/hand/`; the BUILD tab runs `make data` and
+`make assets`, which write `src/gen/` and `assets/build/`. Keys 1–6 switch tabs (Alt+1–6 inside
+ASSETS and PIXEL, which use the digits themselves).
+
+| Tab | What it does |
+|---|---|
+| 1 MAPS · RUN ROOMS | draws run room templates (`data/maps/rooms/*.json`): size, pillars, doors, props, spawns; the run generator picks them by room type and tier |
+| 2 MAPS · INFILTRATION | draws infiltration floors (`data/maps/infil/*.json`) on the 48 × 40 grid: walls, doors, exit, guards with routes, cameras, objectives |
+| 3 ASSETS | every packable image grouped like `assets/fix/`, with zoom, animation, overlays (cells, feet, gun anchors, tiling) and the checks (size, colours, seams, anchors) |
+| 4 PIXEL | the pixel editor; saves to `assets/hand/<group>/<name>.png`, which wins over `fix/` and `src/` when packing (a reverted file goes to `assets/hand/.trash/`) |
+| 5 ENEMIES | a form for `data/enemies.json` built from `data/enemies.schema.json`: limits, descriptions, changes against the saved file, validation |
+| 6 BUILD | runs `make data` (validation report + generated C) and `make assets` (chrome.pak) and shows the log; then `make` and copy `dist/PSP/GAME/CHROME/` |
+
+Every map is validated by `tools/mapgen` (also on save); `make data` refuses to write anything while
+one has an error, and `python3 -m tools.mapgen --check` (run by CI) fails when `src/gen/` is out of
+date. Commit `data/`, `src/gen/` and `assets/hand/` together.
 
 ## Layout
 
