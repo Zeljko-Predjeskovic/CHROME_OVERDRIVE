@@ -335,7 +335,7 @@ sw/w/nw mirrored, frames spread over each action's startup/active/recovery; host
 hit flash, Overdrive afterimages, slash effects tinted by code, gun overlay at the hand anchor,
 corpses, textured floor; draws sorted by page). Tests: `make test`, `make test-tools`.
 
-## Build 19: picture test
+## Build 20: Infiltration mode, drone rework, hold to fire
 
 `make clean && make SHOTS=1 && cp assets/build/chrome.pak . && scripts/ppsspp_autotest.sh 90` runs fixed scenes
 (start room, shop, far corner, pillar room, fight) in PPSSPP's software renderer and writes `shots/*.bmp`.

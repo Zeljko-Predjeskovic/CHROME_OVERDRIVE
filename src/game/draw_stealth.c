@@ -294,7 +294,7 @@ static void draw_cones(const Game *g) {
     for (int i = 0; i < s->map.ng; i++) {
         int a = s->g[i].actor;
         if (a < 0 || !c->a[a].alive || s->g[i].st == GS_DOWN || !near_screen(c->a[a].x, c->a[a].y, 0)) continue;
-        int alpha = 45 + (int)(60 * s->g[i].meter);
+        int alpha = 85 + (int)(80 * s->g[i].meter);   /* B20: 45 was invisible on the dark floor (picture test) */
         uint32_t col = s->g[i].st == GS_ALERT ? col_mix(C_WHITE, C_RED, 0.5f) : s->g[i].st == GS_PATROL ? C_WHITE : col_mix(C_WHITE, C_YELLOW, 0.5f);
         cone(&s->map, c->a[a].x, c->a[a].y, s->g[i].face, GUARD_HALF, GUARD_RANGE, col_a(col, alpha));
     }
@@ -304,7 +304,7 @@ static void draw_cones(const Game *g) {
         int off = s->cam[k].off != 0;
         if (s->cam[k].off < 0) continue;        /* shut down or destroyed: no cone at all */
         cone(&s->map, cs->x, cs->y, s->cam[k].face, CAM_HALF, CAM_RANGE,
-             off ? col_a(C_GREY, 40) : col_a(C_RED, 50 + (int)(70 * s->cam[k].meter)));
+             off ? col_a(C_GREY, 40) : col_a(C_RED, 80 + (int)(80 * s->cam[k].meter)));
     }
 }
 
