@@ -1,0 +1,127 @@
+/* ASSETS and PIXEL tabs (docs/EDITOR_SPEC.md D4, D14, D15). Classes start with ax- (assets) or px- (pixel). */
+.ax-root, .px-root {
+  --ax-bg: #0b0f1e; --ax-bg2: #11162a; --ax-bg3: #182040; --ax-line: #263055; --ax-text: #d6dcf0;
+  --ax-dim: #7d86a8; --ax-cyan: #3ef2ff; --ax-mag: #ff3ea5; --ax-amber: #ffb02e; --ax-red: #ff4b5c;
+  --ax-green: #3cc080;
+  display: flex; height: 100%; min-height: 0; overflow: hidden; background: var(--ax-bg); color: var(--ax-text);
+  font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.ax-root *, .px-root * { box-sizing: border-box; }
+.ax-root button, .px-root button, .ax-root select, .px-root select, .ax-root input, .px-root input {
+  font: inherit; color: var(--ax-text); background: var(--ax-bg3); border: 1px solid var(--ax-line);
+  border-radius: 3px; padding: 3px 7px;
+}
+.ax-root button, .px-root button { cursor: pointer; }
+.ax-root button:hover, .px-root button:hover { border-color: var(--ax-cyan); color: #fff; }
+.ax-root button.on, .px-root button.on { background: #0f3a4a; border-color: var(--ax-cyan); color: var(--ax-cyan); }
+.ax-root button:disabled, .px-root button:disabled { opacity: .4; cursor: default; }
+.ax-root button.danger:hover, .px-root button.danger:hover { border-color: var(--ax-red); color: var(--ax-red); }
+.ax-root button.primary, .px-root button.primary { border-color: var(--ax-mag); color: var(--ax-mag); }
+.ax-root input[type=checkbox], .px-root input[type=checkbox] { accent-color: var(--ax-cyan); padding: 0; }
+.ax-root label, .px-root label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; white-space: nowrap; }
+.ax-root h3, .px-root h3 {
+  margin: 10px 0 5px; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--ax-dim); font-weight: 600;
+}
+.ax-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ax-sep { width: 1px; align-self: stretch; background: var(--ax-line); margin: 0 4px; }
+.ax-muted { color: var(--ax-dim); }
+.ax-pixelated, .ax-root canvas, .px-root canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+
+/* badges */
+.ax-badge { display: inline-block; padding: 0 5px; border-radius: 3px; font-size: 10px; line-height: 16px; border: 1px solid; text-transform: uppercase; letter-spacing: .05em; }
+.ax-badge.hand { color: var(--ax-mag); border-color: var(--ax-mag); }
+.ax-badge.fix { color: var(--ax-cyan); border-color: #1f6f7a; }
+.ax-badge.src { color: var(--ax-amber); border-color: #7a5a1f; }
+.ax-badge.over { color: #0b0f1e; background: var(--ax-mag); border-color: var(--ax-mag); }
+.ax-badge.error { color: #fff; background: #a3203a; border-color: var(--ax-red); }
+.ax-badge.warn { color: #0b0f1e; background: var(--ax-amber); border-color: var(--ax-amber); }
+.ax-badge.info { color: var(--ax-dim); border-color: var(--ax-line); }
+
+/* checkerboards behind pixel art */
+.ax-check-dark { background-color: #1a1f33; background-image:
+  linear-gradient(45deg, #232a44 25%, transparent 25%, transparent 75%, #232a44 75%),
+  linear-gradient(45deg, #232a44 25%, transparent 25%, transparent 75%, #232a44 75%);
+  background-size: 16px 16px; background-position: 0 0, 8px 8px; }
+.ax-check-light { background-color: #e8e8ee; background-image:
+  linear-gradient(45deg, #c9c9d4 25%, transparent 25%, transparent 75%, #c9c9d4 75%),
+  linear-gradient(45deg, #c9c9d4 25%, transparent 25%, transparent 75%, #c9c9d4 75%);
+  background-size: 16px 16px; background-position: 0 0, 8px 8px; }
+
+/* ---------- ASSETS ---------- */
+.ax-side { width: 190px; flex: none; border-right: 1px solid var(--ax-line); padding: 10px; overflow: auto; background: var(--ax-bg2); }
+.ax-side input[type=search] { width: 100%; }
+.ax-groups { list-style: none; margin: 0; padding: 0; }
+.ax-groups li { display: flex; justify-content: space-between; padding: 4px 6px; border-radius: 3px; cursor: pointer; border-left: 2px solid transparent; }
+.ax-groups li:hover { background: var(--ax-bg3); }
+.ax-groups li.sel { background: var(--ax-bg3); border-left-color: var(--ax-cyan); color: var(--ax-cyan); }
+.ax-groups .n { color: var(--ax-dim); }
+.ax-groups .iss { color: var(--ax-amber); margin-left: 4px; }
+.ax-legend { margin-top: 12px; display: grid; gap: 4px; color: var(--ax-dim); }
+
+.ax-gridwrap { flex: 1 1 0; min-width: 150px; overflow: auto; padding: 10px; }
+.ax-gridhead { display: flex; justify-content: space-between; color: var(--ax-dim); margin-bottom: 8px; }
+.ax-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.ax-card { background: var(--ax-bg2); border: 1px solid var(--ax-line); border-radius: 4px; padding: 6px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; position: relative; }
+.ax-card:hover { border-color: #2f7f8a; }
+.ax-card.sel { border-color: var(--ax-cyan); box-shadow: 0 0 0 1px var(--ax-cyan), 0 0 12px #3ef2ff33; }
+.ax-thumb { height: 84px; display: flex; align-items: center; justify-content: center; border-radius: 3px; overflow: hidden; }
+.ax-thumb > div { background-repeat: no-repeat; image-rendering: pixelated; }
+.ax-card .nm { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ax-card .bd { display: flex; gap: 3px; flex-wrap: wrap; }
+.ax-card .dot { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; }
+.ax-card .dot.error { background: var(--ax-red); box-shadow: 0 0 6px var(--ax-red); }
+.ax-card .dot.warn { background: var(--ax-amber); }
+
+.ax-detail { flex: 0 1 52%; max-width: 680px; min-width: 300px; border-left: 1px solid var(--ax-line); display: flex; flex-direction: column; min-height: 0; background: var(--ax-bg2); }
+.ax-detail.empty { align-items: center; justify-content: center; color: var(--ax-dim); }
+.ax-dhead { padding: 10px; border-bottom: 1px solid var(--ax-line); }
+.ax-dhead .title { font-size: 14px; color: #fff; margin-bottom: 4px; word-break: break-all; }
+.ax-dtools { padding: 6px 10px; border-bottom: 1px solid var(--ax-line); display: grid; gap: 6px; }
+.ax-stagewrap { flex: 1 1 auto; overflow: auto; min-height: 160px; padding: 12px; }
+.ax-stage { display: flex; gap: 16px; align-items: flex-start; }
+.ax-stage figure { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.ax-stage figcaption { color: var(--ax-dim); font-size: 10px; text-transform: uppercase; letter-spacing: .1em; }
+.ax-stage canvas { display: block; outline: 1px solid var(--ax-line); }
+.ax-dfoot { border-top: 1px solid var(--ax-line); padding: 8px 10px; max-height: 40%; overflow: auto; }
+.ax-swatches { display: flex; flex-wrap: wrap; gap: 3px; }
+.ax-sw { display: flex; align-items: center; gap: 4px; padding: 1px 4px 1px 1px; border: 1px solid var(--ax-line); border-radius: 3px; font-size: 10px; }
+.ax-sw i { width: 14px; height: 14px; display: inline-block; border-radius: 2px; }
+.ax-sw.off { border-color: var(--ax-amber); }
+.ax-issues { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+.ax-issues li { display: flex; gap: 6px; align-items: baseline; }
+.ax-frameno { min-width: 54px; text-align: center; color: var(--ax-cyan); }
+
+/* ---------- PIXEL ---------- */
+.px-root { flex-direction: column; }
+.px-top { display: flex; gap: 6px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--ax-line); background: var(--ax-bg2); flex-wrap: wrap; }
+.px-top .name { color: #fff; font-size: 13px; margin-right: 6px; }
+.px-top .dirty { color: var(--ax-mag); }
+.px-main { flex: 1 1 auto; display: flex; min-height: 0; }
+.px-tools { width: 44px; flex: none; display: flex; flex-direction: column; gap: 3px; padding: 6px 4px; border-right: 1px solid var(--ax-line); background: var(--ax-bg2); }
+.px-tools button { width: 36px; height: 32px; padding: 0; font-size: 15px; position: relative; }
+.px-tools button small { position: absolute; right: 2px; bottom: 0; font-size: 8px; color: var(--ax-dim); }
+.px-stage { flex: 1 1 auto; position: relative; overflow: hidden; background: #070a14; cursor: crosshair; }
+.px-stage.panning { cursor: grabbing; }
+.px-stage canvas { position: absolute; left: 0; top: 0; }
+.px-status { position: absolute; left: 8px; bottom: 6px; color: var(--ax-dim); background: #0b0f1ecc; padding: 2px 6px; border-radius: 3px; pointer-events: none; }
+.px-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--ax-dim); }
+.px-empty select { max-width: 360px; }
+.px-side { width: 250px; flex: none; border-left: 1px solid var(--ax-line); padding: 8px 10px; overflow: auto; background: var(--ax-bg2); }
+.px-colors { display: flex; align-items: center; gap: 10px; }
+.px-pair { position: relative; width: 46px; height: 46px; }
+.px-pair div { position: absolute; width: 30px; height: 30px; border: 2px solid #fff; border-radius: 3px; }
+.px-pair .p { left: 0; top: 0; z-index: 1; }
+.px-pair .s { right: 0; bottom: 0; border-color: var(--ax-dim); }
+.px-pal { display: grid; grid-template-columns: repeat(auto-fill, 18px); gap: 2px; }
+.px-pal button { width: 18px; height: 18px; padding: 0; border-radius: 2px; border: 1px solid #0006; }
+.px-pal button.cur { outline: 2px solid var(--ax-cyan); outline-offset: 0; }
+.px-pal button.alpha { background-size: 8px 8px; }
+.px-preview { display: flex; justify-content: center; padding: 6px; border-radius: 3px; }
+.px-frames { flex: none; display: flex; gap: 6px; align-items: center; padding: 6px 10px; border-top: 1px solid var(--ax-line); background: var(--ax-bg2); overflow-x: auto; }
+.px-frame { flex: none; border: 1px solid var(--ax-line); border-radius: 3px; padding: 2px; cursor: pointer; text-align: center; font-size: 10px; color: var(--ax-dim); }
+.px-frame.sel { border-color: var(--ax-cyan); color: var(--ax-cyan); }
+.px-frame canvas { display: block; }
+.px-savebar { display: flex; gap: 8px; align-items: center; padding: 6px 10px; background: #2a0f2a; border-bottom: 1px solid var(--ax-mag); }
+.px-savebar pre { margin: 0; max-height: 120px; overflow: auto; white-space: pre-wrap; flex: 1; color: var(--ax-dim); }
+.px-help { color: var(--ax-dim); font-size: 10px; line-height: 1.6; }
+.px-help kbd { color: var(--ax-cyan); font: inherit; }

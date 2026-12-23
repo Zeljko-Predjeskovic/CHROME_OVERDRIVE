@@ -159,3 +159,31 @@ All JSON unless noted. Paths are checked against traversal. The server writes on
   - C (`make test`): every generated template is valid in the game and is actually picked, and the
     same seed gives the same map.
   - CI runs all three.
+
+## 14. Proposals (ASSET UI)
+
+Waiting for approval; the ASSETS and PIXEL tabs already work this way.
+
+- **D121 Passing `open()` arguments.** The PIXEL tab reads them from `mount(root, ctx, args)` or
+  from `ctx.args`, and it also has `tab.open(args)` for when it is already mounted. The shell should
+  use one of these (`args = { path, layer, asset? }`; `asset` is the `/api/assets` record and saves a
+  second request).
+- **D122 Edits survive a tab switch.** The PIXEL tab keeps the open image, history and colours at
+  module level, so switching to another tab and back loses nothing. A page-level `beforeunload`
+  warns while edits are unsaved. `tab.dirty` and `tab.beforeLeave()` are there if the shell wants
+  to ask before switching.
+- **D123 Preview timing.** Strips play at 60 ticks per second with the rates in `src/game/anim.c`
+  (idle 8, run/walk 5, miniboss/boss walk 6, drone fly/low 4, aim 10, hack 8, od 6; hold: guard 3,
+  parry 5, death 6, boss phase 8). Attacks, hits and dashes are spread over the move's length in the
+  game, so the preview uses 4 ticks per frame and marks it "(est.)"; fx use 3, other images 8. If
+  anim.c changes, `lib/strip.js` must follow (`strip.test.mjs` pins the numbers).
+- **D124 `anchors` shape.** The browser draws gun anchors from `anchors` in `/api/assets` as the
+  per-frame list of `player_anchors.json` for the file's direction (`[{L, R, gun}, …]`); `weapon_*`
+  files show the grip at 16,8. The server should send exactly that list.
+- **D125 Painting rules.** Every tool is clipped to the current frame (no paint bleeds into the next
+  cell). Flood fill is 4-neighbour, contiguous, tolerance 0 by default (largest channel difference);
+  all alpha-0 pixels count as one colour. Moving a selection keeps the pixels under its transparent
+  parts. "Dup → next" copies the frame onto the next cell, because the frame count is fixed (D15).
+- **D126 Half-transparent pixels.** The browser canvas premultiplies alpha, so pixels with alpha
+  between 1 and 254 can shift by one step on load and save. The game art uses only alpha 0 and 255;
+  a check for half-transparent pixels in `/api/assets/check` would catch the rest.
