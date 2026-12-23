@@ -1,0 +1,89 @@
+{
+  "format": 1,
+  "name": "back_alley_clinic",
+  "types": [
+    "clinic"
+  ],
+  "tier_min": 1,
+  "tier_max": 3,
+  "weight": 1,
+  "hw": 160,
+  "hh": 160,
+  "pillars": [],
+  "doors": {
+    "yneg": [
+      -88,
+      0,
+      88
+    ],
+    "ypos": [
+      -88,
+      0,
+      88
+    ]
+  },
+  "props": [
+    {
+      "sprite": "prop_locker",
+      "x": -136,
+      "y": -180,
+      "h": 0
+    },
+    {
+      "sprite": "prop_server_rack",
+      "x": -48,
+      "y": -180,
+      "h": 0
+    },
+    {
+      "sprite": "prop_terminal",
+      "x": 48,
+      "y": -180,
+      "h": 0
+    },
+    {
+      "sprite": "prop_locker",
+      "x": 136,
+      "y": -180,
+      "h": 0
+    },
+    {
+      "sprite": "neon_sign_b",
+      "x": -130,
+      "y": -169,
+      "h": 16
+    },
+    {
+      "sprite": "neon_sign_b",
+      "x": 130,
+      "y": -169,
+      "h": 16
+    },
+    {
+      "sprite": "prop_locker",
+      "x": -180,
+      "y": -100,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_a",
+      "x": -180,
+      "y": -20,
+      "h": 0
+    },
+    {
+      "sprite": "prop_barrel",
+      "x": -180,
+      "y": 60,
+      "h": 0
+    },
+    {
+      "sprite": "prop_streetlamp",
+      "x": -180,
+      "y": 130,
+      "h": 0
+    }
+  ],
+  "spawns": [],
+  "note": "A cramped back-alley clinic: lockers and a terminal behind the walls, the cyberdoc's chair at the stand."
+}

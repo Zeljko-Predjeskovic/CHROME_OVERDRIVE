@@ -2,6 +2,7 @@
  * deterministic by seed. */
 #include <string.h>
 #include "run/runmap.h"
+#include "gen/rooms_gen.h"
 
 #define START_HALF 180
 #define EXIT_HALF  230
@@ -207,7 +208,7 @@ static void place_doors(RunMap *m, Room *r, uint32_t *s, int keep_single) {
 static void place_pillars(Room *r, uint32_t *s) {
     r->npillars = 0;
     if (runmap_peaceful(r->type) || r->type == ROOM_START) return;
-    int n = rnd_n(s, RUN_PILLARS_MAX + 1);
+    int n = rnd_n(s, RUN_PILLARS_GEN + 1);
     int xmax = r->hw - RUN_PILLAR_HALF - 20, ymax = r->hh - RUN_ENTRY_IN_GEN - RUN_PILLAR_HALF - 20;
     int x = r->hw * 35 / 100 + rnd_n(s, r->hw * 20 / 100 + 1);
     int y = rnd_n(s, ymax + 1);
@@ -217,6 +218,93 @@ static void place_pillars(Room *r, uint32_t *s) {
         r->pillar[k].y = (int16_t)(k ? -y : y);
     }
     r->npillars = (uint8_t)n;
+}
+
+/* ---- room templates (EDITOR_SPEC D8-D10, D21-D31) */
+
+static const RoomTemplate *s_tpl;            /* NULL = the generated table */
+static int s_ntpl = -1, s_tpl_pct = -1;
+
+void runmap_set_templates(const RoomTemplate *t, int n) {
+    s_tpl = t;
+    s_ntpl = t ? (n < 0 ? 0 : n > RUN_TPL_NONE ? RUN_TPL_NONE : n) : -1;
+}
+void runmap_set_template_pct(int pct) { s_tpl_pct = pct; }
+int runmap_template_count(void) {
+    if (s_ntpl >= 0) return s_ntpl;
+    return g_room_template_count < RUN_TPL_NONE ? g_room_template_count : RUN_TPL_NONE;
+}
+const RoomTemplate *runmap_template(int idx) {
+    if (idx < 0 || idx >= runmap_template_count()) return 0;
+    return s_tpl ? &s_tpl[idx] : &g_room_templates[idx];
+}
+
+int runmap_template_fits(const RoomTemplate *t, int type, int tier, const int need[2]) {
+    if (!t || t->weight == 0 || (unsigned)type >= ROOM_TYPE_COUNT || !(t->types & (1u << type))) return 0;
+    if (tier < t->tier_min || tier > t->tier_max) return 0;
+    return t->ndoors[WALL_YNEG] >= need[WALL_YNEG] && t->ndoors[WALL_YPOS] >= need[WALL_YPOS];
+}
+
+/* D8, D22: with ROOM_TPL_PCT percent a template among the fitting ones, by weight; a stream of its
+ * own (ts), so the rooms without a template come out exactly as before */
+static int pick_template(int type, int tier, const int need[2], uint32_t ts) {
+    int n = runmap_template_count(), pct = s_tpl_pct >= 0 ? s_tpl_pct : ROOM_TPL_PCT, total = 0;
+    if (n == 0) return RUN_TPL_NONE;
+    rnd(&ts);
+    if (rnd_n(&ts, 100) >= pct) return RUN_TPL_NONE;
+    for (int i = 0; i < n; i++) if (runmap_template_fits(runmap_template(i), type, tier, need)) total += runmap_template(i)->weight;
+    if (total == 0) return RUN_TPL_NONE;
+    int k = rnd_n(&ts, total);
+    for (int i = 0; i < n; i++) {
+        const RoomTemplate *t = runmap_template(i);
+        if (!runmap_template_fits(t, type, tier, need)) continue;
+        if (k < t->weight) return i;
+        k -= t->weight;
+    }
+    return RUN_TPL_NONE;
+}
+
+/* D29: the doors of a wall take allowed spots of the template (a seeded choice when it offers more
+ * than needed), left to right in the slot order of the rooms behind them like place_doors */
+static void tpl_place_doors(RunMap *m, Room *r, const RoomTemplate *t) {
+    for (int wall = WALL_YNEG; wall <= WALL_YPOS; wall++) {
+        int idx[RUN_DOORS_MAX], n = 0, a = t->ndoors[wall];
+        for (int d = 0; d < r->ndoors; d++) if (r->door[d].wall == wall) idx[n++] = d;
+        for (int i = 1; i < n; i++)
+            for (int j = i; j > 0 && m->room[r->door[idx[j]].to].slot < m->room[r->door[idx[j - 1]].to].slot; j--) {
+                int x = idx[j]; idx[j] = idx[j - 1]; idx[j - 1] = x;
+            }
+        if (n == 0 || a == 0) continue;
+        int pick[RUN_TPL_DOORS_MAX];
+        for (int k = 0; k < a; k++) pick[k] = k;
+        uint32_t s = r->seed ^ 0x7E3A1u ^ (uint32_t)wall * 0x01000193u;
+        rnd(&s);
+        for (int k = 0; k < n && k < a; k++) { int j = k + rnd_n(&s, a - k), x = pick[k]; pick[k] = pick[j]; pick[j] = x; }
+        int used = n < a ? n : a;
+        for (int i = 1; i < used; i++)                      /* the chosen spots, ascending */
+            for (int j = i; j > 0 && pick[j] < pick[j - 1]; j--) { int x = pick[j]; pick[j] = pick[j - 1]; pick[j - 1] = x; }
+        for (int k = 0; k < n; k++) r->door[idx[k]].pos = t->door[wall][pick[k < used ? k : used - 1]];
+    }
+}
+
+/* the template sets size, pillars and door spots; type, tier, waves and seed stay the room's */
+static void apply_template(RunMap *m, Room *r, int idx) {
+    const RoomTemplate *t = runmap_template(idx);
+    r->tpl = (uint8_t)idx;
+    r->hw = t->hw;
+    r->hh = t->hh;
+    r->npillars = t->npillars > RUN_PILLARS_MAX ? RUN_PILLARS_MAX : t->npillars;
+    memset(r->pillar, 0, sizeof(r->pillar));
+    for (int p = 0; p < r->npillars; p++) r->pillar[p] = t->pillar[p];
+    tpl_place_doors(m, r, t);
+}
+
+/* D28: a core room may get one more door per wall from a vendor room (R97), so its template must
+ * hold that one too */
+static void core_need(const Room *r, int need[2]) {
+    need[0] = need[1] = 0;
+    for (int d = 0; d < r->ndoors; d++) need[r->door[d].wall]++;
+    for (int w = 0; w < 2; w++) if (need[w] > 0 && need[w] < RUN_WALL_DOORS) need[w]++;
 }
 
 void runmap_generate_core(RunMap *m, uint32_t seed) {
@@ -293,6 +381,11 @@ void runmap_generate_core(RunMap *m, uint32_t seed) {
         place_pillars(R, &rs);
         build_waves(R, ncombat, &rs);
         R->seed = rs;
+        R->tpl = RUN_TPL_NONE;
+        int need[2];
+        core_need(R, need);
+        int t = pick_template(R->type, R->tier, need, seed * 0x85EBCA6Bu + (uint32_t)r * 0xC2B2AE35u + 0x7E3A11u);
+        if (t != RUN_TPL_NONE) apply_template(m, R, t);
     }
 }
 
@@ -358,6 +451,7 @@ void runmap_generate(RunMap *m, uint32_t seed) {
                 V->hw = (int16_t)(RUN_ROOM_HALF_MIN + 10 * rnd_n(&vs, (RUN_ROOM_HALF_MAX - RUN_ROOM_HALF_MIN) / 10 + 1));
                 V->hh = (int16_t)(RUN_ROOM_HALF_MIN + 10 * rnd_n(&vs, (RUN_ROOM_HALF_MAX - RUN_ROOM_HALF_MIN) / 10 + 1));
                 V->seed = vs;
+                V->tpl = RUN_TPL_NONE;
                 vroom[l] = id++;
                 continue;
             }
@@ -380,7 +474,15 @@ void runmap_generate(RunMap *m, uint32_t seed) {
         link(m, v, core_end(m, l + 1, vside[l]));
     }
     for (int r = 0; r < m->nrooms; r++) {
-        uint32_t ds = m->room[r].seed ^ 0xD00Bu;
-        place_doors(m, &m->room[r], &ds, !runmap_is_vendor(m->room[r].type));
+        Room *R = &m->room[r];
+        if (runmap_is_vendor(R->type)) {              /* D8: the vendor rooms pick too (one door per wall) */
+            static const int need[2] = { 1, 1 };
+            int t = pick_template(R->type, R->tier, need, seed * 0x85EBCA6Bu + (uint32_t)(64 + R->layer) * 0xC2B2AE35u + 0x7E3A11u);
+            if (t != RUN_TPL_NONE) { apply_template(m, R, t); continue; }
+        }
+        if (R->tpl != RUN_TPL_NONE) { tpl_place_doors(m, R, runmap_template(R->tpl)); continue; }
+        uint32_t ds = R->seed ^ 0xD00Bu;
+        place_doors(m, R, &ds, !runmap_is_vendor(R->type));
     }
 }
+

@@ -345,3 +345,51 @@ should match them, or the mirrors get adjusted.
   present, `anchor: [x, y]`. Proposal: the server fills `anchor` from
   `tools.sprite_pack.spec.anchor_for`. Until then the tabs use (cell_w/2, cell_h-1), and (32, 58) for
   `npc_*`. `meta.props` names map to files by name, then name + `_s` (NPCs).
+## 9. Proposals (ROOMS)
+
+Rules the run room templates needed beyond D8–D10. They are built and tested (`tools/mapgen/rooms.py`,
+`tests/test_room_templates.c`) and wait for approval like every proposal. All numbers are `#define`s
+in `src/run/runmap.h`; `rooms.py` reads them from there, so C and Python cannot drift apart.
+
+- **D21 Walls per type.** A `start` template needs door spots on `yneg`, an `exit` template on `ypos`,
+  every other type on both walls (hard error). Fewer than 3 spots on a needed wall is a warning: the
+  template then only fits rooms with that few doors there.
+- **D22 How often.** `ROOM_TPL_PCT` = **45**: each room rolls once on a stream of its own (seed and room
+  index); on a hit it takes a fitting template by `weight`. 45 % keeps the run varied (about 44 % of all
+  rooms over 2000 seeds come from a template) and the gate unchanged within its bands. A templated room
+  keeps its type, tier, waves and seed; only size, pillars, doors, dressing and spawn points change.
+  With an empty table the map is byte for byte the old generator's (tested against a verbatim copy).
+- **D23 Peaceful rooms have no pillars.** Shop and vendor templates stay free (R98), so the stand at
+  (0, −30) and the way to it are never blocked.
+- **D24 Doors.** At most `RUN_TPL_DOORS_MAX` = 5 spots per wall, at least 64 E apart (2 × door half + 16,
+  the rule of `runmap_pillars…`/`run` tests). In front of every spot a lane stays free: no pillar within
+  `RUN_TPL_LANE` = 72 E of that wall across the door width plus body and pillar (|x − door| < 52 E).
+  Entry spots are the run start (0, hh − 40) and (door, ±(hh − 40)); a pillar keeps 28 E (pillar half +
+  body) off each of them.
+- **D25 The boss spot.** Exit templates keep (0, ±35 % of hh) `RUN_TPL_BOSS_CLEAR` = 24 E clear of
+  pillars (the boss spawns there, R76).
+- **D26 Spawn points.** At most 8; inside the walls by the 12 E body, not in a pillar, reachable, and at
+  least `RUN_TPL_SPAWN_GAP` = 64 E from every entry spot. A wave fills them farthest from the player
+  first (the Razor gets the farthest); more enemies than points stand in rings of 18 E around them.
+  Spawn points in an exit template are unused (warning): the exit has the boss, no waves.
+- **D27 Props.** At most 16; the sprite must be a packable, non-directional image under `assets/hand`,
+  `assets/fix` or `assets/src` (a warning when it is not in a `prop/` folder); at most
+  `RUN_TPL_PROP_OUT` = 64 E behind a wall. Warnings: a prop inside the arena (props do not collide), on
+  the camera side (+x/+y), or behind a far door. A template with props replaces the generated street,
+  lanterns and neon signs; the pillar crate stacks and the vendor's stand and figure stay
+  (`prop_lantern` animates as before). A template without props keeps the generated dressing.
+- **D28 Room for a vendor door.** The core graph is made before the vendor rooms (R96/R97) and must
+  not change with them, so a core room's template must hold one more door on each wall that already
+  has doors (a vendor may link there). Vendor rooms need one spot per wall.
+- **D29 Which spots.** When a template offers more spots than the room needs, a seeded choice (from the
+  room's seed) picks them; they are used left to right in the slot order of the rooms behind them, like
+  the random rooms.
+- **D30 Reachability.** 4-neighbour flood fill on the `RUN_TPL_GRID` = 8 E grid with a
+  `RUN_TPL_BODY` = 12 E body from the run start entry; every free grid point and every entry spot must
+  be reached. Other limits: name ≤ 31 characters, tiers 0..4 with min ≤ max, weight 1..100, fewer than
+  255 templates (`RUN_TPL_NONE` = 0xFF).
+- **D31 Engine limits.** `RUN_PILLARS_MAX` 2 → 8 (the random rooms still get 0–2, `RUN_PILLARS_GEN`),
+  `DECOR_MAX` 40 → 64. In template rooms the test bot walks a breadth-first path on the same 8 E grid
+  when the straight line is blocked, and always goes to the free spot in front of a door first.
+  Tests swap the table with `runmap_set_templates(t, n)` (NULL = the generated one) and force the
+  share with `runmap_set_template_pct(pct)` (−1 = `ROOM_TPL_PCT`).

@@ -1,0 +1,151 @@
+{
+  "format": 1,
+  "name": "razor_arena",
+  "types": [
+    "elite"
+  ],
+  "tier_min": 2,
+  "tier_max": 3,
+  "weight": 1,
+  "hw": 208,
+  "hh": 208,
+  "pillars": [
+    {
+      "x": -88,
+      "y": -72
+    },
+    {
+      "x": 88,
+      "y": -72
+    },
+    {
+      "x": -88,
+      "y": 72
+    },
+    {
+      "x": 88,
+      "y": 72
+    },
+    {
+      "x": 0,
+      "y": 0
+    }
+  ],
+  "doors": {
+    "yneg": [
+      -112,
+      0,
+      112
+    ],
+    "ypos": [
+      -112,
+      0,
+      112
+    ]
+  },
+  "props": [
+    {
+      "sprite": "prop_ac_unit",
+      "x": -176,
+      "y": -228,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_a",
+      "x": -56,
+      "y": -228,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_b",
+      "x": 56,
+      "y": -228,
+      "h": 0
+    },
+    {
+      "sprite": "prop_dumpster",
+      "x": 168,
+      "y": -228,
+      "h": 0
+    },
+    {
+      "sprite": "neon_sign_c",
+      "x": -170,
+      "y": -217,
+      "h": 16
+    },
+    {
+      "sprite": "neon_sign_f",
+      "x": 172,
+      "y": -217,
+      "h": 16
+    },
+    {
+      "sprite": "prop_lantern",
+      "x": -76,
+      "y": -217,
+      "h": 22
+    },
+    {
+      "sprite": "prop_lantern",
+      "x": -58,
+      "y": -217,
+      "h": 22
+    },
+    {
+      "sprite": "prop_lantern",
+      "x": 56,
+      "y": -217,
+      "h": 22
+    },
+    {
+      "sprite": "prop_lantern",
+      "x": 74,
+      "y": -217,
+      "h": 22
+    },
+    {
+      "sprite": "prop_streetlamp",
+      "x": -228,
+      "y": -150,
+      "h": 0
+    },
+    {
+      "sprite": "prop_vending",
+      "x": -228,
+      "y": -60,
+      "h": 0
+    },
+    {
+      "sprite": "prop_streetlamp",
+      "x": -228,
+      "y": 40,
+      "h": 0
+    },
+    {
+      "sprite": "prop_barrel",
+      "x": -228,
+      "y": 140,
+      "h": 0
+    }
+  ],
+  "spawns": [
+    {
+      "x": 0,
+      "y": -96
+    },
+    {
+      "x": 0,
+      "y": 96
+    },
+    {
+      "x": -160,
+      "y": 0
+    },
+    {
+      "x": 160,
+      "y": 0
+    }
+  ],
+  "note": "A square pit with four corner blocks and one in the middle: room to dash past a charge, and something to put between you and the Razor."
+}

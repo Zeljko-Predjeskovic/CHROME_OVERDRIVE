@@ -7,6 +7,15 @@
 static void room(Room *r, RoomType t, int hw, int hh) {
     memset(r, 0, sizeof(*r));
     r->type = (uint8_t)t; r->hw = (int16_t)hw; r->hh = (int16_t)hh; r->seed = 12345u;
+    r->tpl = RUN_TPL_NONE;                       /* a random room: the generated dressing */
+}
+
+/* EDITOR_SPEC D27: a template's own props may stand anywhere it put them */
+static int tpl_prop(const Room *r, const DecorItem *d) {
+    const RoomTemplate *t = runmap_template(r->tpl);
+    for (int k = 0; t && k < t->nprops; k++)
+        if (strcmp(t->prop[k].sprite, d->name) == 0 && d->x == (float)t->prop[k].x && d->y == (float)t->prop[k].y) return 1;
+    return 0;
 }
 
 static int inside_walls(const Room *r, const DecorItem *d) {
@@ -30,7 +39,7 @@ TEST(decor_street_props_stand_behind_the_far_walls_only) {
             EXPECT(n > 4);
             for (int k = 0; k < n; k++) {
                 EXPECT(d[k].name && d[k].name[0]);
-                if (inside_walls(r, &d[k])) continue;        /* pillar stacks and the shop: below */
+                if (inside_walls(r, &d[k]) || tpl_prop(r, &d[k])) continue;   /* pillar stacks and the shop: below */
                 /* outside: behind -x or -y, never on the camera side (+x, +y) */
                 EXPECT(d[k].x < -r->hw - DECOR_WALL_T || d[k].y < -r->hh - DECOR_WALL_T);
                 EXPECT(d[k].x <= r->hw + DECOR_WALL_T && d[k].y <= r->hh + DECOR_WALL_T);
@@ -52,7 +61,7 @@ TEST(decor_inside_the_arena_only_pillar_stacks_and_the_merchant) {
         int n = decor_layout(r, d, DECOR_MAX);
         int stacked = 0;
         for (int k = 0; k < n; k++) {
-            if (!inside_walls(r, &d[k])) continue;
+            if (!inside_walls(r, &d[k]) || tpl_prop(r, &d[k])) continue;
             int on_pillar = 0;
             for (int p = 0; p < r->npillars; p++)
                 on_pillar |= fabsf(d[k].x - r->pillar[p].x) <= RUN_PILLAR_HALF && fabsf(d[k].y - r->pillar[p].y) <= RUN_PILLAR_HALF;

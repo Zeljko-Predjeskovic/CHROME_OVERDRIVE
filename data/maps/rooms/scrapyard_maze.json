@@ -1,0 +1,150 @@
+{
+  "format": 1,
+  "name": "scrapyard_maze",
+  "types": [
+    "combat",
+    "elite"
+  ],
+  "tier_min": 2,
+  "tier_max": 3,
+  "weight": 1,
+  "hw": 208,
+  "hh": 168,
+  "pillars": [
+    {
+      "x": -144,
+      "y": -16
+    },
+    {
+      "x": 144,
+      "y": -16
+    },
+    {
+      "x": -80,
+      "y": 48
+    },
+    {
+      "x": 80,
+      "y": 48
+    },
+    {
+      "x": -16,
+      "y": -32
+    },
+    {
+      "x": 48,
+      "y": -64
+    },
+    {
+      "x": -120,
+      "y": -80
+    },
+    {
+      "x": 136,
+      "y": 72
+    }
+  ],
+  "doors": {
+    "yneg": [
+      -128,
+      0,
+      128
+    ],
+    "ypos": [
+      -128,
+      0,
+      128
+    ]
+  },
+  "props": [
+    {
+      "sprite": "prop_dumpster",
+      "x": -176,
+      "y": -188,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_b",
+      "x": -64,
+      "y": -188,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_a",
+      "x": -40,
+      "y": -184,
+      "h": 0
+    },
+    {
+      "sprite": "prop_dumpster",
+      "x": 64,
+      "y": -188,
+      "h": 0
+    },
+    {
+      "sprite": "prop_barrel",
+      "x": 176,
+      "y": -188,
+      "h": 0
+    },
+    {
+      "sprite": "neon_sign_c",
+      "x": -170,
+      "y": -177,
+      "h": 16
+    },
+    {
+      "sprite": "neon_sign_e",
+      "x": 176,
+      "y": -177,
+      "h": 16
+    },
+    {
+      "sprite": "prop_barrel",
+      "x": -228,
+      "y": -120,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_b",
+      "x": -228,
+      "y": -50,
+      "h": 0
+    },
+    {
+      "sprite": "prop_streetlamp",
+      "x": -228,
+      "y": 20,
+      "h": 0
+    },
+    {
+      "sprite": "prop_dumpster",
+      "x": -228,
+      "y": 100,
+      "h": 0
+    }
+  ],
+  "spawns": [
+    {
+      "x": -176,
+      "y": -40
+    },
+    {
+      "x": 176,
+      "y": -40
+    },
+    {
+      "x": -16,
+      "y": 32
+    },
+    {
+      "x": 0,
+      "y": 56
+    },
+    {
+      "x": -176,
+      "y": 48
+    }
+  ],
+  "note": "Eight scattered scrap piles with no clear line of sight; for deeper fights where the Razor's charge should hit a pile now and then."
+}

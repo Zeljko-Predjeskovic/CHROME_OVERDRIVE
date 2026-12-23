@@ -15,7 +15,8 @@
 #define RUN_ROOMS_MAX    (RUN_CORE_MAX + RUN_VENDORS_MAX)
 #define RUN_DOORS_MAX    6          /* doors per room (B21: 3 per wall at most) */
 #define RUN_WALL_DOORS   3          /* doors on one wall at most */
-#define RUN_PILLARS_MAX  2
+#define RUN_PILLARS_MAX  8          /* EDITOR_SPEC D9: a room template holds up to 8 (was 2) */
+#define RUN_PILLARS_GEN  2          /* R26: the random rooms get 0-2, as before the templates */
 #define RUN_WAVES_MAX    6          /* waves per room (B17, R58) */
 #define RUN_TIER_MAX     4          /* difficulty tier of the exit (B17, R57) */
 #define RUN_WAVE_ENEMIES 6          /* enemies per wave at most (= WAVE_MAX of the arena mode); B17: runmap_wave_bodies */
@@ -60,6 +61,7 @@ typedef struct {
     RoomPillar pillar[RUN_PILLARS_MAX];
     RoomWave wave[RUN_WAVES_MAX];
     uint32_t seed;                 /* for the AI brains of its enemies */
+    uint8_t tpl;                   /* EDITOR_SPEC D8: index into the room templates, RUN_TPL_NONE = random room */
 } Room;
 
 typedef struct {
@@ -100,5 +102,46 @@ int  runmap_wave_cost(const RoomWave *w);
 int  runmap_wave_count(const RoomWave *w);
 int  runmap_room_cost(const Room *r);                       /* all its waves */
 const char *runmap_type_name(RoomType t);
+
+/* ---- Hand-made room templates (docs/EDITOR_SPEC.md D8-D10, D21-D31): data/maps/rooms/<name>.json,
+ * generated into src/gen/rooms_gen.c by `make data`. runmap_generate gives a room a template that
+ * fits its type, tier and doors with ROOM_TPL_PCT percent (seeded); the template sets the size,
+ * the pillars and the allowed door positions, its props replace the street dressing (decor.c) and
+ * its spawn points place the waves (run_flow.c). Without templates the map is the old one. */
+#define RUN_TPL_NONE       0xFF
+#define ROOM_TPL_PCT       45       /* D22: share of the rooms that get a fitting template */
+#define RUN_TPL_DOORS_MAX  5        /* allowed door centres per wall */
+#define RUN_TPL_PROPS_MAX  16
+#define RUN_TPL_SPAWNS_MAX 8
+/* D10/D21 validation geometry (tools/mapgen/rooms.py reads these defines) */
+#define RUN_TPL_BODY       12       /* body radius of the reachability check, E */
+#define RUN_TPL_GRID       8        /* flood fill grid, E */
+#define RUN_TPL_LANE       72       /* depth of the free lane in front of a door, E */
+#define RUN_TPL_SPAWN_GAP  64       /* spawn points stay this far from every entry spot, E */
+#define RUN_TPL_BOSS_CLEAR 24       /* the boss spot (0, +-35 % of hh) stays this far from pillars, E */
+#define RUN_TPL_PROP_OUT   64       /* props stand at most this far outside the walls, E */
+
+typedef struct { const char *sprite; int16_t x, y, h; } RoomTplProp;
+typedef struct { int16_t x, y; } RoomTplSpawn;
+typedef struct {
+    const char *name;
+    uint16_t types;                /* bit (1 << RoomType) per type it can be */
+    uint8_t tier_min, tier_max, weight;
+    int16_t hw, hh;
+    uint8_t npillars, nprops, nspawns;
+    uint8_t ndoors[2];             /* allowed door centres per RoomWall */
+    int16_t door[2][RUN_TPL_DOORS_MAX];   /* ascending */
+    RoomPillar pillar[RUN_PILLARS_MAX];
+    RoomTplProp prop[RUN_TPL_PROPS_MAX];
+    RoomTplSpawn spawn[RUN_TPL_SPAWNS_MAX];
+} RoomTemplate;
+
+/* the active table: NULL (the default) = the generated one; tests swap in their own */
+void runmap_set_templates(const RoomTemplate *t, int n);
+int  runmap_template_count(void);
+void runmap_set_template_pct(int pct);                      /* tests: -1 = ROOM_TPL_PCT */
+const RoomTemplate *runmap_template(int idx);              /* NULL for RUN_TPL_NONE or out of range */
+/* need[wall]: doors the room needs on that wall at most */
+int  runmap_template_fits(const RoomTemplate *t, int type, int tier, const int need[2]);
 
 #endif

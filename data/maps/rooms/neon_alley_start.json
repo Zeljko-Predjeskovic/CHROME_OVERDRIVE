@@ -1,0 +1,141 @@
+{
+  "format": 1,
+  "name": "neon_alley_start",
+  "types": [
+    "start"
+  ],
+  "tier_min": 0,
+  "tier_max": 0,
+  "weight": 1,
+  "hw": 184,
+  "hh": 184,
+  "pillars": [
+    {
+      "x": -112,
+      "y": 16
+    },
+    {
+      "x": 112,
+      "y": 16
+    },
+    {
+      "x": -48,
+      "y": -48
+    },
+    {
+      "x": 48,
+      "y": -48
+    }
+  ],
+  "doors": {
+    "yneg": [
+      -104,
+      0,
+      104
+    ],
+    "ypos": []
+  },
+  "props": [
+    {
+      "sprite": "prop_dumpster",
+      "x": -160,
+      "y": -204,
+      "h": 0
+    },
+    {
+      "sprite": "prop_vending",
+      "x": -52,
+      "y": -204,
+      "h": 0
+    },
+    {
+      "sprite": "prop_ac_unit",
+      "x": 52,
+      "y": -204,
+      "h": 0
+    },
+    {
+      "sprite": "prop_barrel",
+      "x": 148,
+      "y": -204,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_a",
+      "x": 172,
+      "y": -200,
+      "h": 0
+    },
+    {
+      "sprite": "neon_sign_f",
+      "x": -152,
+      "y": -193,
+      "h": 16
+    },
+    {
+      "sprite": "neon_sign_a",
+      "x": 160,
+      "y": -193,
+      "h": 16
+    },
+    {
+      "sprite": "prop_lantern",
+      "x": 40,
+      "y": -193,
+      "h": 22
+    },
+    {
+      "sprite": "prop_lantern",
+      "x": 58,
+      "y": -193,
+      "h": 22
+    },
+    {
+      "sprite": "prop_streetlamp",
+      "x": -204,
+      "y": -120,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_b",
+      "x": -204,
+      "y": -40,
+      "h": 0
+    },
+    {
+      "sprite": "prop_barrel",
+      "x": -204,
+      "y": 60,
+      "h": 0
+    },
+    {
+      "sprite": "prop_crate_a",
+      "x": -204,
+      "y": 130,
+      "h": 0
+    }
+  ],
+  "spawns": [
+    {
+      "x": -136,
+      "y": -72
+    },
+    {
+      "x": 136,
+      "y": -72
+    },
+    {
+      "x": 0,
+      "y": -72
+    },
+    {
+      "x": -80,
+      "y": 40
+    },
+    {
+      "x": 80,
+      "y": 40
+    }
+  ],
+  "note": "The first alley: four low crate stacks to learn cover against the early punks. No back door; the run starts at the near wall (0, hh - 40)."
+}

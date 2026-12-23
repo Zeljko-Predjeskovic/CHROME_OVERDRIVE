@@ -53,11 +53,31 @@ static void spawn_wave(Game *g) {
     float cy = p->y > 0 ? -0.3f * (float)r->hh : 0.3f * (float)r->hh;
     float rad = 0.45f * half;
     int n = runmap_wave_count(w), k = 0;
+    /* EDITOR_SPEC D26: a template's spawn points, the farthest from the player first; more enemies
+     * than points stand in a small ring around them */
+    const RoomTemplate *t = runmap_template(r->tpl);
+    int ns = t ? t->nspawns : 0, ord[RUN_TPL_SPAWNS_MAX];
+    float far[RUN_TPL_SPAWNS_MAX];
+    for (int i = 0; i < ns; i++) {
+        float dx = (float)t->spawn[i].x - p->x, dy = (float)t->spawn[i].y - p->y;
+        far[i] = dx * dx + dy * dy;
+        ord[i] = i;
+        for (int j = i; j > 0 && far[ord[j]] > far[ord[j - 1]]; j--) { int x = ord[j]; ord[j] = ord[j - 1]; ord[j - 1] = x; }
+    }
     static const AiKind k_order[] = { AI_RAZOR, AI_SWARM, AI_DRONE, AI_GUNSLINGER, AI_STREET_PUNK };   /* Razor first: the far point */
     for (unsigned o = 0; o < sizeof(k_order) / sizeof(k_order[0]); o++)
         for (int j = 0, kind = k_order[o]; j < w->n[kind]; j++, k++) {
             float a = (p->y > 0 ? -1.5707963f : 1.5707963f) + 6.2831853f * (float)k / (float)n;
             float x = rad * cosf(a), y = cy + rad * sinf(a);
+            if (ns > 0) {
+                const RoomTplSpawn *sp = &t->spawn[ord[k % ns]];
+                float ring = (float)(k / ns) * 18.0f, b = 2.3999632f * (float)k;
+                x = (float)sp->x + ring * cosf(b);
+                y = (float)sp->y + ring * sinf(b);
+                float lx = (float)r->hw - BODY_R, ly = (float)r->hh - BODY_R;
+                x = x < -lx ? -lx : x > lx ? lx : x;
+                y = y < -ly ? -ly : y > ly ? ly : y;
+            }
             int e = game_spawn(g, (AiKind)kind, x, y, r->seed + (uint32_t)g->run.wave * 131u + (uint32_t)k);
             if (e >= 0) {                         /* B17, R63: tougher with the tier */
                 Actor *a = &g->cb.a[e];
