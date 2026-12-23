@@ -18,7 +18,10 @@ TEST(hud_every_weapon_hack_and_status_has_its_icon) {
     EXPECT(hud_icon_melee(NULL) == NULL);
     EXPECT(art_exists(hud_icon_gun(&g_pistol)));
     EXPECT(art_exists(hud_icon_gun(&g_shotgun)));
-    for (int h = HACK_WEAPON_BLOCK; h < HACK_COUNT; h++) EXPECT(art_exists(hud_icon_hack((HackId)h)));
+    for (int h = HACK_WEAPON_BLOCK; h < HACK_CAM_LOOP; h++) EXPECT(art_exists(hud_icon_hack((HackId)h)));
+    /* B20: the camera hacks share icon_camera_off (STEALTH_SPEC asset list, drawn by the art agent;
+     * the HUD falls back to the empty slot frame until it is in the pak) */
+    for (int h = HACK_CAM_LOOP; h < HACK_COUNT; h++) EXPECT(hud_icon_hack((HackId)h) != NULL);
     for (int s = ST_BURN; s < ST_COUNT; s++) EXPECT(art_exists(hud_icon_status((StatusId)s)));
     EXPECT(hud_icon_hack(HACK_NONE) == NULL);
     EXPECT(hud_icon_status(ST_NONE) == NULL);

@@ -28,6 +28,8 @@ const HackDef g_hacks[HACK_COUNT] = {
     [HACK_SHORT_CIRCUIT] = { "SHORT CIRCUIT",  4, 45 },
     [HACK_OD_BREAK]      = { "OVERDRIVE BREAK", 5, 15 },
     [HACK_OPTICS]        = { "JAM OPTICS",     4, 60 },   /* V30: the enemies' hack */
+    [HACK_CAM_LOOP]      = { "CAM LOOP",       2, 20 },   /* STEALTH_SPEC S15: camera blind 20 s */
+    [HACK_SHUTDOWN]      = { "SHUTDOWN",       4, 45 },   /* S15: camera off for good */
 };
 
 int hack_progress_pct(const Actor *a) {
@@ -119,6 +121,9 @@ static void land(Combat *c, int i) {
         cb_apply_status_late(c, j, ST_OD_BLOCKED, i);
         abort_upload(c, j);          /* spec 7: the counter to an enemy hacker */
         break;
+    case HACK_CAM_LOOP:              /* S15: the camera itself is the Infiltration game's (stealth_flow.c) */
+    case HACK_SHUTDOWN:
+        break;
     case HACK_OPTICS:                /* spec 7: lock-on and aim help off */
         cb_apply_status_late(c, j, ST_OPTICS_JAMMED, i);   /* drops the lock at once */
         break;
@@ -137,6 +142,7 @@ static void try_start(Combat *c, int i) {
     if (a->hack != HACK_NONE) fail = HACK_FAIL_BUSY;
     else if (h <= HACK_NONE || h >= HACK_COUNT || !(a->hacks & HACK_BIT(h))) fail = HACK_FAIL_UNKNOWN;
     else if (t < 0 || t >= c->n || t == i || !c->a[t].alive || c->a[t].team == a->team) fail = HACK_FAIL_NO_TARGET;
+    else if ((h == HACK_CAM_LOOP || h == HACK_SHUTDOWN) != (c->a[t].camera != 0)) fail = HACK_FAIL_NO_TARGET;   /* S15 */
     else if (a->ram < g_hacks[h].ram) fail = HACK_FAIL_NO_RAM;
     if (fail) { cb_emit(c, EV_HACK_FAIL, i, t, fail); return; }
     a->ram -= g_hacks[h].ram;

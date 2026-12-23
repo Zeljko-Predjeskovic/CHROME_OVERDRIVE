@@ -29,7 +29,10 @@ enum {
 typedef struct { uint16_t pressed, held; float mx, my; uint8_t hack; int8_t hack_at; } Intent;
 
 /* ---- quickhacks (spec 6, 7): src/combat/hack.c. Same rules for the player and every enemy. */
-typedef enum { HACK_NONE, HACK_WEAPON_BLOCK, HACK_SHORT_CIRCUIT, HACK_OD_BREAK, HACK_OPTICS, HACK_COUNT } HackId;
+/* HACK_CAM_LOOP / HACK_SHUTDOWN (Infiltration, STEALTH_SPEC S15) work only on cameras (Actor.camera),
+ * and a camera takes no other hack; the game applies their effect on EV_HACK_DONE */
+typedef enum { HACK_NONE, HACK_WEAPON_BLOCK, HACK_SHORT_CIRCUIT, HACK_OD_BREAK, HACK_OPTICS,
+               HACK_CAM_LOOP, HACK_SHUTDOWN, HACK_COUNT } HackId;
 typedef struct { const char *name; int ram, upload; } HackDef;   /* upload in the hacker's own frames */
 extern const HackDef g_hacks[HACK_COUNT];
 #define HACK_BIT(h) (1u << (h))
@@ -160,6 +163,7 @@ typedef struct {
     int32_t ram_regen;                   /* fixed: own time toward the next RAM point */
     unsigned hacks;                      /* HACK_BIT of every hack it knows */
     int machine;                         /* drones, turrets: Short Circuit hits twice as hard */
+    int camera;                          /* Infiltration wall camera: only camera hacks reach it (S15) */
     HackId hack;                         /* upload running, HACK_NONE = none */
     int hack_target, hack_paid;
     int32_t hack_t, hack_blind;          /* fixed: own time uploading / target out of sight */

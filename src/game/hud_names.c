@@ -20,6 +20,8 @@ const char *hud_icon_hack(HackId h) {
     case HACK_SHORT_CIRCUIT: return "icon_hack_short";
     case HACK_OD_BREAK: return "icon_hack_odbreak";
     case HACK_OPTICS: return "icon_status_jammed";   /* enemy-only hack: its status picture */
+    case HACK_CAM_LOOP:
+    case HACK_SHUTDOWN: return "icon_camera_off";    /* B20, S15: Infiltration; the slot frame until it is in the pak */
     default: return NULL;
     }
 }

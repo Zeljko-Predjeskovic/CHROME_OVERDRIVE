@@ -10,6 +10,7 @@
 #include "input.h"
 #include "game/run_flow.h"
 #include "game/progress_flow.h"
+#include "game/stealth_flow.h"
 
 #define ARENA_HALF      230.0f     /* fighting area: -230..230 E on both axes */
 #define WAVE_FIRST      3          /* punks in wave 1, one more each wave, at most WAVE_MAX */
@@ -43,7 +44,7 @@ typedef struct {
     unsigned acc_pressed;          /* presses during skipped frames are kept for the next step */
 } DebugState;
 
-enum { GAME_MODE_WAVES, GAME_MODE_RUN };   /* debug menu MODE (B14) */
+enum { GAME_MODE_WAVES, GAME_MODE_RUN, GAME_MODE_STEALTH };   /* debug menu MODE (B14); STEALTH from the title (S1) */
 
 typedef struct Game {
     Combat cb;
@@ -77,6 +78,8 @@ typedef struct Game {
     int mode;                          /* GAME_MODE_WAVES (game_init) or GAME_MODE_RUN */
     RunState run;
     ProgFlow pf;                       /* B15: XP, offers, loot, shop, cyberware (run mode only) */
+    SfState sf;                        /* Infiltration (stealth_flow.h) */
+    int to_title;                      /* set when the game wants the title screen; main.c clears it */
 } Game;
 
 void game_init(Game *g);
@@ -91,6 +94,8 @@ int  game_debug_spawn(Game *g, AiKind kind);
 void game_menu_line(int i, const Game *g, char *out, int n);
 /* run mode (run_flow.c) uses these */
 int  game_spawn(Game *g, AiKind kind, float x, float y, uint32_t seed);
+/* the HackId of slot k (0..2) of the hack choice now (camera hacks while locked on a camera) */
+int  game_hack_choice(const Game *g, int k);
 void game_new_run(Game *g);        /* fresh player and fight in the current mode */
 
 #endif

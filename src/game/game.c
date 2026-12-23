@@ -124,7 +124,8 @@ static void new_run(Game *g) {
     memset(g->flash, 0, sizeof(g->flash));
     memset(g->last_act, 0, sizeof(g->last_act));
     g->shake_frames = g->shake_px = g->red_edge = g->banner_frames = 0;
-    if (g->mode == GAME_MODE_RUN) run_begin(g);   /* B14: the start room of a run */
+    if (g->mode == GAME_MODE_STEALTH) sf_begin(g);   /* B20: floor 1 of an infiltration */
+    else if (g->mode == GAME_MODE_RUN) run_begin(g);   /* B14: the start room of a run */
     else start_wave(g, 1);
 }
 
@@ -146,6 +147,10 @@ int game_debug_spawn(Game *g, AiKind kind) {
     int id = spawn_enemy(g, kind, x, y, (uint32_t)g->frame * 7u + (uint32_t)kind);
     if (id >= 0 && g->state == GS_WAVE_CLEAR) g->state = GS_FIGHT;   /* a spawn during the pause is fought now */
     return id;
+}
+
+int game_hack_choice(const Game *g, int k) {
+    return g->mode == GAME_MODE_STEALTH ? sf_hack_slot(g, k) : HACK_WEAPON_BLOCK + k;
 }
 
 int game_enemies_alive(const Game *g) {
@@ -207,7 +212,7 @@ void game_feedback(Game *g, const CombatEvent *e) {
     case EV_FINISHER:       shake(g, 5, 15);  banner(g, "FINISHER"); break;
     case EV_GUARD_BREAK:    banner(g, e->dst == g->player ? "GUARD BROKEN" : "GUARD BREAK"); break;
     case EV_OVERDRIVE_ON:   banner(g, e->src == g->player ? "OVERDRIVE" : "ENEMY OVERDRIVE"); break;
-    case EV_DEATH:          if (e->dst != g->player) g->kills++; break;
+    case EV_DEATH:          if (e->dst != g->player && !(e->dst >= 0 && e->dst < CB_MAX_ACTORS && g->cb.a[e->dst].camera)) g->kills++; break;   /* B20: a camera is no kill */
     case EV_HACK_START:     if (e->dst == g->player && e->src != g->player) banner(g, "ENEMY HACK"); break;
     case EV_HACK_DONE:
         if (e->src == g->player)
@@ -331,6 +336,10 @@ static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly);
 
 void game_update(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
     g->nsfx = 0;   /* one list per update: a paused or frozen game asks for nothing */
+    if (g->mode == GAME_MODE_STEALTH && !g->paused && (pressed & PAD_SELECT)) {   /* B20, S20: the map, not the debug menu */
+        sf_toggle_map(g);
+        return;
+    }
 #ifndef RELEASE   /* the Alpha release has no playtest tester switch and no debug menu */
     if (g->paused && (pressed & PAD_SELECT)) {   /* playtest: this tester is done, the next one starts fresh */
         g->stats_prev = g->stats;
@@ -370,6 +379,8 @@ static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
     stats_frame(&g->stats, g->wave);
     if (g->mode == GAME_MODE_RUN && run_frozen(g)) { tick_feedback(g); run_update(g, pressed); return; }   /* B14: fade, screens */
     if (g->mode == GAME_MODE_RUN && pf_update(g, &pressed)) return;   /* B15: offer / shop screen, pickups */
+    int stealth = g->mode == GAME_MODE_STEALTH;
+    if (stealth && sf_frozen(g)) { tick_feedback(g); sf_update(g, pressed); return; }   /* B20: map, screens */
 
     Intent in[CB_MAX_ACTORS];
     memset(in, 0, sizeof(in));
@@ -379,9 +390,12 @@ static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
         in[g->player] = pad.intent;
         if (pad.lock) combat_lock(&g->cb, g->player);
     }
+    if (stealth) sf_pad(g, &in[g->player], held, pressed);   /* B20: interact, takedown, camera hacks */
     ai_step(&g->ai, &g->cb, in);
+    if (stealth) sf_after_ai(g, in, lx, ly);                   /* st_step: guards that are not ALERT */
     combat_step(&g->cb, in);
     for (int k = 0; k < g->cb.nev; k++) { game_feedback(g, &g->cb.ev[k]); stats_event(&g->stats, &g->cb.ev[k], g->player); }
+    if (stealth) sf_events(g);
     if (g->mode == GAME_MODE_RUN) pf_events(g);   /* B15: XP, credits, drops */
     for (int i = 0; i < g->cb.n; i++) {   /* COMBAT_SPEC 9: the red flash of an unparryable attack has a tone */
         const Actor *a = &g->cb.a[i];
@@ -394,17 +408,19 @@ static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
     }
     g->sfx_pitch = p->od_active ? 50 : 100;
 
-    for (int i = 0; i < g->cb.n; i++) {
+    for (int i = 0; i < g->cb.n && !stealth; i++) {   /* the maze is bigger than the arena: its walls instead */
         Actor *a = &g->cb.a[i];
         a->x = clampf(a->x, ARENA_HALF);
         a->y = clampf(a->y, ARENA_HALF);
     }
     if (g->mode == GAME_MODE_RUN) run_constrain(g);   /* B14: room walls and pillars */
+    if (stealth) sf_constrain(g);                     /* B20: maze walls, cameras stay on theirs */
     tick_feedback(g);
     g->cam_x += (p->x - g->cam_x) * CAM_FOLLOW;
     g->cam_y += (p->y - g->cam_y) * CAM_FOLLOW;
 
     if (g->mode == GAME_MODE_RUN) { run_update(g, pressed); return; }   /* B14: rooms instead of waves */
+    if (stealth) { sf_update(g, pressed); return; }                     /* B20: floors, report */
     switch (g->state) {
     case GS_FIGHT:
         if (!p->alive) { g->state = GS_DEAD; g->timer = RESTART_FRAMES; }
