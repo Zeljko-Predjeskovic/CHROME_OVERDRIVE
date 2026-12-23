@@ -13,6 +13,7 @@
 #include "game/stealth_flow.h"
 #include "game/hub.h"
 #include "game/boss.h"
+#include "game/city_flow.h"
 
 #define ARENA_HALF      230.0f     /* fighting area: -230..230 E on both axes */
 #define WAVE_FIRST      3          /* punks in wave 1, one more each wave, at most WAVE_MAX */
@@ -46,7 +47,7 @@ typedef struct {
     unsigned acc_pressed;          /* presses during skipped frames are kept for the next step */
 } DebugState;
 
-enum { GAME_MODE_WAVES, GAME_MODE_RUN, GAME_MODE_STEALTH, GAME_MODE_HUB };   /* debug menu MODE (B14); STEALTH from the hub (S1); B21: HUB = the hideout (hub.h) */
+enum { GAME_MODE_WAVES, GAME_MODE_RUN, GAME_MODE_STEALTH, GAME_MODE_HUB, GAME_MODE_CITY };   /* B23: CITY = the open city (city_flow.h, CITY_SPEC C1) */   /* debug menu MODE (B14); STEALTH from the hub (S1); B21: HUB = the hideout (hub.h) */
 
 typedef struct Game {
     Combat cb;
@@ -85,6 +86,7 @@ typedef struct Game {
     BossState boss;                    /* B21: the gang leader of the exit room (boss.h) */
     int to_title;                      /* set when the game wants the title screen; main.c clears it */
     HubState hub;                      /* B21: the hideout (hub.h); kept across runs */
+    CityState city;                    /* B23: the open city (city_flow.h) */
 } Game;
 
 void game_init(Game *g);

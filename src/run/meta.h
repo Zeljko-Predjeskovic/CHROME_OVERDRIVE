@@ -9,6 +9,7 @@
 #ifndef RUN_META_H
 #define RUN_META_H
 #include <stdint.h>
+#include "city/world.h"
 
 #define META_VERSION       2
 #define META_BYTES         64       /* version 2 */
@@ -29,6 +30,8 @@ typedef struct {
     uint32_t infil_runs, infil_wins;
     uint32_t best_infil;           /* best infiltration score 0..9 (H8) */
     uint8_t  upg[META_UPG_SLOTS];  /* tier of each hub upgrade, 0 = not bought */
+    /* B23 (version 3, CITY_SPEC C23; SYSTEMS serializes it) */
+    CityWorld city;
 } MetaState;
 
 void meta_fresh(MetaState *m);
