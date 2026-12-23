@@ -69,8 +69,8 @@ typedef struct Game {
     DebugState dbg;
     /* sounds of the last game_update (COMBAT_SPEC 12), each id at most once; main.c plays them */
     int sfx[GAME_SFX_MAX], nsfx;
-    int sfx_pitch;
-    int music;                         /* B21: MusicTrack the game wants now (audio/music.h); main.c hands it to the audio side */                     /* 100, or 50 while the player's Overdrive runs */
+    int sfx_pitch;                     /* 100, or 50 while the player's Overdrive runs */
+    int music;                         /* B21: MusicTrack the game wants now (audio/music.h); main.c hands it to the audio side */
     ActionId last_act[CB_MAX_ACTORS];  /* to hear the start of an unparryable attack */
     /* playtest (ROADMAP 1a gate): Select in the pause screen ends this tester and starts the next */
     PlayStats stats, stats_prev;
