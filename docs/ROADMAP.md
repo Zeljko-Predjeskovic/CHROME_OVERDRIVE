@@ -102,7 +102,7 @@ Phasen nicht: Gates und Phase 5 (Polish, Veröffentlichung) bleiben.
 - [ ] Chromeklinik (Cyberdoc), Waffenhändler, Black Market
 - [ ] Miniboss und Boss (Gang-Anführer, 2–3 Phasen)
 - [ ] Musik und Soundeffekte, HUD-Gestaltung nach den Konzeptbildern
-- [ ] Minimal-Hub, Speichern, permanente Progression
+- [x] Minimal-Hub, Speichern, permanente Progression (Build 21: Versteck mit Missions-Terminal, Fixer und Rekord-Wand, DATA, 12 Upgrades, Speicherformat 2 mit Sicherung; `docs/HUB_SPEC.md` H1–H24; auf der PSP noch nicht getestet)
 - **Gate:** Externe Testspieler spielen den Slice dreimal hintereinander freiwillig.
 
 ## Phase 4 – Produktion
