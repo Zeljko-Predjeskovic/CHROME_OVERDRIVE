@@ -302,6 +302,9 @@ TEST(music_cost_stays_in_the_budget) {
     }
     double worst = secs_of(a, clock()) / 4 * 1e6;
     printf("  cost worst mix %6.0f us per second of audio\n", worst);
-    EXPECT(worst_track < 1500.0);
-    EXPECT(worst < 5000.0);
+    /* B21 CI: wall-clock limits are for the dev machine; shared CI runners are slower and noisy, so
+     * there they only catch a gross regression (x4) - a tight limit made the GitHub run flaky */
+    double slack = getenv("CI") ? 4.0 : 1.0;
+    EXPECT(worst_track < 1500.0 * slack);
+    EXPECT(worst < 5000.0 * slack);
 }
