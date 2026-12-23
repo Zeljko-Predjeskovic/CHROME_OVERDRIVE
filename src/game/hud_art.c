@@ -142,3 +142,72 @@ int draw_hud_art(const Game *g) {
     weapons(g, p);
     return 1;
 }
+
+/* ------------------------------------------------------------------ B20: bottom right and minimap */
+
+/* level, XP and credits in hud_frame_bottom_right (A31); the strip of ui_progress.c stays the
+ * fallback when the frame is missing */
+int hud_art_level_panel(const Game *g) {
+    if (!draw_ui_has("hud_frame_bottom_right") || !draw_ui_has("font_main")) return 0;
+    const Progress *p = &g->pf.p;
+    const float x = SCR_W - HUD_BR_W - 4, y = SCR_H - HUD_BR_H - 4;
+    char s[32];
+    draw_ui("hud_frame_bottom_right", 0, x, y, C_WHITE);
+    snprintf(s, sizeof(s), "LV %d", p->level);
+    gfx_text(x + HUD_BR_LV_TEXT_X, y + HUD_BR_LV_TEXT_Y, s, C_WHITE, 1);
+    int need = progress_xp_to_next(p->level);
+    float frac = need > 0 ? (float)(p->xp - progress_level_threshold(p->level)) / (float)need : 1.0f;
+    frac = frac < 0 ? 0 : frac > 1 ? 1 : frac;
+    gfx_rect(x + HUD_BR_XP_BAR_X, y + HUD_BR_XP_BAR_Y, (float)HUD_BR_XP_BAR_W * frac, HUD_BR_XP_BAR_H, C_OD);
+    gfx_rect(x + HUD_BR_XP_BAR_X, y + HUD_BR_XP_BAR_Y, (float)HUD_BR_XP_BAR_W * frac, 1, RGBA(170, 245, 255, 255));
+    if (p->pending > 0 && (g->frame / 15) % 2) gfx_text(x + HUD_BR_XP_BAR_X + HUD_BR_XP_BAR_W + 6, y + HUD_BR_LV_TEXT_Y, "UP", C_YELLOW, 1);
+    snprintf(s, sizeof(s), "%d CR", p->credits);
+    gfx_text(x + HUD_BR_CR_TEXT_X, y + HUD_BR_CR_TEXT_Y, s, C_YELLOW, 1);
+    int owned = 0, inst = 0;
+    for (int i = 0; i < IMP_COUNT; i++) owned += (p->implants_owned >> i) & 1;
+    for (int k = 0; k < SLOT_COUNT; k++) inst += p->installed[k] != IMP_NONE;
+    snprintf(s, sizeof(s), "CW %d/%d", inst, owned);
+    gfx_text(x + HUD_BR_CW_TEXT_X, y + HUD_BR_CW_TEXT_Y, s, owned > inst ? RGBA(255, 60, 200, 255) : C_DIM, 1);
+    return 1;
+}
+
+/* a panel in the look of the HUD frames: night outline, blue rims, dark fill, cut corners */
+static void hud_panel(float x, float y, float w, float h) {
+    static const uint32_t k[4] = { RGBA(8, 9, 26, 235), RGBA(60, 140, 240, 255), RGBA(16, 48, 94, 255), RGBA(18, 21, 40, 225) };
+    for (int i = 0; i < 4; i++) {
+        float f = (float)i, c = 2;
+        gfx_rect(x + f + c, y + f, w - 2 * f - 2 * c, h - 2 * f, k[i]);
+        gfx_rect(x + f, y + f + c, c, h - 2 * f - 2 * c, k[i]);
+        gfx_rect(x + w - f - c, y + f + c, c, h - 2 * f - 2 * c, k[i]);
+    }
+}
+
+/* the run graph with the minimap_icons art (start, fight, shop, elite, exit; A31) */
+int hud_art_minimap(const Game *g) {
+    if (!draw_ui_has("minimap_icons")) return 0;
+    const RunMap *m = &g->run.map;
+    float px, py, pw, ph;
+    hud_minimap_panel(m, &px, &py, &pw, &ph);
+    hud_panel(px, py, pw, ph);
+    for (int i = 0; i < m->nrooms; i++)
+        for (int d = 0; d < m->room[i].ndoors; d++) {
+            int t = m->room[i].door[d].to;
+            if (m->room[t].layer <= m->room[i].layer) continue;
+            float ax, ay, bx, by;
+            hud_minimap_node(m, i, &ax, &ay);
+            hud_minimap_node(m, t, &bx, &by);
+            gfx_line(ax, ay, bx, by, 1, g->run.visited[i] && g->run.visited[t] ? C_RIM : RGBA(42, 45, 72, 255));
+        }
+    for (int i = 0; i < m->nrooms; i++) {
+        float x, y;
+        hud_minimap_node(m, i, &x, &y);
+        int here = i == g->run.room;
+        uint32_t c = here ? C_WHITE : g->run.cleared[i] ? RGBA(150, 225, 255, 255)
+                   : g->run.visited[i] ? RGBA(205, 205, 220, 255) : RGBA(110, 110, 140, 255);
+        int type = m->room[i].type < ROOM_TYPE_COUNT ? m->room[i].type : ROOM_COMBAT;
+        if (here) gfx_frame(x - 6, y - 6, 12, 12, 1, (g->frame / 20) % 2 ? C_WHITE : C_RIM);
+        draw_ui("minimap_icons", type, x - 4, y - 4, c);
+        if (here) draw_ui("minimap_icons", 5, x + 3, y - 9, C_WHITE);   /* the player marker */
+    }
+    return 1;
+}

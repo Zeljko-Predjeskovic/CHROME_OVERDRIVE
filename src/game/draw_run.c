@@ -1,4 +1,5 @@
 /* Run mode drawing. Only reads the Game state. */
+#include <pspkernel.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -6,6 +7,7 @@
 #include "game/draw_run.h"
 #include "game/draw_sprites.h"
 #include "game/decor.h"
+#include "game/hud_art.h"
 
 #define C_WALL      RGBA(58, 60, 92, 255)
 #define C_OUTSIDE   RGBA(10, 11, 22, 255)
@@ -37,6 +39,53 @@ static void wall_x(const Room *r, int wall, float y, float tall) {
     }
 }
 
+/* ------------------------------------------------------------------ B20: wall textures (A34) */
+
+/* The gfx page of a texture sprite of chrome.pak and its size in texels, or -1. It belongs to
+ * draw_sprites.c (the pak lives there); declared weak so this file builds and keeps the flat
+ * walls until that accessor exists (docs/ASSETS.md A34 has the six lines to add there). */
+extern int draw_sprites_tex_page(const char *name, int *w, int *h) __attribute__((weak));
+
+#define WALL_LIFT 0.35f              /* the textured face sits this far in front of the box face */
+static TVtx3 __attribute__((aligned(16))) s_wallv[DRAW_RUN_STRIPS_MAX * 6];
+static int s_wallN, s_wallPage = -1;
+static const Room *s_wallRoom;
+static uint32_t s_wallSeed;
+
+/* one textured quad per strip, built when the room changes; one texture bind per frame */
+static void build_walls(const Game *g, const Room *r) {
+    s_wallRoom = r; s_wallSeed = g->run.map.seed; s_wallN = 0; s_wallPage = -1;
+    int tw = 0, th = 0;
+    int page = draw_sprites_tex_page ? draw_sprites_tex_page(draw_run_wall_texture(r, g->run.room), &tw, &th) : -1;
+    if (page < 0 || th <= 0) return;
+    WallStrip st[DRAW_RUN_STRIPS_MAX];
+    int n = draw_run_wall_strips(r, st, DRAW_RUN_STRIPS_MAX);
+    /* the bottom WALL_FAR E of the texture, 1 texel per E like the floor (A10: 64 texels = 44 E) */
+    float rows = WALL_FAR * 64.0f / DRAW_RUN_WALL_TILE;
+    uint16_t v0 = (uint16_t)(32768.0f * (1.0f - rows / (float)th)), v1 = 32767;
+    for (int k = 0; k < n; k++) {
+        const WallStrip *w = &st[k];
+        uint32_t c = w->face == 0 ? RGBA(205, 205, 215, 255) : RGBA(150, 150, 165, 255);   /* lit / shaded side */
+        float ox = w->face == 1 ? WALL_LIFT : 0, oy = w->face == 0 ? WALL_LIFT : 0;
+        uint16_t u0 = (uint16_t)(w->u0 * 32767.0f), u1 = (uint16_t)(w->u1 * 32767.0f);
+        TVtx3 *t = &s_wallv[s_wallN];
+        gfx_tvtx(&t[0], w->x0 + ox, w->y0 + oy, 0, u0, v1, c);
+        gfx_tvtx(&t[1], w->x1 + ox, w->y1 + oy, 0, u1, v1, c);
+        gfx_tvtx(&t[2], w->x1 + ox, w->y1 + oy, WALL_FAR, u1, v0, c);
+        gfx_tvtx(&t[3], w->x0 + ox, w->y0 + oy, 0, u0, v1, c);
+        gfx_tvtx(&t[4], w->x1 + ox, w->y1 + oy, WALL_FAR, u1, v0, c);
+        gfx_tvtx(&t[5], w->x0 + ox, w->y0 + oy, WALL_FAR, u0, v0, c);
+        s_wallN += 6;
+    }
+    s_wallPage = page;
+    sceKernelDcacheWritebackRange(s_wallv, sizeof(s_wallv));
+}
+
+static void draw_walls_textured(const Game *g, const Room *r) {
+    if (r != s_wallRoom || g->run.map.seed != s_wallSeed) build_walls(g, r);
+    if (s_wallPage >= 0 && s_wallN > 0) gfx_static_tex(s_wallPage, s_wallv, s_wallN);
+}
+
 void draw_run_world(const Game *g) {
     const Room *r = cur_room(g);
     float hw = (float)r->hw, hh = (float)r->hh;
@@ -51,6 +100,7 @@ void draw_run_world(const Game *g) {
     gfx3d_box(hw + WALL_T / 2, 0, 0, WALL_T, 2 * hh, WALL_NEAR, C_WALL);
     gfx3d_line(-hw - WALL_T, -hh - WALL_T + 1, hw + WALL_T, -hh - WALL_T + 1, WALL_FAR + 0.3f, 2, C_PINK);
     gfx3d_line(-hw - WALL_T + 1, -hh - WALL_T, -hw - WALL_T + 1, hh + WALL_T, WALL_FAR + 0.3f, 2, C_OPEN);
+    draw_walls_textured(g, r);   /* B20: brick / concrete on the faces the camera sees */
 
     int open = run_doors_open(g) || g->run.phase == RP_FADE_OUT;
     float pulse = 0.6f + 0.4f * sinf((float)g->frame * 0.15f);
@@ -93,6 +143,7 @@ static void node_pos(const RunMap *m, int i, float x0, float y0, float *x, float
 }
 
 static void draw_minimap(const Game *g) {
+    if (hud_art_minimap(g)) return;   /* B20: the HUD-style panel with the minimap_icons art */
     const RunMap *m = &g->run.map;
     const float x0 = SCR_W - 66, y0 = 36;
     gfx_rect(x0 - 4, y0 - 6, 68, (float)m->nlayers * 14 + 6, RGBA(10, 12, 30, 170));

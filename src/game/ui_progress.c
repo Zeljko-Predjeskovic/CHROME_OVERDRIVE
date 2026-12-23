@@ -1,7 +1,12 @@
-/* B15: code-drawn graybox UI of the run progression. Only reads the Game state. */
+/* B15: code-drawn graybox UI of the run progression. Only reads the Game state.
+ * B20: the level-up cards, the shop and the level strip use the ui art of chrome.pak (card_frame,
+ * shop_frame, hud_frame_bottom_right, the upgrade / implant / item icons); the graybox stays the
+ * fallback when a picture is missing. */
 #include <stdio.h>
 #include <string.h>
 #include "gfx.h"
+#include "game/draw_sprites.h"
+#include "game/hud_art.h"
 #include "game/ui_progress.h"
 
 #define C_WHITE   RGBA(255, 255, 255, 255)
@@ -41,6 +46,7 @@ void ui_progress_world(const Game *g) {
 /* ------------------------------------------------------------------ HUD strip and floats */
 
 static void strip(const Game *g) {
+    if (hud_art_level_panel(g)) return;   /* B20: the art frame */
     const Progress *p = &g->pf.p;
     char s[48];
     const float w = 168, h = 26, x = SCR_W - w - 4, y = SCR_H - h - 4;
@@ -75,10 +81,10 @@ static void floats(const Game *g) {
 
 /* ------------------------------------------------------------------ level-up cards */
 
-/* word wrap into lines of at most `cols` characters */
-static void wrapped(float x, float y, const char *s, int cols, uint32_t c) {
+/* word wrap into lines of at most `cols` characters, at most `max_lines` lines */
+static void wrapped_n(float x, float y, const char *s, int cols, uint32_t c, int max_lines) {
     char line[48];
-    while (*s) {
+    while (*s && max_lines-- > 0) {
         int n = (int)strlen(s), cut = n;
         if (n > cols) {
             cut = cols;
@@ -95,6 +101,34 @@ static void wrapped(float x, float y, const char *s, int cols, uint32_t c) {
     }
 }
 
+static void wrapped(float x, float y, const char *s, int cols, uint32_t c) { wrapped_n(x, y, s, cols, c, 99); }
+
+/* B20: the cards in card_frame (title, upgrade icon in the well, text area; A32) */
+static int offer_cards_art(const Game *g) {
+    if (!draw_ui_has("card_frame") || !draw_ui_has("font_main")) return 0;
+    const Progress *p = &g->pf.p;
+    char s[24];
+    for (int k = 0; k < p->offer_n; k++) {
+        const UpgradeDef *u = &g_upgrades[p->offer[k]];
+        float x = hud_card_x(k, p->offer_n), y = HUD_CARD_Y;
+        int sel = k == g->pf.sel;
+        uint32_t tint = sel ? C_WHITE : RGBA(150, 150, 175, 255);
+        if (sel) gfx_frame(x - 2, y - 2, HUD_CARD_W + 4, HUD_CARD_H + 4, 1, C_PINK);
+        draw_ui("card_frame", 0, x, y, tint);
+        gfx_rect(x + 4, y + 24, HUD_CARD_W - 8, 1, k_rarity_col[u->rarity]);
+        gfx_text(x + HUD_CARD_TITLE_X, y + HUD_CARD_TITLE_Y + 2, u->name, sel ? C_WHITE : C_DIM, 1);
+        if (!draw_ui(hud_upgrade_icon(p->offer[k]), 0, x + HUD_CARD_ICON_X, y + HUD_CARD_ICON_Y, tint))
+            gfx_text(x + HUD_CARD_ICON_X + 13, y + HUD_CARD_ICON_Y + 12, "?", C_DIM, 1);
+        static const char *const k_short[3] = { "COM", "RARE", "EPIC" };
+        gfx_text(x + HUD_CARD_TITLE_X, y + HUD_CARD_ICON_Y + 4, k_short[u->rarity], k_rarity_col[u->rarity], 1);
+        snprintf(s, sizeof(s), "%d/%d", p->stacks[p->offer[k]] + 1, u->max_stacks);
+        gfx_text(x + HUD_CARD_ICON_X + HUD_CARD_ICON_W + 6, y + HUD_CARD_ICON_Y + 4, s, sel ? C_YELLOW : C_DARK, 1);
+        wrapped_n(x + HUD_CARD_TEXT_X, y + HUD_CARD_TEXT_Y + 3, u->desc, HUD_CARD_TEXT_W / 6, sel ? C_WHITE : C_DIM,
+                  HUD_CARD_TEXT_H / 10);
+    }
+    return 1;
+}
+
 static void offer_screen(const Game *g) {
     const Progress *p = &g->pf.p;
     char s[64];
@@ -104,7 +138,8 @@ static void offer_screen(const Game *g) {
     gfx_text_c(SCR_W / 2, 56, "CHOOSE AN UPGRADE", C_WHITE, 1);
     const float cw = 140, ch = 120, gap = 10, y = 76;
     float x0 = SCR_W / 2 - (cw * (float)p->offer_n + gap * (float)(p->offer_n - 1)) / 2;
-    for (int k = 0; k < p->offer_n; k++) {
+    int art = offer_cards_art(g);   /* B20; the graybox cards below are the fallback */
+    for (int k = 0; !art && k < p->offer_n; k++) {
         const UpgradeDef *u = &g_upgrades[p->offer[k]];
         float x = x0 + (float)k * (cw + gap);
         int sel = k == g->pf.sel;
@@ -126,7 +161,90 @@ static void offer_screen(const Game *g) {
 
 /* ------------------------------------------------------------------ shop */
 
+/* B20: the shop in shop_frame (A32): tabs and credits in the title bar, rows of two lines in the
+ * list, the chosen item's icon in the detail well with its text below, hints in the footer */
+static const char *item_desc(ItemRef it) {
+    return it.type == ITEM_MEDKIT ? "+40 HP" : it.type == ITEM_RAMCHIP ? "+5 RAM" :
+           it.type == ITEM_UPCHIP ? "ONE MORE UPGRADE OFFER" :
+           it.type == ITEM_IMPLANT && it.id >= 0 && it.id < IMP_COUNT ? g_implants[it.id].desc :
+           it.type == ITEM_WEAPON ? (it.id == PW_MELEE2 ? "2ND MELEE SLOT (DOWN SWITCHES)" : "REPLACES THE PISTOL") : "";
+}
+
+static void detail_icon(const char *name, float x, float y) {
+    float o = name && strncmp(name, "icon_pickup_", 12) == 0 ? 24 : 16;   /* 16 or 32 px, centred in the well */
+    draw_ui(name, 0, x + HUD_SHOP_ICON_X + o, y + HUD_SHOP_ICON_Y + o, C_WHITE);
+}
+
+static int shop_screen_art(const Game *g) {
+    if (!draw_ui_has("shop_frame") || !draw_ui_has("font_main")) return 0;
+    const ProgFlow *f = &g->pf;
+    const Progress *p = &f->p;
+    char s[96];
+    const float x = hud_shop_x(), y = HUD_SHOP_Y;
+    const float lx = x + HUD_SHOP_LIST_X, ly = y + HUD_SHOP_LIST_Y, lw = HUD_SHOP_LIST_W;
+    const float dx = x + HUD_SHOP_DETAIL_X + 4, dy = y + HUD_SHOP_ICON_Y + HUD_SHOP_ICON_H + 8;
+    gfx_rect(0, 0, SCR_W, SCR_H, RGBA(0, 0, 10, 140));
+    draw_ui("shop_frame", 0, x, y, C_WHITE);
+    static const char *const k_tab[PF_TAB_COUNT] = { "SHOP", "CYBERWARE" };
+    float tx = x + HUD_SHOP_TITLE_X;
+    for (int t = 0; t < PF_TAB_COUNT; t++) {
+        float tw = (float)gfx_text_w(k_tab[t], 1) + 8;
+        if (t == f->tab) gfx_rect(tx, y + HUD_SHOP_TITLE_Y, tw, HUD_SHOP_TITLE_H, col_a(C_YELLOW, 60));
+        gfx_text(tx + 4, y + HUD_SHOP_TITLE_Y + 4, k_tab[t], t == f->tab ? C_WHITE : C_DIM, 1);
+        tx += tw + 4;
+    }
+    snprintf(s, sizeof(s), "%d CR", p->credits);
+    gfx_text(x + 190 - (float)gfx_text_w(s, 1), y + HUD_SHOP_TITLE_Y + 4, s, C_YELLOW, 1);
+
+    if (f->tab == PF_TAB_SHOP) {
+        for (int i = 0; i < SHOP_SLOTS; i++) {
+            const ItemRef it = p->shop.item[i];
+            float ry = ly + 2 + (float)(i * HUD_SHOP_ROW_H);
+            int sel = i == f->sel, sold = p->shop.sold[i], none = it.type == ITEM_NONE;
+            if (sel) gfx_rect(lx + 3, ry - 1, lw - 6, HUD_SHOP_ROW_H - 1, col_a(C_PINK, 60));
+            uint32_t c = none || sold ? C_DARK : p->credits >= p->shop.price[i] ? C_WHITE : C_DIM;
+            gfx_text(lx + 6, ry + 1, none ? "-" : pf_item_name(it), c, 1);
+            const char *kind = it.type == ITEM_IMPLANT ? "IMPLANT" : it.type == ITEM_WEAPON ? "WEAPON" : "";
+            gfx_text(lx + 6, ry + 10, kind, C_DARK, 1);
+            if (sold) snprintf(s, sizeof(s), "SOLD");
+            else if (none) s[0] = 0;
+            else snprintf(s, sizeof(s), "%d CR", p->shop.price[i]);
+            gfx_text(lx + lw - 6 - (float)gfx_text_w(s, 1), ry + 10, s, sold ? C_DARK : C_YELLOW, 1);
+        }
+        const ItemRef it = p->shop.item[f->sel];
+        if (it.type != ITEM_NONE) detail_icon(hud_item_icon(it), x, y);
+        wrapped_n(dx, dy, item_desc(it), (HUD_SHOP_DETAIL_W - 8) / 6, C_DIM, 9);
+        snprintf(s, sizeof(s), "X BUY  [] REROLL %d CR  O LEAVE", progress_shop_reroll_cost(p));
+    } else {
+        for (int i = 0; i < IMP_COUNT; i++) {
+            const ImplantDef *d = &g_implants[i];
+            float ry = ly + 2 + (float)(i * HUD_SHOP_ROW_H);
+            int owned = (p->implants_owned >> i) & 1, inst = p->installed[d->slot] == i;
+            if (i == f->sel) gfx_rect(lx + 3, ry - 1, lw - 6, HUD_SHOP_ROW_H - 1, col_a(C_PINK, 60));
+            gfx_text(lx + 6, ry + 1, d->name, inst ? C_CYAN : owned ? C_WHITE : C_DARK, 1);
+            gfx_text(lx + 6, ry + 10, k_slot_name[d->slot], C_DARK, 1);
+            const char *st = inst ? "INSTALLED" : owned ? "OWNED" : "-";
+            gfx_text(lx + lw - 6 - (float)gfx_text_w(st, 1), ry + 10, st, inst ? C_CYAN : owned ? C_WHITE : C_DARK, 1);
+        }
+        int used = progress_capacity_used(p);
+        float cy = ly + 2 + (float)(IMP_COUNT * HUD_SHOP_ROW_H) + 6;
+        snprintf(s, sizeof(s), "CAPACITY %d/%d", used, PROG_CAPACITY);
+        gfx_text(lx + 6, cy, s, used > PROG_CAPACITY - 3 ? C_YELLOW : C_WHITE, 1);
+        gfx_rect(lx + 6, cy + 11, lw - 12, 4, RGBA(255, 255, 255, 40));
+        gfx_rect(lx + 6, cy + 11, (lw - 12) * (float)used / (float)PROG_CAPACITY, 4, C_CYAN);
+        detail_icon(hud_implant_icon(f->sel), x, y);
+        snprintf(s, sizeof(s), "COST %d", g_implants[f->sel].cost);
+        gfx_text(dx, dy, s, C_DIM, 1);
+        wrapped_n(dx, dy + 12, g_implants[f->sel].desc, (HUD_SHOP_DETAIL_W - 8) / 6, C_DIM, 8);
+        snprintf(s, sizeof(s), "X INSTALL / REMOVE   O LEAVE");
+    }
+    gfx_text_c(x + HUD_SHOP_FOOTER_X + HUD_SHOP_FOOTER_W / 2, y + HUD_SHOP_FOOTER_Y + 5, s, C_PINK, 1);
+    if (f->msg) gfx_text_c(lx + lw / 2, ly + HUD_SHOP_LIST_H - 12, f->msg, C_YELLOW, 1);
+    return 1;
+}
+
 static void shop_screen(const Game *g) {
+    if (shop_screen_art(g)) return;
     const ProgFlow *f = &g->pf;
     const Progress *p = &f->p;
     char s[96];
