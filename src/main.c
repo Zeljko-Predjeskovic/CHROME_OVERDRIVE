@@ -24,6 +24,7 @@
 #include "game/draw_sprites.h"
 #include "game/draw.h"
 #include "game/title.h"
+#include "game/draw_hub.h"
 #ifdef AUTOTEST
 #include "autotest.h"
 #endif
@@ -72,6 +73,7 @@ static void chdir_to_eboot(const char *argv0) {
     if (!slash) return;
     *slash = 0;
     sceIoChdir(dir);
+    meta_file_set_dir(dir);   /* B21: the save files get full paths (sceIoRename) */
 }
 
 /* the CPU clock really running (ARK can run at another clock than the getters report) */
@@ -208,11 +210,15 @@ int main(int argc, char **argv) {
 #ifdef AUTOTEST
     autotest_init(&g_game);
 #else
-    {   /* B14: the run mode is the default on the PSP; meta progression from the Memory Stick */
-        int ok = meta_file_load(&g_game.run.meta);
-        LOG_I("meta: %s, %u kills, %u runs, %u won, unlocks %x", ok ? "loaded" : "fresh",
-              (unsigned)g_game.run.meta.total_kills, (unsigned)g_game.run.meta.runs,
-              (unsigned)g_game.run.meta.wins, (unsigned)g_game.run.meta.unlocks);
+    {   /* B14: meta progression from the Memory Stick; B21: save version 2, backup, migration */
+        static const char *const k_from[] = { "fresh", "meta.sav", "meta.tmp (unfinished save)", "meta.bak (meta.sav broken)" };
+        int migrated = 0;
+        int from = meta_file_load(&g_game.run.meta, &migrated);
+        const MetaState *mt = &g_game.run.meta;
+        LOG_I("meta: %s%s, %u kills, %u runs, %u won, unlocks %x", k_from[from & 3], migrated ? ", version 1 migrated" : "",
+              (unsigned)mt->total_kills, (unsigned)mt->runs, (unsigned)mt->wins, (unsigned)mt->unlocks);
+        LOG_I("meta: %u DATA (%u earned), %u infiltrations, %d upgrade tiers", (unsigned)mt->data, (unsigned)mt->data_total,
+              (unsigned)mt->infil_runs, hub_tiers_owned(mt));
     }
 #endif
     int ar = audio_start();
@@ -223,15 +229,14 @@ int main(int argc, char **argv) {
     DrawStats st = { 0, 0, 0, BUILD_NUMBER, 0 };
     unsigned prev = 0, sumU = 0, sumD = 0, sumG = 0, worstU = 0, worstD = 0, frames = 0, loop_frame = 0;
     FrameRate fr_log = { 0 }, fr_hud = { 0 };
-    int title_sel = TITLE_RUN;
-    while (g_running) {   /* B20: title -> mode -> play -> (report) -> title */
-    {   /* B19: title screen until Start or X (the picture test takes one shot of it); B20, S1: the mode */
+    while (g_running) {   /* B21: title -> hideout -> missions -> hideout ... */
+    {   /* B19: title screen until Start or X (the picture test takes one shot of it) */
 #ifndef AUTOTEST
         unsigned tprev = 0xFFFF;   /* a button already held (boot, the report's X) does not skip the title */
 #endif
         for (uint32_t tf = 0; g_running; tf++) {
             gfx_begin(RGBA(8, 9, 26, 255));
-            draw_title(tf, title_sel);
+            draw_title(tf);
             gfx_submit();
 #ifdef AUTOTEST
             if (tf == 40) { autotest_shot("s00_title"); break; }
@@ -239,15 +244,14 @@ int main(int argc, char **argv) {
             SceCtrlData pad;
             sceCtrlPeekBufferPositive(&pad, 1);
             unsigned h = pad.Buttons & 0xFFFF;
-            if (title_menu(&title_sel, h & ~tprev)) break;
+            if (title_go(h & ~tprev)) break;
             tprev = h;
 #endif
         }
 #ifndef AUTOTEST
         uint32_t seed = sceKernelGetSystemTimeLow() | 1u;
-        if (title_sel == TITLE_INFILTRATION) sf_start(&g_game, seed);
-        else run_start(&g_game, seed);
-        LOG_I("title: %s, seed %08x", title_sel == TITLE_INFILTRATION ? "infiltration" : "run", (unsigned)seed);
+        hub_enter(&g_game, seed);   /* B21 (H1): the hideout; its terminal starts RUN or INFILTRATION */
+        LOG_I("title: to the hideout, seed %08x", (unsigned)seed);
 #endif
         prev = 0xFFFF;             /* the press that started is not the first press of the game */
     }
@@ -269,7 +273,8 @@ int main(int argc, char **argv) {
         unsigned t0 = sceKernelGetSystemTimeLow();
         game_update(&g_game, held, pressed, lx, ly);
         unsigned t1 = sceKernelGetSystemTimeLow();
-        draw_frame(&g_game, &st);
+        if (g_game.mode == GAME_MODE_HUB) draw_hub(&g_game, &st);   /* B21 */
+        else { draw_frame(&g_game, &st); draw_hub_overlay(&g_game); }
         unsigned t2 = sceKernelGetSystemTimeLow();
         int ge = gfx_submit();
         audio_frame(g_game.sfx, g_game.nsfx, g_game.sfx_pitch);
@@ -312,10 +317,13 @@ int main(int argc, char **argv) {
             g_game.tester_done = 0;
             log_save_file();
         }
-        if (g_game.run.meta_dirty) {      /* B14: a run ended (death or results screen): save the meta */
+        if (g_game.run.meta_dirty) {      /* B14: a run ended; B21: or an infiltration, or a purchase in the hideout */
+#ifndef AUTOTEST                          /* the picture test never touches the player's save */
             int n = meta_file_save(&g_game.run.meta);
-            LOG_I("run %u ended: meta saved (%d), %u kills total", (unsigned)g_game.run.meta.runs, n,
-                  (unsigned)g_game.run.meta.total_kills);
+            LOG_I("meta saved (%d): %u runs, %u infiltrations, %u kills, %u DATA, %d tiers", n, (unsigned)g_game.run.meta.runs,
+                  (unsigned)g_game.run.meta.infil_runs, (unsigned)g_game.run.meta.total_kills, (unsigned)g_game.run.meta.data,
+                  hub_tiers_owned(&g_game.run.meta));
+#endif
             g_game.run.meta_dirty = 0;
         }
         if (save_request_pending(&g_sleepSave)) {
