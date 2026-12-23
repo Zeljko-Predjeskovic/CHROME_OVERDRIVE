@@ -101,6 +101,8 @@ Phasen nicht: Gates und Phase 5 (Polish, Veröffentlichung) bleiben.
   (Entscheidung 2026-12-22: kein vorgezogener Grafik-Test nach Phase 1b; Design und Assets beginnen erst hier.)
 - [ ] Chromeklinik (Cyberdoc), Waffenhändler, Black Market
 - [ ] Miniboss und Boss (Gang-Anführer, 2–3 Phasen)
+  - [x] Boss „JACKAL KING“ mit 3 Phasen im Ausgang (Build 21, COMBAT_SPEC 24 V69–V77, RUN_SPEC 14 R76–R80)
+  - [ ] Miniboss („Enforcer“, Grafik `miniboss_*` liegt bereit), Beute und XP für den Boss (R80), Test auf der PSP, Musik im Bosskampf (anderer Agent)
 - [ ] Musik und Soundeffekte, HUD-Gestaltung nach den Konzeptbildern
 - [ ] Minimal-Hub, Speichern, permanente Progression
 - **Gate:** Externe Testspieler spielen den Slice dreimal hintereinander freiwillig.
