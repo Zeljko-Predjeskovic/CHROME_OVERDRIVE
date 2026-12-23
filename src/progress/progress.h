@@ -106,6 +106,29 @@ typedef struct {
 } Shop;
 typedef enum { BUY_OK, BUY_NO_CREDITS, BUY_SOLD, BUY_EMPTY, BUY_CLOSED } BuyResult;
 
+/* ---- B21 vendors (R81-R95 in docs/PROGRESSION_SPEC.md 12): Chromeklinik, Waffenhaendler, Black
+ * Market. Pure rules here (src/progress/vendor.c); the screens are game/progress_flow.c. */
+#define IMP_TIER_MAX      2       /* R82: Mk I (0), Mk II (1), Mk III (2) */
+#define PRICE_TIER_MK2    100
+#define PRICE_TIER_MK3    180
+#define CLINIC_CAP_BONUS  4       /* R84: once per run */
+#define PRICE_CAPACITY    150
+#define CLINIC_HEAL_MIN   10      /* R83: 1 CR per missing HP, at least this */
+#define PRICE_DEALER_WEAPON 130   /* R86: the dealer is cheaper than the merchant (160) */
+typedef enum { WM_EDGE, WM_IMPACT, WM_DRUM, WM_SPEEDLOADER, WM_HOLLOW, WM_COUNT } WeaponMod;   /* R87 */
+typedef enum { CU_BERSERK, CU_ADRENALINE, CU_BLOODCODE, CU_COUNT } Curse;                    /* R89 */
+typedef struct { const char *name; const char *desc; int price; } VendorWare;
+extern const VendorWare g_wmods[WM_COUNT];
+extern const VendorWare g_curses[CU_COUNT];
+#define PRICE_BOX         70      /* R90: once per visit */
+#define BOX_DUP_IMPLANT_CR 100
+#define BOX_DUP_WEAPON_CR  80
+#define BLOOD_HP_PER_RAM  4       /* R91: Blutcode pays missing RAM with HP */
+#define SELL_COMMON       40      /* R92: one stack of an upgrade back for credits */
+#define SELL_RARE         60
+#define SELL_EPIC         90
+typedef enum { VEND_OK, VEND_NO_CREDITS, VEND_OWNED, VEND_MAXED, VEND_NOT_OWNED, VEND_FULL_HP, VEND_USED, VEND_BAD } VendResult;
+typedef enum { BOX_NOTHING, BOX_CREDITS, BOX_IMPLANT, BOX_WEAPON, BOX_UPCHIP } BoxOutcome;
 /* ---- PlayerMods: everything above folded into numbers and flags (R18, R19)
  * Multipliers are fixed point, PM_ONE = x1.0. Bonuses are plain integers added to spec values. */
 enum {
@@ -115,6 +138,7 @@ enum {
     PMF_HEAVY_WAVE     = 1u << 3,   /* fully charged heavy sends a shock wave */
     PMF_WEAKSPOTS      = 1u << 4,   /* weak points visible; hits on them always crit (GDD 5.3) */
     PMF_ARM_BLADE      = 1u << 5,   /* cyberware ability on D-pad left: arm blade lunge */
+    PMF_BLOOD_HACK     = 1u << 6,   /* B21 Blutcode: missing RAM of a hack is paid with HP (game side, R91) */
 };
 typedef struct {
     int32_t damage_mul;         /* melee and ranged damage */
@@ -135,6 +159,7 @@ typedef struct {
     int finisher_ram_bonus;     /* RAM on top of spec 5.5's +2 */
     int od_kill_bonus;          /* energy on top of spec 8.2's +10 for a kill inside overdrive */
     int dash_trail_dmg;
+    int reload_pct;             /* B21 Schnelllader: reload this much faster (game side, R87) */
     uint32_t flags;
 } PlayerMods;
 
@@ -146,6 +171,7 @@ typedef struct {
 #define PM_DRAIN_MIN     (PM_ONE * 40 / 100)
 #define PM_CRIT_MAX      50
 #define PM_MAX_HP_MAX    100
+#define PM_MAX_HP_MIN    (-50)    /* B21: a curse can lower the maximum (R89) */
 #define PM_PARRY_WIN_MAX 2
 
 /* ---- the whole run state */
@@ -162,6 +188,12 @@ typedef struct {
     uint8_t weapons_owned;        /* bit per ProgWeapon */
     uint32_t rng_offer, rng_loot, rng_shop;   /* separate streams: loot never shifts offers */
     Shop shop;
+    /* B21 vendors */
+    uint8_t imp_tier[IMP_COUNT];  /* 0..IMP_TIER_MAX; only owned implants have one above 0 */
+    uint8_t cap_bonus;            /* 0 or CLINIC_CAP_BONUS */
+    uint8_t wmods;                /* bit per WeaponMod */
+    uint8_t curses;               /* bit per Curse */
+    uint8_t box_used;             /* mystery box bought in this vendor visit */
 } Progress;
 
 void progress_init(Progress *p, uint32_t seed);
@@ -193,13 +225,33 @@ int progress_capacity_used(const Progress *p);
 CwResult progress_install(Progress *p, ImplantId id);
 CwResult progress_remove(Progress *p, CyberSlot slot);   /* implant stays owned */
 int progress_has_implant(const Progress *p, ImplantId id);   /* installed */
+int progress_capacity(const Progress *p);                    /* PROG_CAPACITY + cap_bonus (B21) */
+/* B21 clinic (R81): install, replacing what sits in the slot (capacity counted after the swap) */
+CwResult progress_swap(Progress *p, ImplantId id);
+
+/* ---- B21 vendors: every purchase checks first and changes nothing when it fails */
+void vendor_visit(Progress *p);                              /* a new visit: the box is back */
+int  vendor_tier_price(const Progress *p, int implant);      /* next tier, 0 = at Mk III or bad id */
+VendResult vendor_upgrade_tier(Progress *p, int implant);    /* owned implants only */
+int  vendor_heal_price(int hp, int hp_max);                  /* 0 = nothing to heal */
+VendResult vendor_heal(Progress *p, int *hp, int hp_max);    /* to the maximum */
+VendResult vendor_buy_capacity(Progress *p);
+int  vendor_weapon_price(const Progress *p, int prog_weapon);   /* 0 = owned (equip for free) */
+VendResult vendor_buy_weapon(Progress *p, int prog_weapon);
+VendResult vendor_buy_mod(Progress *p, int mod);
+VendResult vendor_buy_curse(Progress *p, int curse);
+/* R90: pays PRICE_BOX, rolls p->rng_shop; *got is the item (ITEM_NONE for nothing / credits),
+ * *credits what it paid out; returns VEND_OK and sets *outcome */
+VendResult vendor_open_box(Progress *p, ItemRef *got, int *credits, BoxOutcome *outcome);
+int  vendor_sell_price(int upgrade);
+VendResult vendor_sell_upgrade(Progress *p, int upgrade);
 
 /* Fold */
 void progress_mods(const Progress *p, PlayerMods *out);
 
 /* Save (R20): little-endian, first byte = version. */
-#define PROG_SAVE_VERSION 1
-#define PROG_SAVE_SIZE 64
+#define PROG_SAVE_VERSION 2                       /* B21: +16 bytes for the vendor state */
+#define PROG_SAVE_SIZE 80
 int progress_serialize(const Progress *p, uint8_t *buf, int cap);     /* bytes written, 0 = too small */
 int progress_deserialize(Progress *p, const uint8_t *buf, int len);  /* bytes read, 0 = rejected (p untouched) */
 

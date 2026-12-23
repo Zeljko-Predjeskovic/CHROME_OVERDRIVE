@@ -23,7 +23,7 @@ void progress_apply_mods(const PlayerMods *pm, Actor *a) {
     /* world factor in the carrier's own Overdrive: 0 = the spec's 0.25 (PM_ONE == FX_ONE) */
     int w = pm->od_world_factor;
     m.od_world_fx = (w <= 0 || w == PM_ONE / 4) ? 0 : clampi(w, 1, FX_ONE);
-    m.max_hp_bonus = clampi(pm->max_hp_bonus, 0, PM_MAX_HP_MAX);
+    m.max_hp_bonus = clampi(pm->max_hp_bonus, PM_MAX_HP_MIN, PM_MAX_HP_MAX);   /* B21: a curse lowers it (R89) */
     m.ram_max_bonus = clampi(pm->ram_max_bonus, 0, 1000);
     m.crit_pct_bonus = clampi(pm->crit_pct_bonus, 0, PM_CRIT_MAX);
     m.armor_bonus = clampi(pm->armor_bonus, 0, 1000);

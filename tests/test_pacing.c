@@ -56,7 +56,7 @@ TEST(pacing_every_area_holds_several_waves) {
         for (int r = 0; r < m.nrooms; r++) {
             const Room *R = &m.room[r];
             if (R->nwaves != runmap_waves_for((RoomType)R->type, ncombat)) bad++;
-            if (R->type != ROOM_SHOP && (R->nwaves < 3 || R->nwaves > RUN_WAVES_MAX)) bad++;
+            if (!runmap_peaceful(R->type) && (R->nwaves < 3 || R->nwaves > RUN_WAVES_MAX)) bad++;
             if (R->type == ROOM_COMBAT && R->nwaves > 5) bad++;   /* a combat area: 3-5 encounters */
             total += R->nwaves;
         }

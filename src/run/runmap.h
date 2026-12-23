@@ -9,9 +9,12 @@
 #include <stdint.h>
 #include "combat/ai.h"
 
-#define RUN_ROOMS_MIN    4
-#define RUN_ROOMS_MAX    6
-#define RUN_DOORS_MAX    4          /* doors per room */
+#define RUN_ROOMS_MIN    4          /* the fight graph (core): start, shop, elite, exit, 0-2 combat rooms */
+#define RUN_CORE_MAX     6
+#define RUN_VENDORS_MAX  2          /* B21, R76: 1-2 vendor rooms on top of the core */
+#define RUN_ROOMS_MAX    (RUN_CORE_MAX + RUN_VENDORS_MAX)
+#define RUN_DOORS_MAX    6          /* doors per room (B21: 3 per wall at most) */
+#define RUN_WALL_DOORS   3          /* doors on one wall at most */
 #define RUN_PILLARS_MAX  2
 #define RUN_WAVES_MAX    6          /* waves per room (B17, R58) */
 #define RUN_TIER_MAX     4          /* difficulty tier of the exit (B17, R57) */
@@ -22,7 +25,12 @@
 #define RUN_ROOM_HALF_MAX 230
 #define RUN_ENTRY_IN_GEN 40         /* = RUN_ENTRY_IN of run_flow.h: the entry spot stays free of pillars */
 
-typedef enum { ROOM_START, ROOM_COMBAT, ROOM_SHOP, ROOM_ELITE, ROOM_EXIT, ROOM_TYPE_COUNT } RoomType;
+/* B21 (R76-R80): three vendor rooms after the B14 types; ROOM_SHOP stays the general shop */
+typedef enum { ROOM_START, ROOM_COMBAT, ROOM_SHOP, ROOM_ELITE, ROOM_EXIT,
+               ROOM_CLINIC, ROOM_WEAPONS, ROOM_BLACKMARKET, ROOM_TYPE_COUNT } RoomType;
+static inline int runmap_is_vendor(int t) { return t == ROOM_CLINIC || t == ROOM_WEAPONS || t == ROOM_BLACKMARKET; }
+/* no waves, no pillars, doors open from the start: the shop and the vendors */
+static inline int runmap_peaceful(int t) { return t == ROOM_SHOP || runmap_is_vendor(t); }
 
 /* the wall a door sits on: forward doors (deeper) on -y, back doors on +y (R27) */
 typedef enum { WALL_YNEG, WALL_YPOS } RoomWall;
@@ -62,6 +70,11 @@ typedef struct {
 } RunMap;
 
 void runmap_generate(RunMap *m, uint32_t seed);
+/* B21, R76: the fight graph alone (4-6 rooms, what runmap_generate made before B21); runmap_generate
+ * is this map plus 1-2 vendor rooms, each set beside the rooms of a middle layer. The core rooms keep
+ * their type, size, pillars, waves and seed; only their indices, slots and door positions move. */
+void runmap_generate_core(RunMap *m, uint32_t seed);
+int  runmap_vendor_count(const RunMap *m);
 int  runmap_exit(const RunMap *m);                          /* index of the exit room */
 int  runmap_connected(const RunMap *m, int a, int b);       /* a door from a to b */
 int  runmap_door_to(const Room *r, int to);                 /* door index, or -1 */

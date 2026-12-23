@@ -77,7 +77,7 @@ int runmap_wave_bodies(int tier) {
 
 /* R59: escorts 3 + 2 x tier + wave, capped by what the free bodies can carry; plus the Razors */
 int runmap_wave_budget(RoomType type, int tier, int w, int nwaves) {
-    if (type == ROOM_SHOP || w < 0 || w >= nwaves) return 0;
+    if (runmap_peaceful(type) || w < 0 || w >= nwaves) return 0;
     int razors = runmap_wave_razors(type, w, nwaves);
     int escorts = 3 + 2 * tier + w;
     int cap = runmap_wave_bodies(tier) - razors + runmap_wave_shooters(tier, razors);   /* what fits */
@@ -115,7 +115,7 @@ int runmap_room_cost(const Room *r) {
 }
 
 const char *runmap_type_name(RoomType t) {
-    static const char *const k[ROOM_TYPE_COUNT] = { "START", "COMBAT", "SHOP", "ELITE", "EXIT" };
+    static const char *const k[ROOM_TYPE_COUNT] = { "START", "COMBAT", "SHOP", "ELITE", "EXIT", "CLINIC", "WEAPONS", "BLACK MARKET" };
     return (unsigned)t < ROOM_TYPE_COUNT ? k[t] : "?";
 }
 
@@ -185,8 +185,9 @@ static void link(RunMap *m, int a, int b) {     /* a is one layer above b */
 }
 
 /* R27: one door on a wall sits near the middle; two split the wall, ordered by the slot of the
- * room behind them so the walls match the minimap */
-static void place_doors(RunMap *m, Room *r, uint32_t *s) {
+ * room behind them so the walls match the minimap; B21 (R79): three at -3/5, 0, +3/5 of the half
+ * width. keep_single: a wall with one door keeps its position (the vendor pass, R76) */
+static void place_doors(RunMap *m, Room *r, uint32_t *s, int keep_single) {
     for (int wall = WALL_YNEG; wall <= WALL_YPOS; wall++) {
         int idx[RUN_DOORS_MAX], n = 0;
         for (int d = 0; d < r->ndoors; d++) if (r->door[d].wall == wall) idx[n++] = d;
@@ -194,12 +195,14 @@ static void place_doors(RunMap *m, Room *r, uint32_t *s) {
             for (int j = i; j > 0 && m->room[r->door[idx[j]].to].slot < m->room[r->door[idx[j - 1]].to].slot; j--) {
                 int t = idx[j]; idx[j] = idx[j - 1]; idx[j - 1] = t;
             }
-        if (n == 1) {
+        if (n == 1 && !keep_single) {
             int span = r->hw / 3;
             r->door[idx[0]].pos = (int16_t)(rnd_n(s, 2 * span / 10 + 1) * 10 - span);
         } else if (n == 2) {
             r->door[idx[0]].pos = (int16_t)(-r->hw / 2);
             r->door[idx[1]].pos = (int16_t)(r->hw / 2);
+        } else if (n == 3) {
+            for (int k = 0; k < 3; k++) r->door[idx[k]].pos = (int16_t)((k - 1) * r->hw * 3 / 5);
         }
     }
 }
@@ -207,7 +210,7 @@ static void place_doors(RunMap *m, Room *r, uint32_t *s) {
 /* R26: 0-2 pillars in combat, elite and exit rooms, point-symmetric, never in the door lanes */
 static void place_pillars(Room *r, uint32_t *s) {
     r->npillars = 0;
-    if (r->type == ROOM_SHOP || r->type == ROOM_START) return;
+    if (runmap_peaceful(r->type) || r->type == ROOM_START) return;
     int n = rnd_n(s, RUN_PILLARS_MAX + 1);
     int xmax = r->hw - RUN_PILLAR_HALF - 20, ymax = r->hh - RUN_ENTRY_IN_GEN - RUN_PILLAR_HALF - 20;
     int x = r->hw * 35 / 100 + rnd_n(s, r->hw * 20 / 100 + 1);
@@ -220,12 +223,12 @@ static void place_pillars(Room *r, uint32_t *s) {
     r->npillars = (uint8_t)n;
 }
 
-void runmap_generate(RunMap *m, uint32_t seed) {
+void runmap_generate_core(RunMap *m, uint32_t seed) {
     memset(m, 0, sizeof(*m));
     m->seed = seed;
     uint32_t s = seed ^ 0x9e3779b9u;
     rnd(&s);
-    m->nrooms = RUN_ROOMS_MIN + rnd_n(&s, RUN_ROOMS_MAX - RUN_ROOMS_MIN + 1);
+    m->nrooms = RUN_ROOMS_MIN + rnd_n(&s, RUN_CORE_MAX - RUN_ROOMS_MIN + 1);
 
     /* R22: layers of the middle rooms; one of them always holds two rooms */
     int mid = m->nrooms - 2, L = 0;
@@ -290,9 +293,98 @@ void runmap_generate(RunMap *m, uint32_t seed) {
             R->hw = (int16_t)(RUN_ROOM_HALF_MIN + 10 * rnd_n(&rs, (RUN_ROOM_HALF_MAX - RUN_ROOM_HALF_MIN) / 10 + 1));
             R->hh = (int16_t)(RUN_ROOM_HALF_MIN + 10 * rnd_n(&rs, (RUN_ROOM_HALF_MAX - RUN_ROOM_HALF_MIN) / 10 + 1));
         }
-        place_doors(m, R, &rs);
+        place_doors(m, R, &rs, 0);
         place_pillars(R, &rs);
         build_waves(R, ncombat, &rs);
         R->seed = rs;
+    }
+}
+
+int runmap_vendor_count(const RunMap *m) {
+    int n = 0;
+    for (int r = 0; r < m->nrooms; r++) n += runmap_is_vendor(m->room[r].type);
+    return n;
+}
+
+/* ---- B21 vendor rooms (R76-R80 in docs/RUN_SPEC.md 14) */
+
+/* the core room of layer l at its left (side 0) or right (side 1) end, in the new numbering */
+static int core_end(const RunMap *m, int l, int side) {
+    int best = -1;
+    for (int r = 0; r < m->nrooms; r++) {
+        const Room *R = &m->room[r];
+        if (R->layer != l || runmap_is_vendor(R->type)) continue;
+        if (best < 0 || (side ? R->slot > m->room[best].slot : R->slot < m->room[best].slot)) best = r;
+    }
+    return best;
+}
+
+/* R76: the core map, then 1-2 vendor rooms of different types, each in its own middle layer at
+ * the left or right end; R77: a vendor links only to the nearest core room of each neighbour layer,
+ * so it is one more way through its layer, never the only one. A stream of its own: the core rooms
+ * stay exactly as runmap_generate_core makes them. */
+void runmap_generate(RunMap *m, uint32_t seed) {
+    RunMap c;
+    runmap_generate_core(&c, seed);
+    uint32_t s = seed * 0x2545F491u ^ 0x5EED1E55u;
+    rnd(&s);
+    int L = c.nlayers - 2;
+    int nv = 1 + rnd_n(&s, RUN_VENDORS_MAX);
+    if (nv > L) nv = L;
+    int layers[RUN_ROOMS_MAX], kinds[3] = { ROOM_CLINIC, ROOM_WEAPONS, ROOM_BLACKMARKET };
+    for (int i = 0; i < L; i++) layers[i] = i + 1;
+    for (int i = 0; i < nv; i++) {               /* partial shuffles: distinct layers and types */
+        int j = i + rnd_n(&s, L - i), t = layers[i]; layers[i] = layers[j]; layers[j] = t;
+        int k = i + rnd_n(&s, 3 - i);
+        t = kinds[i]; kinds[i] = kinds[k]; kinds[k] = t;
+    }
+    int vtype[RUN_ROOMS_MAX] = { 0 }, vside[RUN_ROOMS_MAX] = { 0 }, vroom[RUN_ROOMS_MAX];
+    for (int i = 0; i < nv; i++) { vtype[layers[i]] = kinds[i]; vside[layers[i]] = rnd_n(&s, 2); }
+
+    memset(m, 0, sizeof(*m));
+    m->seed = seed;
+    m->nlayers = c.nlayers;
+    int map[RUN_ROOMS_MAX], id = 0;
+    for (int l = 0; l < c.nlayers; l++) {
+        int slot = 0;
+        vroom[l] = -1;
+        m->layer_size[l] = c.layer_size[l] + (vtype[l] != 0);
+        for (int pass = 0; pass < 3; pass++) {   /* vendor left, the core rooms, vendor right */
+            if (pass != 1) {
+                if (!vtype[l] || vside[l] != pass / 2) continue;
+                Room *V = &m->room[id];
+                uint32_t vs = seed * 2654435761u + (uint32_t)(64 + l) * 40503u + 29u;
+                rnd(&vs);
+                V->type = (uint8_t)vtype[l];
+                V->layer = V->depth = (uint8_t)l;
+                V->slot = (uint8_t)slot++;
+                V->tier = (uint8_t)runmap_tier(l, c.nlayers - 1);
+                V->hw = (int16_t)(RUN_ROOM_HALF_MIN + 10 * rnd_n(&vs, (RUN_ROOM_HALF_MAX - RUN_ROOM_HALF_MIN) / 10 + 1));
+                V->hh = (int16_t)(RUN_ROOM_HALF_MIN + 10 * rnd_n(&vs, (RUN_ROOM_HALF_MAX - RUN_ROOM_HALF_MIN) / 10 + 1));
+                V->seed = vs;
+                vroom[l] = id++;
+                continue;
+            }
+            for (int r = 0; r < c.nrooms; r++) {
+                if (c.room[r].layer != l) continue;
+                m->room[id] = c.room[r];
+                m->room[id].slot = (uint8_t)slot++;
+                map[r] = id++;
+            }
+        }
+    }
+    m->nrooms = id;
+    for (int r = 0; r < m->nrooms; r++)
+        if (!runmap_is_vendor(m->room[r].type))
+            for (int d = 0; d < m->room[r].ndoors; d++) m->room[r].door[d].to = (int8_t)map[m->room[r].door[d].to];
+    for (int l = 1; l <= L; l++) {
+        int v = vroom[l];
+        if (v < 0) continue;
+        link(m, core_end(m, l - 1, vside[l]), v);
+        link(m, v, core_end(m, l + 1, vside[l]));
+    }
+    for (int r = 0; r < m->nrooms; r++) {
+        uint32_t ds = m->room[r].seed ^ 0xD00Bu;
+        place_doors(m, &m->room[r], &ds, !runmap_is_vendor(m->room[r].type));
     }
 }
