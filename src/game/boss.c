@@ -7,13 +7,22 @@
 
 #define BOSS_BANNER 75
 
-/* V69-V73: phase 1 down to 66 %, phase 2 down to 33 %, phase 3 to the end */
+/* V69-V73: phase 1 down to 66 %, phase 2 down to 33 %, phase 3 to the end. The numbers are
+ * boss.phases in data/enemies.json; at the time of the move:
+ *    hp %  walk  punks guns  refill: below every n  gang
+ *    66    -10   0     0             0     0     0  0
+ *    33    0     3     0             3     150   2  14
+ *    0     30    3     0             3     150   2  14 */
+#define PHASE(k, moves, gun, banner) { ENEMY_BOSS_PHASE##k##_HP_PCT, moves, gun, ENEMY_BOSS_PHASE##k##_MOVE_PCT, \
+    ENEMY_BOSS_PHASE##k##_ADDS, ENEMY_BOSS_PHASE##k##_ADD_GUNS, ENEMY_BOSS_PHASE##k##_REFILL_BELOW,             \
+    ENEMY_BOSS_PHASE##k##_REFILL_EVERY, ENEMY_BOSS_PHASE##k##_REFILL_N, ENEMY_BOSS_PHASE##k##_GANG, banner }
 const BossPhaseDef g_boss_phase[BOSS_PHASES] = {
-    /* hp %  moveset      gun             walk  punks guns  refill: below every n  gang  banner */
-    {  66,   &g_boss_p1,  0,              -10,  0,    0,    0,            0,    0, 0,    BOSS_NAME },
-    {  33,   &g_boss_p2,  &g_boss_cannon, 0,    3,    0,    3,            150,  2, 14,   "PHASE 2" },
-    {  0,    &g_boss_p3,  &g_boss_cannon, 30,   3,    0,    3,            150,  2, 14,   "PHASE 3: OVERDRIVE" },
+    /*     moveset      gun             banner */
+    PHASE(0, &g_boss_p1,  0,              BOSS_NAME),
+    PHASE(1, &g_boss_p2,  &g_boss_cannon, "PHASE 2"),
+    PHASE(2, &g_boss_p3,  &g_boss_cannon, "PHASE 3: OVERDRIVE"),
 };
+#undef PHASE
 
 static void sfx(Game *g, int id) {
     for (int i = 0; i < g->nsfx; i++) if (g->sfx[i] == id) return;

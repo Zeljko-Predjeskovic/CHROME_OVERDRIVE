@@ -42,15 +42,11 @@ void progress_init(Progress *p, uint32_t seed) {
 }
 
 /* ---- XP (R1-R4) */
+/* data/enemies.json <kind>.rewards.xp: punk 10, Gunslinger 14, drone 12, Razor 60, swarm 24 (B20: two
+ * drones' worth); the boss and AI_NONE 0 */
 int progress_xp_for_kill(AiKind kind) {
-    switch (kind) {
-    case AI_STREET_PUNK: return 10;
-    case AI_GUNSLINGER:  return 14;
-    case AI_DRONE:       return 12;
-    case AI_RAZOR:       return 60;
-    case AI_SWARM:       return 24;          /* B20: two drones' worth */
-    default:             return 0;
-    }
+    if ((int)kind <= AI_NONE || (int)kind >= AI_KIND_COUNT) return 0;
+    return g_enemy[kind].rewards.xp;
 }
 int progress_xp_to_next(int level) {
     if (level < 1 || level >= PROG_MAX_LEVEL) return 0;

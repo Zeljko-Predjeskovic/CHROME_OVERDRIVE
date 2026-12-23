@@ -1,0 +1,306 @@
+{
+  "format": 1,
+  "name": "enemies",
+  "kinds": {
+    "punk": {
+      "name": "Street Punk",
+      "body": {
+        "hp": 40,
+        "poise": 30,
+        "react": 20,
+        "stagger_cooldown": 90
+      },
+      "rewards": {
+        "xp": 10,
+        "run_cost": 1
+      },
+      "drop": {
+        "credits_min": 8,
+        "credits_max": 14,
+        "ram_pct": 15,
+        "hp_pct": 20,
+        "weapon_pct": 2,
+        "implant_pct": 1
+      },
+      "punk": {
+        "attack_dist": 26.0,
+        "stop_dist": 20.0,
+        "wait_near": 55.0,
+        "wait_far": 85.0,
+        "cooldown_min": 60,
+        "cooldown_spread": 60
+      }
+    },
+    "gunslinger": {
+      "name": "Gunslinger",
+      "body": {
+        "hp": 35,
+        "poise": 25,
+        "react": 16,
+        "stagger_cooldown": 90
+      },
+      "rewards": {
+        "xp": 14,
+        "run_cost": 2
+      },
+      "drop": {
+        "credits_min": 10,
+        "credits_max": 18,
+        "ram_pct": 20,
+        "hp_pct": 15,
+        "weapon_pct": 4,
+        "implant_pct": 1
+      },
+      "ranged": {
+        "keep_near": 120.0,
+        "keep_far": 180.0,
+        "flee_dist": 70.0,
+        "wall_margin": 28.0,
+        "shoot_min": 100.0,
+        "shoot_max": 260.0,
+        "cooldown_min": 60,
+        "cooldown_spread": 60
+      },
+      "gunslinger": {
+        "dash_dist": 48.0,
+        "dash_cooldown": 120,
+        "hack_first": 300,
+        "hack_every": 600,
+        "ram": 4
+      },
+      "gun": {
+        "aim_frames": 30,
+        "burst": 3,
+        "burst_gap": 8,
+        "damage": 5
+      }
+    },
+    "drone": {
+      "name": "Guard Drone",
+      "body": {
+        "hp": 30,
+        "poise": 0,
+        "react": 12,
+        "stagger_cooldown": 90
+      },
+      "rewards": {
+        "xp": 12,
+        "run_cost": 2
+      },
+      "drop": {
+        "credits_min": 12,
+        "credits_max": 20,
+        "ram_pct": 35,
+        "hp_pct": 5,
+        "weapon_pct": 0,
+        "implant_pct": 3
+      },
+      "ranged": {
+        "keep_near": 120.0,
+        "keep_far": 180.0,
+        "flee_dist": 70.0,
+        "wall_margin": 28.0,
+        "shoot_min": 100.0,
+        "shoot_max": 260.0,
+        "cooldown_min": 60,
+        "cooldown_spread": 60
+      },
+      "drone": {
+        "fire_period": 90,
+        "move_pct": -40,
+        "hurt": 10.0,
+        "parry_stagger": 2,
+        "low_frames": 45,
+        "hover_height": 20.0
+      },
+      "gun": {
+        "aim_frames": 30,
+        "burst": 1,
+        "burst_gap": 0,
+        "damage": 6
+      }
+    },
+    "razor": {
+      "name": "Razor",
+      "body": {
+        "hp": 120,
+        "poise": 80,
+        "react": 12,
+        "stagger_cooldown": 90
+      },
+      "rewards": {
+        "xp": 60,
+        "run_cost": 5
+      },
+      "drop": {
+        "credits_min": 60,
+        "credits_max": 90,
+        "ram_pct": 100,
+        "hp_pct": 100,
+        "weapon_pct": 25,
+        "implant_pct": 20
+      },
+      "razor": {
+        "attack_dist": 30.0,
+        "wait_near": 45.0,
+        "wait_far": 70.0,
+        "heavy_pct": 30,
+        "cooldown_min": 40,
+        "cooldown_spread": 40,
+        "step_out_pct": 30,
+        "read_hits": 2,
+        "read_quiet": 60,
+        "parry_pct": 30,
+        "parry_reach": 50.0,
+        "guard_hold": 14,
+        "od_warn": 30,
+        "od_frames": 90,
+        "od_every": 1200,
+        "od_first": 600,
+        "od_retry": 120,
+        "od_range": 150.0
+      }
+    },
+    "swarm": {
+      "name": "Drone Swarm",
+      "body": {
+        "hp": 70,
+        "poise": 0,
+        "react": 12,
+        "stagger_cooldown": 90
+      },
+      "rewards": {
+        "xp": 24,
+        "run_cost": 2
+      },
+      "drop": {
+        "credits_min": 20,
+        "credits_max": 32,
+        "ram_pct": 50,
+        "hp_pct": 10,
+        "weapon_pct": 0,
+        "implant_pct": 5
+      },
+      "ranged": {
+        "keep_near": 120.0,
+        "keep_far": 180.0,
+        "flee_dist": 70.0,
+        "wall_margin": 28.0,
+        "shoot_min": 100.0,
+        "shoot_max": 260.0,
+        "cooldown_min": 60,
+        "cooldown_spread": 60
+      },
+      "swarm": {
+        "fire_period": 150,
+        "move_pct": -40,
+        "hurt": 30.0,
+        "parries": 3,
+        "drones": 5
+      }
+    },
+    "boss": {
+      "name": "Jackal King",
+      "body": {
+        "hp": 1500,
+        "poise": 180,
+        "react": 14
+      },
+      "boss": {
+        "stagger_frames": 60,
+        "hurt": 8.0,
+        "hack_resist": 50,
+        "finisher_pct": 3,
+        "roar_frames": 60,
+        "first_cooldown": 90,
+        "charge_cooldown": 200,
+        "shoot_cooldown": 300,
+        "wait_near": 55.0,
+        "wait_far": 90.0,
+        "back_near": 120.0,
+        "back_far": 180.0,
+        "wall_margin": 28.0
+      },
+      "gun": {
+        "aim_frames": 36,
+        "burst": 3,
+        "burst_gap": 10,
+        "damage": 7
+      },
+      "phases": [
+        {
+          "hp_pct": 66,
+          "move_pct": -10,
+          "adds": 0,
+          "add_guns": 0,
+          "refill_below": 0,
+          "refill_every": 0,
+          "refill_n": 0,
+          "gang": 0,
+          "reach": 38.0,
+          "chain_min": 2,
+          "chain_max": 3,
+          "combo_heavy_pct": 0,
+          "near_heavy_pct": 0,
+          "charge_min": 70.0,
+          "charge_max": 170.0,
+          "charge_pct": 40,
+          "shoot_min": 0.0,
+          "shoot_max": 0.0,
+          "shoot_pct": 0,
+          "cool_min": 50,
+          "cool_spread": 40,
+          "hang_back": false
+        },
+        {
+          "hp_pct": 33,
+          "move_pct": 0,
+          "adds": 3,
+          "add_guns": 0,
+          "refill_below": 3,
+          "refill_every": 150,
+          "refill_n": 2,
+          "gang": 14,
+          "reach": 38.0,
+          "chain_min": 1,
+          "chain_max": 2,
+          "combo_heavy_pct": 0,
+          "near_heavy_pct": 35,
+          "charge_min": 0.0,
+          "charge_max": 0.0,
+          "charge_pct": 0,
+          "shoot_min": 90.0,
+          "shoot_max": 260.0,
+          "shoot_pct": 50,
+          "cool_min": 40,
+          "cool_spread": 30,
+          "hang_back": true
+        },
+        {
+          "hp_pct": 0,
+          "move_pct": 30,
+          "adds": 3,
+          "add_guns": 0,
+          "refill_below": 3,
+          "refill_every": 150,
+          "refill_n": 2,
+          "gang": 14,
+          "reach": 40.0,
+          "chain_min": 2,
+          "chain_max": 3,
+          "combo_heavy_pct": 40,
+          "near_heavy_pct": 0,
+          "charge_min": 70.0,
+          "charge_max": 170.0,
+          "charge_pct": 30,
+          "shoot_min": 110.0,
+          "shoot_max": 260.0,
+          "shoot_pct": 30,
+          "cool_min": 24,
+          "cool_spread": 20,
+          "hang_back": true
+        }
+      ]
+    }
+  }
+}

@@ -16,14 +16,10 @@ static int rnd_n(uint32_t *s, int n) { return (int)(rnd(s) % (uint32_t)n); }
 
 /* R30 */
 int runmap_kind_cost(AiKind kind) {
-    switch (kind) {
-    case AI_STREET_PUNK: return 1;
-    case AI_GUNSLINGER:  return 2;
-    case AI_DRONE:       return 2;
-    case AI_RAZOR:       return 5;
-    case AI_SWARM:       return 2;          /* R74: takes a drone's place */
-    default:             return 0;
-    }
+    /* data/enemies.json <kind>.rewards.run_cost: punk 1, Gunslinger 2, drone 2, Razor 5, swarm 2 (R74:
+     * takes a drone's place); the boss and AI_NONE 0 */
+    if ((int)kind <= AI_NONE || (int)kind >= AI_KIND_COUNT) return 0;
+    return g_enemy[kind].rewards.run_cost;
 }
 
 /* R71: drones from tier 2, one per wave, two at the top tier */

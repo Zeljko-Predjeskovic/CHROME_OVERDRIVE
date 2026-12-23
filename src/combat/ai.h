@@ -9,10 +9,7 @@
 #define AI_MELEE_TOKENS 2          /* spec default (10); the live value is g_tune.melee_tokens */
 #define AI_THINK       10          /* new decision every 10 frames */
 
-/* AI_SWARM (B20, V65-V67): appended after AI_RAZOR so saved / tabled kinds keep their numbers;
- * AI_BOSS (B21, V69-V77): the gang leader, appended after AI_SWARM */
-typedef enum { AI_NONE, AI_STREET_PUNK, AI_GUNSLINGER, AI_DRONE, AI_RAZOR, AI_SWARM, AI_BOSS } AiKind;
-#define AI_KIND_COUNT (AI_BOSS + 1)   /* size of every table indexed by AiKind */
+#include "combat/ai_kind.h"      /* AiKind, AI_KIND_COUNT */
 #define AI_BOSS_STAGES 3               /* phases of the boss's decision table (V72) */
 #define AI_GUN_TOKENS 2           /* spec 10: at most 2 shoot at the same time */
 

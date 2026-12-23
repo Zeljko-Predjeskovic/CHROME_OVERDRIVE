@@ -8,6 +8,7 @@
 #define COMBAT_COMBAT_H
 #include <stdint.h>
 #include "combat/status.h"
+#include "gen/enemies_gen.h"   /* g_enemy: enemy numbers from data/enemies.json (EDITOR_SPEC D17) */
 
 #define FX_ONE 256                 /* one frame in fixed point */
 #define FX(f) ((int32_t)((f) * FX_ONE))
@@ -293,15 +294,16 @@ int combat_aim_locked(const Actor *a);
 int combat_flies_high(const Actor *a);  /* a hovering drone out of melee reach */
 /* V61-V63 (user playtest 2026-12-23): the guard drone is fairer. A bigger hurtbox, slower legs,
  * low during its whole shot, and heavies reach up to it even when it hovers high. */
-#define CB_DRONE_HURT     10.0f     /* E added to every reach against it */
-#define CB_DRONE_MOVE_PCT (-40)     /* walks 1.08 instead of 1.8 E per frame */
+#define CB_DRONE_HURT     (g_enemy[AI_DRONE].drone.hurt)       /* E added to every reach against it: 10 (data/enemies.json) */
+#define CB_DRONE_MOVE_PCT (g_enemy[AI_DRONE].drone.move_pct)   /* -40: walks 1.08 instead of 1.8 E per frame (data/enemies.json) */
 void combat_make_drone(Actor *a);   /* hover, 2 parries, machine, hurtbox and legs of the guard drone */
 /* V65-V67 (user playtest 2026-12-23): the drone swarm is ONE actor with one big shared hurtbox,
  * drawn as up to 5 small drones around its centre; fewer drones are drawn as its HP falls */
-#define CB_SWARM_HURT     30.0f     /* E added to every reach against it; V68: was 20, the drones now spread to 32 E */
-#define CB_SWARM_MOVE_PCT CB_DRONE_MOVE_PCT   /* V68: walks like a drone, 1.08 E per frame (was -50) */
-#define CB_SWARM_DRONES   5         /* drones drawn at full HP */
-#define CB_SWARM_PARRIES  3         /* parried bullets that stagger it */
+/* data/enemies.json, swarm.swarm: */
+#define CB_SWARM_HURT     (g_enemy[AI_SWARM].swarm.hurt)       /* E added to every reach against it: 30; V68: was 20, the drones now spread to 32 E */
+#define CB_SWARM_MOVE_PCT (g_enemy[AI_SWARM].swarm.move_pct)   /* V68: walks like a drone, -40 = 1.08 E per frame (was -50) */
+#define CB_SWARM_DRONES   (g_enemy[AI_SWARM].swarm.drones)     /* drones drawn at full HP: 5 */
+#define CB_SWARM_PARRIES  (g_enemy[AI_SWARM].swarm.parries)    /* parried bullets that stagger it: 3 */
 void combat_make_swarm(Actor *a);   /* low (no hover), machine, 3 parries, hurtbox and legs of the swarm */
 int  combat_swarm_drones(const Actor *a);
 /* V68: offset of drone k of n from the swarm's centre at frame t (seed: each swarm its own dance) */

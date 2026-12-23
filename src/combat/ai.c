@@ -5,82 +5,69 @@
 #include <string.h>
 #include "combat/ai.h"
 
-#define PUNK_ATTACK_DIST  26.0f     /* knife reach is 28 E */
-#define PUNK_STOP_DIST    20.0f
-#define WAIT_NEAR         55.0f     /* waiting punks keep 55-85 E */
-#define WAIT_FAR          85.0f
+/* The numbers per kind live in data/enemies.json (docs/EDITOR_SPEC.md D17), read here through g_enemy
+ * (src/gen/enemies_gen.c). The values quoted in the comments are the spec's at the time of the move. */
 #define SEPARATION        22.0f     /* push away from other enemies closer than this */
-#define COOLDOWN_MIN      60
-#define COOLDOWN_SPREAD   60
-#define STAGGER_COOLDOWN  90
+#define STAGGER_COOLDOWN(b) (g_enemy[(b)->kind].body.stagger_cooldown)   /* 90 */
 
-/* Gunslinger (spec 10, 11; V14) */
-#define GS_REACT          16        /* spec 10: 12-20 per enemy */
-#define GS_NEAR           120.0f    /* spec 10: ranged enemies keep 120-180 E */
-#define GS_FAR            180.0f
-#define GS_FLEE           70.0f     /* closer than this: runs */
-#define GS_DASH_DIST      48.0f     /* closer than this: dashes to the side */
-#define GS_DASH_CD        120
-#define GS_SHOOT_MIN      100.0f
-#define GS_SHOOT_MAX      260.0f
-#define GS_COOLDOWN_MIN   60        /* between bursts, plus up to GS_COOLDOWN_SPREAD */
-#define GS_COOLDOWN_SPREAD 60
-#define GS_WALL           28.0f     /* this close to the arena edge it stops backing into it */
-#define DRONE_REACT       12        /* V19: a machine reacts faster */
-#define DRONE_PERIOD      90        /* spec 11: one shot every 90 frames, start to start */
-#define SWARM_PERIOD      150       /* V66: the swarm fires like a drone, but slower */
-#define GS_HACK_FIRST     300       /* V31: Jam Optics not before 5 s after it appears ... */
-#define GS_HACK_EVERY     600       /* ... then at most every 10 s */
+/* Street Punk (spec 11), punk.punk */
+#define PK (&g_enemy[AI_STREET_PUNK].punk)
+#define PUNK_ATTACK_DIST  (PK->attack_dist)     /* 26: knife reach is 28 E */
+#define PUNK_STOP_DIST    (PK->stop_dist)       /* 20 */
+#define WAIT_NEAR         (PK->wait_near)       /* waiting punks keep 55-85 E */
+#define WAIT_FAR          (PK->wait_far)
+#define COOLDOWN_MIN      (PK->cooldown_min)    /* 60 */
+#define COOLDOWN_SPREAD   (PK->cooldown_spread) /* 60 */
 
-/* Razor, the elite (spec 11; V20-V22) */
-#define RZ_REACT          12
-#define RZ_ATTACK_DIST    30.0f     /* katana reach is 34 E */
-#define RZ_NEAR           45.0f     /* without a token it circles closer than a punk */
-#define RZ_FAR            70.0f
-#define RZ_HEAVY_PCT      30
-#define RZ_COOLDOWN_MIN   40
-#define RZ_COOLDOWN_SPREAD 40
-#define RZ_READ_HITS      2         /* spec 11: after the second hit */
-#define RZ_READ_QUIET     60        /* ... in a row: a 60-frame gap forgets them */
-#define RZ_PARRY_PCT      30
-#define RZ_PARRY_REACH    50.0f
-#define RZ_GUARD_HOLD     14
-#define RZ_OD_WARN        30        /* spec 9: cyan glitch, 30 frames */
-#define RZ_OD_FRAMES      90        /* spec 11: overdrive 90 frames ... */
-#define RZ_OD_EVERY       1200      /* ... once per 20 s */
-#define RZ_OD_RANGE       150.0f
-#define RZ_OD_RETRY       120
-#define RZ_OD_FIRST       600       /* the first overdrive not before 10 s after it appears */
+/* Gunslinger (spec 10, 11; V14); the drone and the swarm move with the same brain, each with its own
+ * row: <kind>.ranged (spec 10: ranged enemies keep 120-180 E, run closer than 70, shoot from 100-260,
+ * 60-119 frames between bursts, stop backing into a wall 28 E from the edge) */
+#define RG(b) (&g_enemy[(b)->kind].ranged)
+#define GS (&g_enemy[AI_GUNSLINGER].gunslinger)
+#define GS_DASH_DIST      (GS->dash_dist)       /* 48: closer than this it dashes to the side */
+#define GS_DASH_CD        (GS->dash_cooldown)   /* 120 */
+#define GS_HACK_FIRST     (GS->hack_first)      /* V31: Jam Optics not before 5 s after it appears ... */
+#define GS_HACK_EVERY     (GS->hack_every)      /* ... then at most every 10 s */
+#define DRONE_PERIOD      (g_enemy[AI_DRONE].drone.fire_period)   /* spec 11: one shot every 90 frames, start to start */
+#define SWARM_PERIOD      (g_enemy[AI_SWARM].swarm.fire_period)   /* V66: the swarm fires like a drone, but slower: 150 */
+/* reactions (body.react): Gunslinger 16 (spec 10: 12-20 per enemy), drone and swarm 12 (V19: a machine
+ * reacts faster), Razor 12, boss 14; the Street Punk's is g_tune.punk_react (debug menu), 20 */
 
-/* gang leader boss (V72): reaction 14; it always holds one melee token (its adds share the other) */
-#define BOSS_REACT        14
-#define BOSS_CHARGE_CD    200       /* own frames from one charge to the next */
-#define BOSS_SHOOT_CD     300       /* ... from one barrage to the next */
-#define BOSS_FIRST_CD     90        /* the first charge / barrage of a phase not before this */
-#define BOSS_NEAR         55.0f     /* while it waits it keeps 55-90 E */
-#define BOSS_FAR          90.0f
-#define BOSS_BACK_NEAR    120.0f    /* hanging back behind its gang (phases 2, 3) */
-#define BOSS_BACK_FAR     180.0f
+/* Razor, the elite (spec 11; V20-V22), razor.razor */
+#define RZ (&g_enemy[AI_RAZOR].razor)
+#define RZ_ATTACK_DIST    (RZ->attack_dist)     /* 30: katana reach is 34 E */
+#define RZ_NEAR           (RZ->wait_near)       /* 45-70: without a token it circles closer than a punk */
+#define RZ_FAR            (RZ->wait_far)
+#define RZ_HEAVY_PCT      (RZ->heavy_pct)       /* 30 */
+#define RZ_COOLDOWN_MIN   (RZ->cooldown_min)    /* 40 */
+#define RZ_COOLDOWN_SPREAD (RZ->cooldown_spread) /* 40 */
+#define RZ_STEP_OUT_PCT   (RZ->step_out_pct)    /* 30: dash back after the chain */
+#define RZ_READ_HITS      (RZ->read_hits)       /* spec 11: after the second hit */
+#define RZ_READ_QUIET     (RZ->read_quiet)      /* ... in a row: a 60-frame gap forgets them */
+#define RZ_PARRY_PCT      (RZ->parry_pct)       /* 30 */
+#define RZ_PARRY_REACH    (RZ->parry_reach)     /* 50 */
+#define RZ_GUARD_HOLD     (RZ->guard_hold)      /* 14 */
+#define RZ_OD_WARN        (RZ->od_warn)         /* spec 9: cyan glitch, 30 frames */
+#define RZ_OD_FRAMES      (RZ->od_frames)       /* spec 11: overdrive 90 frames ... */
+#define RZ_OD_EVERY       (RZ->od_every)        /* ... once per 20 s (1200) */
+#define RZ_OD_RANGE       (RZ->od_range)        /* 150 */
+#define RZ_OD_RETRY       (RZ->od_retry)        /* 120 */
+#define RZ_OD_FIRST       (RZ->od_first)        /* the first overdrive not before 10 s after it appears */
 
-/* what the boss does in each phase; the frame data are the phase's moveset (movesets.c) */
-typedef struct {
-    float reach;                       /* starts a chain or a close heavy at this distance */
-    int chain_min, chain_max;          /* lights per chain */
-    int combo_heavy_pct;               /* the chain ends in the heavy combo (phase 3 spin slam) */
-    int near_heavy_pct;                /* close: the heavy instead of a chain (phase 2 jump slam) */
-    float charge_min, charge_max;      /* heavy as a charge from this far (0 = no charge) */
-    int charge_pct;
-    float shoot_min, shoot_max;        /* arm cannon barrage from this far (0 = no barrage) */
-    int shoot_pct;
-    int cool_min, cool_spread;         /* own frames of waiting after an attack */
-    int hang_back;                     /* while its gang fights it keeps BOSS_BACK_NEAR..FAR and shoots */
-} BossAi;
-static const BossAi k_boss_ai[AI_BOSS_STAGES] = {
-    /*  reach chain combo near  charge          %   shoot           %   cooldown back */
-    {   38.0f, 2, 3, 0,   0,    70.0f, 170.0f, 40,  0.0f,   0.0f,   0,  50, 40,  0 },   /* 1: cleaver, charge */
-    {   38.0f, 1, 2, 0,   35,   0.0f,  0.0f,   0,   90.0f,  260.0f, 50, 40, 30,  1 },   /* 2: slam, barrage */
-    {   40.0f, 2, 3, 40,  0,    70.0f, 170.0f, 30,  110.0f, 260.0f, 30, 24, 20,  1 },   /* 3: fast, everything */
-};
+/* gang leader boss (V72), boss.boss: it always holds one melee token (its adds share the other) */
+#define BS (&g_enemy[AI_BOSS].boss)
+#define BOSS_CHARGE_CD    (BS->charge_cooldown) /* 200: own frames from one charge to the next */
+#define BOSS_SHOOT_CD     (BS->shoot_cooldown)  /* 300: ... from one barrage to the next */
+#define BOSS_FIRST_CD     (BS->first_cooldown)  /* 90: the first charge / barrage of a phase not before this */
+#define BOSS_NEAR         (BS->wait_near)       /* while it waits it keeps 55-90 E */
+#define BOSS_FAR          (BS->wait_far)
+#define BOSS_BACK_NEAR    (BS->back_near)       /* hanging back behind its gang (phases 2, 3): 120-180 E */
+#define BOSS_BACK_FAR     (BS->back_far)
+#define BOSS_WALL         (BS->wall_margin)     /* 28, like the Gunslinger */
+
+/* what the boss does in each phase (boss.phases[], one row per AI_BOSS_STAGES); the frame data are
+ * the phase's moveset (movesets.c). Phase 1: cleaver, charge; 2: slam, barrage; 3: fast, everything */
+typedef EnemyPhase BossAi;
 
 static uint32_t rnd(AiBrain *b) {
     uint32_t x = b->rng ? b->rng : 1u;
@@ -94,8 +81,7 @@ void ai_add(Ai *ai, int actor, AiKind kind, uint32_t seed) {
     AiBrain *b = &ai->b[actor];
     memset(b, 0, sizeof(*b));
     b->kind = kind;
-    b->react = kind == AI_GUNSLINGER ? GS_REACT : kind == AI_DRONE || kind == AI_SWARM ? DRONE_REACT :
-               kind == AI_RAZOR ? RZ_REACT : kind == AI_BOSS ? BOSS_REACT : g_tune.punk_react;
+    b->react = (int)kind > AI_STREET_PUNK && (int)kind < AI_KIND_COUNT ? g_enemy[kind].body.react : g_tune.punk_react;
     b->rng = seed * 2654435761u + 1u;
     b->circle = (rnd(b) & 1) ? 1 : -1;
     b->think = (int32_t)(rnd(b) % AI_THINK) * FX_ONE;   /* spread the decisions over the frames */
@@ -202,7 +188,8 @@ static void think_gunslinger(Ai *ai, const Combat *c, int i, float sx, float sy,
     float mx = 0, my = 0;
     int ready = a->gun && a->ammo > 0 && a->reload <= 0 && !(combat_status_flags(a) & SF_NO_SHOOT) && b->cooldown <= 0;
     /* near a wall: dash and slide to the side that leads back into the room */
-    float lim = ai->bound - GS_WALL;
+    const EnemyRanged *r = RG(b);
+    float lim = ai->bound - r->wall_margin;
     int at_wall = ai->bound > 0 && (fabsf(a->x) > lim || fabsf(a->y) > lim);
     if (at_wall) b->circle = (-ty * -a->x + tx * -a->y) >= 0 ? 1 : -1;
 
@@ -214,7 +201,7 @@ static void think_gunslinger(Ai *ai, const Combat *c, int i, float sx, float sy,
         b->mx = mx; b->my = my;                                         /* the dash reads the stick */
         return;
     }
-    if (ready && a->act == ACT_IDLE && d >= GS_SHOOT_MIN && d <= GS_SHOOT_MAX &&
+    if (ready && a->act == ACT_IDLE && d >= r->shoot_min && d <= r->shoot_max &&
         ai_gun_tokens_in_use(ai) < AI_GUN_TOKENS) {
         b->gun_token = 1;
         b->phase = 1;
@@ -223,14 +210,14 @@ static void think_gunslinger(Ai *ai, const Combat *c, int i, float sx, float sy,
         b->mx = b->my = 0;                                              /* the laser aims, the stick rests */
         return;
     }
-    if (d < GS_NEAR) {
-        float k = d < GS_FLEE ? 1.0f : 0.8f;
+    if (d < r->keep_near) {
+        float k = d < r->flee_dist ? 1.0f : 0.8f;
         mx = -tx * k; my = -ty * k;
         if (at_wall && (mx * a->x + my * a->y) > 0) {   /* backing out of the arena: go around instead */
             mx = -ty * (float)b->circle * k; my = tx * (float)b->circle * k;
         }
     }
-    else if (d > GS_FAR) { mx = tx; my = ty; }
+    else if (d > r->keep_far) { mx = tx; my = ty; }
     else { mx = -ty * (float)b->circle * 0.5f; my = tx * (float)b->circle * 0.5f; }
     steer(c, i, &mx, &my);
     b->mx = mx; b->my = my;
@@ -250,7 +237,8 @@ static void maybe_hack(Ai *ai, const Combat *c, int i, Intent *out) {
         if (c->a[j].alive && c->a[j].hack != HACK_NONE && c->a[j].hack_target == ai->player) return;
     if (ai->hack_press && ai->frames - ai->hack_press <= CB_BUFFER_FRAMES) return;   /* a press still in a buffer */
     float dx = p->x - a->x, dy = p->y - a->y, d2 = dx * dx + dy * dy;
-    if (d2 < GS_SHOOT_MIN * GS_SHOOT_MIN || d2 > GS_SHOOT_MAX * GS_SHOOT_MAX) return;
+    const EnemyRanged *r = RG(b);              /* hacks from its shooting range */
+    if (d2 < r->shoot_min * r->shoot_min || d2 > r->shoot_max * r->shoot_max) return;
     out->pressed |= IN_HACK;
     out->hack = HACK_OPTICS;
     out->hack_at = (int8_t)(ai->player + 1);
@@ -269,7 +257,7 @@ static void step_gunslinger(Ai *ai, const Combat *c, int i, Intent *out) {
         b->gun_token = 0;
         b->phase = 0;
         b->think = 0;
-        b->cooldown = (GS_COOLDOWN_MIN + (int)(rnd(b) % GS_COOLDOWN_SPREAD)) * FX_ONE;
+        b->cooldown = (RG(b)->cooldown_min + (int)(rnd(b) % (uint32_t)RG(b)->cooldown_spread)) * FX_ONE;
         if ((b->kind == AI_DRONE || b->kind == AI_SWARM) && a->gun) {   /* the next decision falls exactly on the beat */
             int wait = (b->kind == AI_SWARM ? SWARM_PERIOD : DRONE_PERIOD) - combat_gun_frames(a->gun);
             b->cooldown = wait * FX_ONE;
@@ -320,7 +308,7 @@ static void step_razor(Ai *ai, const Combat *c, int i, Intent *out) {
     if (b->od_cd > 0) b->od_cd -= a->time;
 
     if (a->act == ACT_STAGGER || a->act == ACT_RECOIL) {
-        if (b->token) give_back(b, STAGGER_COOLDOWN);
+        if (b->token) give_back(b, STAGGER_COOLDOWN(b));
         b->guard_left = 0;
         if (b->od_warn > 0) { b->od_warn = 0; b->od_cd = RZ_OD_RETRY * FX_ONE; }
         b->mx = b->my = 0;
@@ -372,7 +360,7 @@ static void step_razor(Ai *ai, const Combat *c, int i, Intent *out) {
         return;
     } else if (b->phase == 2 || (b->phase == 1 && a->act == ACT_IDLE && b->think <= -AI_THINK * FX_ONE)) {
         give_back(b, RZ_COOLDOWN_MIN + (int)(rnd(b) % RZ_COOLDOWN_SPREAD));
-        if ((rnd(b) % 100u) < 30) {                        /* step out after the chain */
+        if ((rnd(b) % 100u) < (uint32_t)RZ_STEP_OUT_PCT) {  /* step out after the chain */
             press(out, IN_DASH);
             b->mx = -tx; b->my = -ty;
             out->mx = b->mx; out->my = b->my;
@@ -413,13 +401,13 @@ static void step_razor(Ai *ai, const Combat *c, int i, Intent *out) {
     out->mx = mx; out->my = my;
 }
 
-/* V72: the gang leader. Same Intents as everybody; its phase picks the row of k_boss_ai and the
- * game swaps its moveset and gun (boss.c). It reads the player with BOSS_REACT frames of delay. */
+/* V72: the gang leader. Same Intents as everybody; its phase picks the row of boss.phases and the
+ * game swaps its moveset and gun (boss.c). It reads the player with its body.react (14) frames of delay. */
 static void step_boss(Ai *ai, const Combat *c, int i, Intent *out) {
     AiBrain *b = &ai->b[i];
     const Actor *a = &c->a[i];
     const Actor *p = &c->a[ai->player];
-    const BossAi *k = &k_boss_ai[b->stage];
+    const BossAi *k = &g_enemy[AI_BOSS].phases[b->stage];
     float dx = p->x - a->x, dy = p->y - a->y;
     float tx = dx, ty = dy;
     norm(&tx, &ty);
@@ -484,7 +472,7 @@ static void step_boss(Ai *ai, const Combat *c, int i, Intent *out) {
         if (sd < BOSS_BACK_NEAR) { mx = -sx * 0.8f; my = -sy * 0.8f; }
         else if (sd > BOSS_BACK_FAR) { mx = sx * 0.6f; my = sy * 0.6f; }
         else { mx = -sy * (float)b->circle * 0.5f; my = sx * (float)b->circle * 0.5f; }
-        float lim = ai->bound - GS_WALL;                   /* backing into a wall: around instead */
+        float lim = ai->bound - BOSS_WALL;                 /* backing into a wall: around instead */
         if (ai->bound > 0 && (fabsf(a->x) > lim || fabsf(a->y) > lim) && (mx * a->x + my * a->y) > 0) {
             b->circle = (-sy * -a->x + sx * -a->y) >= 0 ? 1 : -1;
             mx = -sy * (float)b->circle * 0.8f; my = sx * (float)b->circle * 0.8f;
@@ -538,8 +526,8 @@ void ai_step(Ai *ai, const Combat *c, Intent *out) {
         if (b->kind == AI_BOSS) { step_boss(ai, c, i, &out[i]); continue; }
 
         if (a->act == ACT_STAGGER || a->act == ACT_RECOIL) {
-            if (b->token) give_back(b, STAGGER_COOLDOWN);
-            if (b->gun_token) { b->gun_token = 0; b->phase = 0; b->cooldown = STAGGER_COOLDOWN * FX_ONE; }
+            if (b->token) give_back(b, STAGGER_COOLDOWN(b));
+            if (b->gun_token) { b->gun_token = 0; b->phase = 0; b->cooldown = STAGGER_COOLDOWN(b) * FX_ONE; }
             b->mx = b->my = 0;
             out[i].mx = out[i].my = 0;
             continue;

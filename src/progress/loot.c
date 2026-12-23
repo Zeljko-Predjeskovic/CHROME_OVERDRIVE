@@ -3,15 +3,10 @@
 #include <string.h>
 #include "progress/progress.h"
 
-typedef struct { int16_t cr_lo, cr_hi; uint8_t ram, hp, weapon, implant; } DropRow;   /* percent */
-static const DropRow k_drop[AI_KIND_COUNT] = {   /* B21 merge: sized by the kinds, a kind without a row (AI_BOSS) drops nothing instead of reading past the end */
-    [AI_NONE]        = {0, 0, 0, 0, 0, 0},
-    [AI_STREET_PUNK] = {8, 14, 15, 20, 2, 1},
-    [AI_GUNSLINGER]  = {10, 18, 20, 15, 4, 1},
-    [AI_DRONE]       = {12, 20, 35, 5, 0, 3},
-    [AI_RAZOR]       = {60, 90, 100, 100, 25, 20},
-    [AI_SWARM]       = {20, 32, 50, 10, 0, 5},   /* B20: a richer drone */
-};
+/* The drop rows are <kind>.drop in data/enemies.json (g_enemy, sized by the kinds): credits min/max,
+ * then RAM, HP, weapon, implant in percent. Punk 8-14 15 20 2 1, Gunslinger 10-18 20 15 4 1, drone
+ * 12-20 35 5 0 3, Razor 60-90 100 100 25 20, swarm 20-32 50 10 0 5 (B20: a richer drone). A kind
+ * without a drop (AI_BOSS, R80) has an all-zero row and drops nothing. */
 #define DUP_IMPLANT_CREDITS 50
 #define DUP_WEAPON_CREDITS  25
 
@@ -35,18 +30,18 @@ Drop progress_roll_drop(Progress *p, AiKind kind) {
     Drop d;
     memset(&d, 0, sizeof(d));
     if ((int)kind <= AI_NONE || kind >= AI_KIND_COUNT) return d;
-    const DropRow *r = &k_drop[kind];
+    const EnemyDrop *r = &g_enemy[kind].drop;
     uint32_t *s = &p->rng_loot;
     /* always the same number of draws, whatever comes out: drops stay in step across a run */
-    d.credits = r->cr_lo + roll(s, r->cr_hi - r->cr_lo + 1);
-    if (roll(s, 100) < r->ram) d.ram = DROP_RAM;
-    if (roll(s, 100) < r->hp) d.hp = DROP_HP;
+    d.credits = r->credits_min + roll(s, r->credits_max - r->credits_min + 1);
+    if (roll(s, 100) < r->ram_pct) d.ram = DROP_RAM;
+    if (roll(s, 100) < r->hp_pct) d.hp = DROP_HP;
     int rare = roll(s, 100);
-    if (rare < r->weapon) {
+    if (rare < r->weapon_pct) {
         int w = pick_new_weapon(p, s);
         if (w >= 0) { d.item.type = ITEM_WEAPON; d.item.id = (int8_t)w; }
         else d.credits += DUP_WEAPON_CREDITS;
-    } else if (rare < r->weapon + r->implant) {
+    } else if (rare < r->weapon_pct + r->implant_pct) {
         int i = pick_new_implant(p, s);
         if (i >= 0) { d.item.type = ITEM_IMPLANT; d.item.id = (int8_t)i; }
         else d.credits += DUP_IMPLANT_CREDITS;

@@ -81,7 +81,7 @@ int combat_mag(const Actor *a) {
     return a->gun->mag + b * a->gun->mag / g_pistol.mag;   /* V48: the pistol +b, other guns pro rata */
 }
 
-#define DRONE_LOW 45    /* V17: own frames a drone flies low after its shot */
+#define DRONE_LOW (g_enemy[AI_DRONE].drone.low_frames)   /* V17: own frames a drone flies low after its shot: 45 (data/enemies.json) */
 #define AIM_FROZEN 10   /* V12: the laser stops following in its last 10 frames */
 
 static int gun_shots(const GunDef *g) { return g->burst > 1 ? g->burst : 1; }
@@ -176,7 +176,8 @@ void cb_cut_action(Actor *a) { start(a, ACT_IDLE, 0); a->weave_left = 0; }
 
 /* ------------------------------------------------------------------ public */
 
-#define TUNING_DEFAULTS { 4, 10, 2, 10, 6, 100, 18, 40, 20, 2 }
+/* punk_react: the Street Punk's reaction in data/enemies.json (20) */
+#define TUNING_DEFAULTS { 4, 10, 2, 10, 6, 100, 18, 40, ENEMY_PUNK_BODY_REACT, 2 }
 CombatTuning g_tune = TUNING_DEFAULTS;
 void combat_tuning_reset(void) { g_tune = (CombatTuning)TUNING_DEFAULTS; }
 
@@ -352,7 +353,7 @@ int combat_gun_frames(const GunDef *g) { return gun_len(g); }
 
 void combat_make_drone(Actor *a) {
     a->hover = 1;
-    a->parry_stagger = 2;                 /* V18 */
+    a->parry_stagger = g_enemy[AI_DRONE].drone.parry_stagger;   /* V18: 2 (data/enemies.json) */
     a->machine = 1;                       /* V28 */
     a->hurt = CB_DRONE_HURT;              /* V61 */
     a->mods.move_pct = CB_DRONE_MOVE_PCT; /* V62 */
