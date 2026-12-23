@@ -3,7 +3,7 @@
   --ax-bg: #0b0f1e; --ax-bg2: #11162a; --ax-bg3: #182040; --ax-line: #263055; --ax-text: #d6dcf0;
   --ax-dim: #7d86a8; --ax-cyan: #3ef2ff; --ax-mag: #ff3ea5; --ax-amber: #ffb02e; --ax-red: #ff4b5c;
   --ax-green: #3cc080;
-  display: flex; height: 100%; min-height: 0; overflow: hidden; background: var(--ax-bg); color: var(--ax-text);
+  display: flex; flex-direction: row; height: 100%; min-height: 0; overflow: hidden; background: var(--ax-bg); color: var(--ax-text);
   font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 .ax-root *, .px-root * { box-sizing: border-box; }
