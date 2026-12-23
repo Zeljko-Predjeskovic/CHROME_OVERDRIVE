@@ -19,7 +19,7 @@ app, asset browser + checks, pixel editor, enemy data editor). New ideas go in a
   `{ path }`.
 - **D3 Pure logic is separate from the DOM.** Every rule (validation mirrors, geometry, flood fill,
   palettes, undo stacks) lives in DOM-free modules under `tools/editor/web/js/lib/`. Those modules are
-  tested with `node --test tools/editor/test/` (`make test-editor`). Python parts are tested with
+  tested with `node --test tools/editor/test/*.test.mjs` (`make test-editor`). Python parts are tested with
   `unittest` (`make test-tools`).
 - **D4 Look.** Dark UI in the game's colours (navy background `#0b0f1e`, cyan `#3ef2ff`, magenta
   `#ff3ea5`, amber `#ffb02e`). Pixel art is always drawn with `image-rendering: pixelated` at integer

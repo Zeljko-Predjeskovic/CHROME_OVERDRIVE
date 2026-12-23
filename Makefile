@@ -76,7 +76,7 @@ editor:
 	python3 -m tools.editor
 
 test-editor:
-	node --test tools/editor/test/
+	node --test tools/editor/test/*.test.mjs
 
 # B18 sprite pipeline: assets/fix (+ assets/src) -> assets/build/chrome.pak and assets/build/xmb/*.PNG
 assets:
