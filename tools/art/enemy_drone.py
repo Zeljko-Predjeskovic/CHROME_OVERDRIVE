@@ -32,6 +32,7 @@ def drone_pose(**kw):
 
 def build_drone(sc, p):
     c = v(p["x"], p["h"], p["z"])
+    tk = p.get("thick", 1.0)   # B20: the mini drone thickens arms, hubs and blades to stay readable
 
     def T(q):           # body-local point -> local space (tilted around the body centre)
         return c + rot_z(rot_x(v(*q), p["pitch"]), p["roll"])
@@ -46,7 +47,8 @@ def build_drone(sc, p):
     # underside sensor pod and two skids
     sc.sphere(T((0, -2.4, 0.5)), 2.6, DARK, "pod", bias=-0.5, ry=1.8)
     for sx in (-1, 1):
-        sc.capsule(T((sx * 3.0, -1.8, 0)), T((sx * 3.8, -4.6, 0.6)), 0.8, DARK, "skid", bias=-0.6)
+        if p.get("skids", True):
+            sc.capsule(T((sx * 3.0, -1.8, 0)), T((sx * 3.8, -4.6, 0.6)), 0.8, DARK, "skid", bias=-0.6)
     # top dome
     sc.sphere(T((0, 2.0, -0.4)), 3.4, HULL_TOP, "dome", bias=0.4, ry=2.4)
     # vents on the rim (seen from the side or back)
@@ -59,21 +61,22 @@ def build_drone(sc, p):
         a = math.radians(ang)
         dx, dz = math.cos(a), math.sin(a)
         if i in p["broken"]:
-            sc.capsule(T((dx * 4.5, 0.2, dz * 4.5)), T((dx * 7.0, -0.8 - p["arm_droop"], dz * 7.0)), 1.1, ARM,
+            sc.capsule(T((dx * 4.5, 0.2, dz * 4.5)), T((dx * 7.0, -0.8 - p["arm_droop"], dz * 7.0)), 1.1 * tk, ARM,
                        "arm%d" % i)
             continue
         end = T((dx * 10.5, 1.2 - p["arm_droop"], dz * 10.5))
-        sc.capsule(T((dx * 4.5, 0.2, dz * 4.5)), end, 1.15, ARM, "arm%d" % i, r2=0.95)
-        sc.sphere(end + v(0, 0.6, 0), 1.6, DARK, "hub%d" % i, bias=0.2, ry=1.3)
+        sc.capsule(T((dx * 4.5, 0.2, dz * 4.5)), end, 1.15 * tk, ARM, "arm%d" % i, r2=0.95 * tk)
+        sc.sphere(end + v(0, 0.6, 0), 1.6 * tk, DARK, "hub%d" % i, bias=0.2, ry=1.3 * tk)
         # two-blade rotor, spinning (angle per frame), opposite arms spin the other way
         sp = math.radians(p["spin"] * (1 if i % 2 else -1) + ang)
         bx, bz = math.cos(sp) * 4.6, math.sin(sp) * 4.6
         hub = end + v(0, 1.6, 0)
         disc = [hub + rot_z(rot_x(v(math.cos(t) * 4.4, 0, math.sin(t) * 4.4), p["pitch"]), p["roll"])
                 for t in np.linspace(0, 2 * math.pi, 12, endpoint=False)]
-        sc.hull(disc, ROTOR_DISC, "disc%d" % i, bias=0.45, sel=False)
+        if p.get("discs", True):
+            sc.hull(disc, ROTOR_DISC, "disc%d" % i, bias=0.45, sel=False)
         sc.capsule(hub - rot_z(rot_x(v(bx, 0, bz), p["pitch"]), p["roll"]),
-                   hub + rot_z(rot_x(v(bx, 0, bz), p["pitch"]), p["roll"]), 0.65, ROTOR, "rotor%d" % i,
+                   hub + rot_z(rot_x(v(bx, 0, bz), p["pitch"]), p["roll"]), 0.65 * tk, ROTOR, "rotor%d" % i,
                    bias=0.5, sel=False)
     # lens (front) with highlight
     lens_c = T((0, -0.2, 5.4))
@@ -167,3 +170,30 @@ def build(out):
         img[100 + (i // 8) * 10:106 + (i // 8) * 10, 2 + (i % 8) * 15:14 + (i % 8) * 15, :3] = c
         img[100 + (i // 8) * 10:106 + (i // 8) * 10, 2 + (i % 8) * 15:14 + (i % 8) * 15, 3] = 255
     out.append(("drone_ref", img, None))
+
+
+# ------------------------------------------------------------------ B20 (A30): mini drone of the swarm
+def render_mini(p, d):
+    """The same rig at half size in a 24x24 cell; the shadow centre sits on row 20, column 12
+    (the engine anchor). Debris and the shadow shrink with it."""
+    p = dict(p, h=p["h"] * 0.5, x=p["x"] * 0.5, z=p["z"] * 0.5, thick=1.35, discs=False, skids=False,
+             debris=tuple((x * 0.5, z * 0.5, r * 1.5, m) for (x, z, r, m) in p["debris"]))
+    sc = Scene(d, w=24, h=24, origin=(12.0, 20.5), scale=0.62)
+    build_drone(sc, p)
+    c = Canvas(24, 24)
+    c.a = sc.render()
+    c.outline()
+    rx = max(2.0, p["shadow"] * 0.5)
+    for y in (20, 21):
+        half = rx if y == 20 else rx - 1
+        for x in range(int(12 - half), int(12 + half)):
+            if not c.a[y, x, 3]:
+                c.a[y, x, :3] = SHADOW; c.a[y, x, 3] = 255
+    return c.a
+
+
+def build_mini(out):
+    for name, fn in SET:
+        poses = fn()
+        for d in DIRS:
+            out.append(("drone_mini_%s_%s" % (name, d), sheet.strip([render_mini(p, d) for p in poses]), (24, 24)))
