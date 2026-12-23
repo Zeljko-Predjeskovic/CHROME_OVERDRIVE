@@ -313,3 +313,49 @@ Hinweis zum Code: Die Waffen-Nummern des Moduls heißen jetzt `PW_KATANA`, `PW_P
 | R53 | Wer setzt RAM-Maximum, Magazin und Regel-Flags? | Nur `progress_apply_mods()`: seit B16 verschiebt der Kampf-Kern damit RAM-Maximum (10 + Bonus, Daten-Optik +4), Magazin und Dash-Ladungen; beim Ausbau wird gekappt. Das Spiel rechnet nichts dazu. Regel-Flags, die der Fortschritt nicht gesetzt hat (Debug-Menü UPGRADE RULES), bleiben beim Übertragen erhalten |
 | R54 | Wo stehen Stufe und Credits im HUD? | Kleine Leiste unten rechts: Stufe, XP-Balken bis zur nächsten Stufe, „LV UP“ blinkt bei offenem Aufstieg, Credits, CW eingebaut/besessen (pink, wenn ein besessenes Implantat nicht eingebaut ist). Das Panel oben links bleibt unverändert |
 | R55 | Wie prüfen wir das Phase-2-Gate ohne PSP? | Test `tests/test_run_gate.c`: der Bot spielt 16 ganze Runs (Seeds fest), nimmt immer die erste Karte, kauft, was er sich leisten kann, baut ein, was passt, und geht weiter. Stillstand = 20 s ohne jede Änderung oder 25 Minuten ohne Ende. Geprüft: kein Stillstand, jeder Run endet am Ausgang oder mit dem Tod, XP und Aufstiege, Shop besucht, Credits, Pickups. Er meldet die mittlere Run-Länge (heute etwa 0,7 Minuten für den starken Bot: die Räume sind für 15–20 Minuten noch zu klein und zu leer) |
+
+## 12. Festlegungen aus Build 21 (neue Händler), Auftrag Nutzer 2026-12-23, umgesetzt
+
+Drei neue Händler aus der ROADMAP Phase 3. Wo sie liegen: RUN_SPEC 14 (R76–R80).
+Code: `src/progress/vendor.c` (Regeln, rein), `src/game/progress_flow.c` (Bildschirm, Tasten,
+Wirkung auf den Spieler), `src/game/ui_progress.c` (Zeichnung), `src/game/decor.c` (Figuren),
+`src/game/bot_build.c` (Test-Bot). Tests: `tests/test_vendor.c`, `tests/test_vendor_flow.c`.
+
+### 12.1 Chromeklinik (Cyberdoc)
+
+| ID | Frage | Entscheidung |
+|---|---|---|
+| R81 | Was macht die Klinik mit Implantaten? | Tab IMPLANTS: alle 6 Implantate. ✕ auf ein besessenes Implantat baut es ein. Sitzt im Slot schon ein anderes, wird **getauscht** (ein Druck; Kapazität nach dem Tausch gezählt). ✕ auf ein eingebautes baut es aus. Kostet nichts. Beim normalen Shop bleibt R17 (erst ausbauen). Auftrag Nutzer 2026-12-23, umgesetzt. |
+| R82 | Gibt es stärkere Stufen? | Ja: Mk I → Mk II **100 CR**, Mk II → Mk III **180 CR** (Taste □). Nur für besessene Implantate. Pro Stufe t (0–2): Schwachstellen-Optik Krit +10 +5t %; Daten-Optik RAM +4 +2t, RAM-Regeneration ×(1,5 + 0,25t); Scythe-Arme Haltung +15 +10t %; Subdermal Rüstung +20 +10t %, HP +10 +5t; Phantom Welt-Tempo (15 − 3t) %, Verbrauch +25 −10t %; Reflex-Tuner Parier-Fenster +1 (ab Mk II +2), Mk III +5 % Krit. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| R83 | Kann man sich heilen? | Tab CARE: „Notfall-Patch“ füllt die HP. Preis 1 CR je fehlendem HP, mindestens 10 CR. Bei vollen HP geht es nicht. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| R84 | Gibt es mehr Kapazität? | „Kapazitäts-Ausbau“: **+4** Kapazität (12 → 16), **150 CR**, **einmal pro Run**. Auftrag Nutzer 2026-12-23, umgesetzt. |
+
+### 12.2 Waffenhändler
+
+| ID | Frage | Entscheidung |
+|---|---|---|
+| R85 | Was verkauft der Waffenhändler? | Tab WEAPONS: Katana, Pistole, Mono-Hammer, Schrotflinte. Immer alle vier, kein Zufall. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| R86 | Was kostet eine Waffe? | **130 CR** (der Shop nimmt 160). Gekauft = gleich in der Hand. Eine besessene Waffe nimmt ✕ kostenlos in die Hand (Nahkampf in ihren Slot, Fernkampf ersetzt die Schusswaffe). Auftrag Nutzer 2026-12-23, umgesetzt. |
+| R87 | Welche Waffen-Mods gibt es? | Tab MODS, je einmal pro Run: Keramik-Schliff +10 % Schaden, **110 CR**; Wuchtkern +20 % Haltungsschaden, **100 CR**; Trommelmagazin XL +4 Schuss, **90 CR**; Schnelllader: Nachladen dauert 40 % kürzer, **100 CR**; Hohlspitz +10 % Krit, **120 CR**. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| R88 | Für welche Waffe gilt ein Mod? | Für **alle** Waffen des Spielers und den ganzen Run, wie ein Upgrade. Sie laufen über `PlayerMods` (R18). Der Schnelllader ist die einzige Ausnahme: der Kampf-Kern kennt keine Nachlade-Zeit als Wert, darum verkürzt `progress_flow.c` das Nachladen selbst. Ein Schrot-Mod (mehr Kugeln) bräuchte eine Änderung im Kampf-Kern und fehlt darum. Auftrag Nutzer 2026-12-23, umgesetzt. |
+
+### 12.3 Black Market (Fixer)
+
+| ID | Frage | Entscheidung |
+|---|---|---|
+| R89 | Was sind verfluchte Teile? | Stark, aber mit Nachteil für den ganzen Run (Tab DEALS): Berserker-Chip +30 % Schaden, −20 max. HP, **120 CR**; Adrenalin-Pumpe +15 % Tempo und +1 Dash, aber Overdrive verbraucht 30 % mehr, **110 CR**; Blutcode (R91), **90 CR**. Die max. HP fallen höchstens um 50. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| R90 | Was ist die Blackbox? | **70 CR**, einmal pro Besuch. Zufall: 25 % ein neues Implantat, 20 % ein Upgrade-Chip (ein Angebot mehr), 10 % Hammer oder Schrotflinte, 25 % 30–150 CR, 20 % nichts. Was man schon hat, zahlt 100 CR (Implantat) oder 80 CR (Waffe). Eine Waffe aus der Box kommt in ihren Slot; ein Hammer wird **nicht** in die Hand genommen (mit ↓ wechseln). Auftrag Nutzer 2026-12-23, umgesetzt. |
+| R91 | Wie geht Hacken mit HP? | Mit Blutcode: fehlt einem Hack RAM, zahlt der Spieler **4 HP je fehlendem RAM**, und der Hack läuft trotzdem. Er bleibt bei mindestens 1 HP; reicht das nicht, schlägt der Hack fehl wie vorher. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| R92 | Kann man Upgrades verkaufen? | Tab SELL: ein Stapel eines Upgrades zurück für Credits: gewöhnlich **40**, selten **60**, episch **90 CR**. Die Wirkung fällt sofort weg. Auftrag Nutzer 2026-12-23, umgesetzt. |
+
+### 12.4 Bildschirm, Figuren, Bot, Speichern
+
+| ID | Frage | Entscheidung |
+|---|---|---|
+| R93 | Wie bedient man einen Händler? | Wie den Shop: ✕ beim Händler öffnet, L/R wechselt die zwei Tabs, ↑/↓ wählt, ✕ kauft, □ hebt in der Klinik die Stufe, ○ schließt. Im `shop_frame` (A32): Liste links mit Name, Art, Preis; besessen cyan, zu teuer grau; rechts Icon und Text; mehr als 8 Zeilen scrollen. Töne: `SFX_MENU_MOVE`, `SFX_MENU_OK`, `SFX_BUY`. Im Raum steht „X: CLINIC / WEAPONS / BLACK MARKET“. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| R94 | Wie sehen die Händler-Räume aus? | Wie der Shop: in der Mitte die Requisite, rechts daneben die Figur. Klinik `prop_cyberdoc_chair` + `npc_cyberdoc` (Wand `tex_wall_facility_a`), Waffen `prop_weapon_rack` (neu, 64 × 64, `tools/art/prop_vendor.py`) + `npc_merchant`, Black Market `prop_blackmarket_crate` + `npc_fixer`. Auf der Minikarte ohne Grafik: „+“, „W“, „?“. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| R95 | Wie nutzt der Test-Bot die Händler? | NAHKAMPF und FERNKAMPF gehen zu einem Händler nur mit **mindestens 130 CR** und nur, wenn sie dort etwas kaufen würden. Klinik: heilen unter 60 % HP, eigene Implantate einbauen, Kapazität wenn ein gewolltes nicht passt, Stufe des besten eingebauten. Waffen: die eigene Waffe (Hammer / Schrot), dann die eigenen Mods (Schliff, Wucht / Trommel, Schnelllader, Hohlspitz). Black Market: die Box nur mit 370 CR oder mehr (sonst kostete das Glücksspiel im Test Siege), nie Flüche, nie Verkauf. ERSTE geht nicht hin. Auftrag Nutzer 2026-12-23, umgesetzt. |
+
+Speichern: Version **2**, 80 Byte. Neu ab Byte 64: Stufen (6), Kapazitäts-Bonus, Mods, Flüche,
+Box benutzt; 74–79 bleiben 0. Geprüft wird alles (Stufen nur für besessene Implantate, Bonus 0 oder 4,
+nur bekannte Bits, eingebaute Kapazität mit Bonus). Version 1 wird abgelehnt.

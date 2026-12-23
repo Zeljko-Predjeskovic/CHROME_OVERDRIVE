@@ -273,3 +273,17 @@ Tests in `tests/test_feedback.c`; die Kampfwerte stehen in COMBAT_SPEC V61–V67
 | R73 | Wie viele Drohnen hat ein Raum, und die Arena? | Ein Raum hat über alle Wellen **höchstens 3** Drohnen (`RUN_ROOM_DRONES`). Arena (Wellen-Modus): ab Welle 4 **eine** Drohne pro Welle (vorher ab Welle 5 zwei), sie ersetzt einen Punk. Auftrag Nutzer 2026-12-23, umgesetzt. |
 | R74 | Wann kommt der Drohnenschwarm? | Selten: erst ab **Stufe 3**, in **35 %** dieser Räume (ein Wurf pro Raum), dann **genau einer** pro Raum. Er nimmt den Platz der ersten Drohne ein (kostet 2 Punkte wie sie, zählt als Schütze); im Raum mit Schwarm kommen **keine Drohnen** (sie werden Punks wie in R72). In der Arena ersetzt er die Drohne in Welle 8, 12, 16 … Er bringt 24 XP und Beute wie eine reiche Drohne. Auftrag Nutzer 2026-12-23, umgesetzt. |
 | R75 | Bleibt das Tempo gleich? | Ohne die vielen (jetzt leichten) Drohnen waren die Runs kürzer (Menschen-Schätzung melee 14,9 min, unter R56). Darum wächst die HP pro Stufe um **+50 %** statt +45 % (R63; Stufe 4: ×3,0 statt ×2,8). Bot-Test danach: melee 13, gun 8 von 32 gewonnen; Bot 8,2 / 9,0 min, Menschen 15,2 / 16,5 min. Auftrag Nutzer 2026-12-23, umgesetzt. |
+
+## 14. Festlegungen aus Build 21 (neue Händler im Run), Auftrag Nutzer 2026-12-23, umgesetzt
+
+Der Nutzer will die Händler aus Phase 3: Chromeklinik (Cyberdoc), Waffenhändler und Black Market.
+Was sie verkaufen, steht in PROGRESSION_SPEC 12 (R81–R95). Hier steht, wo sie auf der Karte liegen.
+Code: `src/run/runmap.c` (`runmap_generate`, `runmap_generate_core`), Tests in `tests/test_vendor_map.c`.
+
+| ID | Frage | Entscheidung |
+|---|---|---|
+| R76 | Welche neuen Raumarten gibt es? | `ROOM_CLINIC`, `ROOM_WEAPONS`, `ROOM_BLACKMARKET`, hinten an die Liste angehängt (vor `ROOM_TYPE_COUNT`). Alle drei sind **Händler-Räume**: keine Wellen, keine Säulen, beim Betreten geräumt (`runmap_peaceful`). Auftrag Nutzer 2026-12-23, umgesetzt. |
+| R77 | Wie viele Händler hat ein Run? | **1 oder 2** (Wurf 50/50), nie zwei derselben Art, nie zwei in derselben Schicht. Höchstens so viele, wie es mittlere Schichten gibt. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| R78 | Wo liegt ein Händler? | In einer **mittleren Schicht** (nicht Start, nicht Ausgang), links oder rechts neben den Räumen dieser Schicht. Er ist ein **Umweg**: er hängt nur am nächsten Kernraum der Schicht davor und der Schicht danach. Kein Weg zum Ausgang muss durch ihn. Eine Wand hat höchstens 3 Türen. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| R79 | Ändert sich der Rest der Karte? | **Nein.** Der alte Generator heißt jetzt `runmap_generate_core`; die Händler kommen mit einem eigenen Zufalls-Strom dazu. Kernräume, Wellen und Türen der alten Räume bleiben für jeden Seed gleich (Test `core_is_unchanged`). Darum bleibt das Tempo (R56–R66). Auftrag Nutzer 2026-12-23, umgesetzt. |
+| R80 | Bleibt der alte Shop? | **Ja**, `ROOM_SHOP` bleibt der allgemeine Händler. Grund: Dort gibt es Medkits, RAM-Chips, Implantate aus dem Beutel und den Tab CYBERWARE. Die neuen Händler sind ein Zusatz auf einem Umweg, kein Ersatz. So bleiben die alten Tests und das Tempo gleich. Auftrag Nutzer 2026-12-23, umgesetzt. |
