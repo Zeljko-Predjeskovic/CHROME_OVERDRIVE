@@ -159,3 +159,46 @@ All JSON unless noted. Paths are checked against traversal. The server writes on
   - C (`make test`): every generated template is valid in the game and is actually picked, and the
     same seed gives the same map.
   - CI runs all three.
+
+## 11. Proposals (ENEMIES)
+
+What `data/enemies.json` holds today is listed in its schema. These numbers were seen in the C code and
+**not** moved; each waits for a decision.
+
+- **D61 Movesets as data.** The frame data (startup, active, recovery, damage, poise, range, arc, …) of
+  `g_punk_knife`, `g_katana` (shared by the player and Razor) and the three boss movesets stay in
+  `src/combat/movesets.c`. They are combat rules shared with the player (COMBAT_SPEC 4.1), so they belong
+  in their own table and tab (`data/movesets.json`), not as fields of one enemy.
+- **D62 Whole gun rows.** Only laser, burst, burst gap and damage moved (`<kind>.gun`). Startup,
+  recovery, poise, bullet speed, range, radius, magazine, reload, assist, knock, pellets and spread stay
+  in `movesets.c`. Proposal: `data/guns.json` for every GunDef, player guns included. The swarm has no gun
+  group because it fires the guard drone's gun (`g_drone_gun`); a gun of its own would be a new mechanic.
+- **D63 Global AI rules.** `AI_THINK` (10 frames, the same for all kinds), `SEPARATION` (22 E),
+  `AI_GUN_TOKENS` (2), `AI_MELEE_TOKENS` / `g_tune.melee_tokens` (2) and `AI_HISTORY` are COMBAT_SPEC 10
+  rules for everybody, not per kind. They could become one `rules` record later.
+- **D64 Numbers inside the behaviour.** Circling and backing speeds (0.4–0.8 of the stick), the punk's
+  dash back (a coin flip), Razor's chain length (2 or 3), Razor's start overdrive (100) and the overdrive
+  minimum of 30 (rule 8.2, the player's too), the Gunslinger's hack set: these shape the behaviour; as
+  data they would only be useful with a designer asking for them.
+- **D65 Swarm spread.** `CB_SWARM_SPREAD` (32 E) is the proven bound of the dance formula in
+  `combat_swarm_offset` (22 + 4 + 1.5 + 3√2), not a knob: changing it changes nothing on screen. The
+  formula's own constants could become data if the swarm's look should be tunable. The swarm's
+  `move_pct` must equal the drone's (V68, `tests/test_feedback.c`); the validator warns.
+- **D66 Spawn rules.** Who comes when (wave mode: Gunslingers from wave 2, drones from 4, Razor every
+  third wave from 6, `SWARM_WAVE_FROM` 8; runs: `runmap_wave_drones`, tier HP; Infiltration guard mix)
+  belongs to the room and wave data, not to the enemy record.
+- **D67 Boss presentation and sizes.** `BOSS_NAME`, the phase banners, `BOSS_INTRO` (90),
+  `BOSS_ADDS_MAX` (4, an array size) and `BOSS_PHASES` (3, an array size, checked equal to
+  `ENEMY_BOSS_PHASES` and `AI_BOSS_STAGES`) stay in C. The display names in the JSON are for the editor
+  only; the HUD could read them later (it writes names in capitals).
+- **D68 Boss rewards.** The boss has no `rewards` / `drop` group: its brain is cleared before the kill is
+  counted (open point R80), so XP, budget cost and drop are 0. When R80 is decided, add the groups to the
+  boss's schema and stop clearing the brain in `boss.c`.
+- **D69 Player record.** `PLAYER_HP`, `PLAYER_POISE`, `PLAYER_STAGGER`, `PLAYER_RAM` (`game.c`) could be
+  a `player` record in the same file, with the same proof (golden hashes, gate).
+- **D70 One way to read.** Static initializers (GunDefs, `g_tune`, `g_boss_phase`) cannot read
+  `g_enemy`, so `enemies_gen.h` also writes the body, gun and phase values as `ENEMY_<KIND>_<GROUP>_<FIELD>`
+  / `ENEMY_BOSS_PHASE<k>_<FIELD>` constants. Both come from the same JSON. Generating the GunDefs and
+  `g_boss_phase` whole (with D61/D62) would remove the constants.
+- **D71 Punk reaction.** The punk's `body.react` (20) is the start value of the debug menu's PUNK REACTION
+  (`g_tune.punk_react`), which the AI reads live; the other kinds read the table.

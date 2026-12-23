@@ -33,12 +33,18 @@ const Moveset g_punk_knife = {
 };
 
 /* 4.4 pistol:     startup rec dmg poise crit speed range radius mag reload idle assist weave knock */
-/* Gunslinger (spec 11, V13): 30 frames of laser, then 3 shots 8 frames apart; slower bullets than the player's */
-/*                               st  rec dmg poise crit speed  range   rad  mag rld idle assist  weave knock aim burst gap */
-const GunDef g_jackal_pistol = { 3,  24, 5,  4,    0,   5.0f, 300.0f, 3.0f, 3,  60,  90, 180.0f, 0,    2.0f, 30, 3,    8, 1, 0 };
-/* guard drone (spec 11, V16): laser, one shot; the AI pulls the trigger every 90 frames */
-/*                          st  rec dmg poise crit speed  range   rad  mag rld idle assist  weave knock aim burst gap */
-const GunDef g_drone_gun = { 3,  20, 6,  0,    0,   5.0f, 300.0f, 3.0f, 99, 60, 600, 180.0f, 0,    2.0f, 30, 1,    0, 1, 0 };
+/* Gunslinger (spec 11, V13): 30 frames of laser, then 3 shots 8 frames apart; slower bullets than the player's.
+ * Damage, laser, burst and gap come from data/enemies.json (gunslinger.gun: 5, 30, 3, 8). */
+/*                               st  rec dmg                          poise crit speed  range   rad  mag rld idle assist  weave knock */
+const GunDef g_jackal_pistol = { 3,  24, ENEMY_GUNSLINGER_GUN_DAMAGE, 4,    0,   5.0f, 300.0f, 3.0f, 3,  60,  90, 180.0f, 0,    2.0f,
+                                 ENEMY_GUNSLINGER_GUN_AIM_FRAMES, ENEMY_GUNSLINGER_GUN_BURST, ENEMY_GUNSLINGER_GUN_BURST_GAP, 1, 0 };
+/*                               aim                              burst                       gap                    pellets spread */
+/* guard drone (spec 11, V16): laser, one shot; the AI pulls the trigger every 90 frames (drone.fire_period).
+ * Damage, laser, burst and gap from data/enemies.json (drone.gun: 6, 30, 1, 0); the swarm fires it too. */
+/*                          st  rec dmg                     poise crit speed  range   rad  mag rld idle assist  weave knock */
+const GunDef g_drone_gun = { 3,  20, ENEMY_DRONE_GUN_DAMAGE, 0,    0,   5.0f, 300.0f, 3.0f, 99, 60, 600, 180.0f, 0,    2.0f,
+                             ENEMY_DRONE_GUN_AIM_FRAMES, ENEMY_DRONE_GUN_BURST, ENEMY_DRONE_GUN_BURST_GAP, 1, 0 };
+/*                           aim                         burst                  gap                    pellets spread */
 const GunDef g_pistol = { 3,     10, 6,  4,    10,  7.0f, 260.0f, 3.0f, 12, 45,    90,  15.0f, 24, 2.0f, 0, 1, 0, 1, 0 };
 
 /* B12 mono hammer (V35-V37): slow and committing, but it does not flinch. Two-hit light chain,
@@ -100,6 +106,9 @@ const Moveset g_boss_p3 = {   /* phase 3, overdrive: chain of 3 with short recov
     },
     .light_cancel = 4,
 };
-/* the arm cannon (V73): 36 frames of laser, then 3 shots 10 frames apart, each a fan of 3 over 20 degrees
- *                             st  rec dmg poise crit speed  range   rad  mag rld idle assist  weave knock aim burst gap pellets spread */
-const GunDef g_boss_cannon = { 3,  30, 7,  6,    0,   5.0f, 320.0f, 3.0f, 99, 60, 600, 180.0f, 0,    3.0f, 36, 3,    10, 3,     20.0f };
+/* the arm cannon (V73): 36 frames of laser, then 3 shots 10 frames apart, each a fan of 3 over 20 degrees.
+ * Damage, laser, burst and gap from data/enemies.json (boss.gun: 7, 36, 3, 10).
+ *                             st  rec dmg                    poise crit speed  range   rad  mag rld idle assist  weave knock */
+const GunDef g_boss_cannon = { 3,  30, ENEMY_BOSS_GUN_DAMAGE, 6,    0,   5.0f, 320.0f, 3.0f, 99, 60, 600, 180.0f, 0,    3.0f,
+                               ENEMY_BOSS_GUN_AIM_FRAMES, ENEMY_BOSS_GUN_BURST, ENEMY_BOSS_GUN_BURST_GAP, 3, 20.0f };
+/*                             aim                        burst                 gap                       pellets spread */

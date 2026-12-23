@@ -10,16 +10,18 @@
 
 #define BOSS_NAME        "JACKAL KING"
 #define BOSS_PHASES      3
-#define BOSS_HP          1500       /* V69: 500 per phase (x3 at the exit, R77) */
-#define BOSS_POISE       180
-#define BOSS_STAGGER     60         /* frames staggered (5.2: enemies 60) */
-#define BOSS_HURT        8.0f       /* E added to every reach against it: a big body (V61 rule) */
-#define BOSS_HACK_RESIST 50         /* V75: every quickhack does half */
-#define BOSS_FINISHER    3          /* V71: a finisher takes 3 % of its HP (not the elite's 20 %) */
-#define BOSS_ROAR        60         /* V74: frames of the invulnerable roar between two phases */
+/* its numbers are boss.body / boss.boss / boss.phases in data/enemies.json (g_enemy, EDITOR_SPEC D17) */
+#define BOSS_HP          (g_enemy[AI_BOSS].body.hp)             /* V69: 1500, 500 per phase (x3 at the exit, R77) */
+#define BOSS_POISE       (g_enemy[AI_BOSS].body.poise)          /* 180 */
+#define BOSS_STAGGER     (g_enemy[AI_BOSS].boss.stagger_frames) /* frames staggered: 60 (5.2: enemies 60) */
+#define BOSS_HURT        (g_enemy[AI_BOSS].boss.hurt)           /* E added to every reach against it: 8, a big body (V61 rule) */
+#define BOSS_HACK_RESIST (g_enemy[AI_BOSS].boss.hack_resist)    /* V75: 50, every quickhack does half */
+#define BOSS_FINISHER    (g_enemy[AI_BOSS].boss.finisher_pct)   /* V71: a finisher takes 3 % of its HP (not the elite's 20 %) */
+#define BOSS_ROAR        (g_enemy[AI_BOSS].boss.roar_frames)    /* V74: frames of the invulnerable roar between two phases: 60 */
 #define BOSS_ADDS_MAX    4          /* adds alive at once at most */
 #define BOSS_INTRO       90         /* frames of the name banner when it appears */
 
+/* a row per phase; the numbers come from boss.phases in data/enemies.json (ENEMY_BOSS_PHASE<k>_*) */
 typedef struct {
     int hp_pct;                     /* the phase runs from the previous row's hp_pct down to this (0 = to death) */
     const Moveset *moves;

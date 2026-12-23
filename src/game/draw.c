@@ -38,7 +38,7 @@
 #define C_RAZOR     RGBA(70, 70, 100, 255)    /* the elite: black chrome */
 #define C_BOSS      RGBA(40, 36, 44, 255)     /* B21 gang leader: black coat (phase 1) */
 #define C_BOSS_P2   RGBA(170, 175, 195, 255)  /* ... chrome chest (phase 2) */
-#define DRONE_HIGH  20.0f                     /* hover height out of blade reach, E */
+#define DRONE_HIGH  (g_enemy[AI_DRONE].drone.hover_height)   /* hover height out of blade reach, E: 20 (data/enemies.json) */
 #define DRONE_LOWH  5.0f
 #define C_WHITE     RGBA(255, 255, 255, 255)
 #define C_RED       RGBA(255, 50, 60, 255)

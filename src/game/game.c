@@ -8,17 +8,12 @@
 #define PLAYER_HP      100
 #define PLAYER_POISE   60
 #define PLAYER_STAGGER 30          /* COMBAT_SPEC 5.2 */
-#define PUNK_HP        40          /* COMBAT_SPEC 11 */
-#define PUNK_POISE     30
-#define GUN_HP         35          /* COMBAT_SPEC 11: Gunslinger */
-#define GUN_POISE      25
-#define DRONE_HP       30          /* COMBAT_SPEC 11: guard drone, no poise */
-#define SWARM_HP       70          /* V65 (B20): one actor for the whole swarm, no poise */
+/* Enemy HP and poise are <kind>.body in data/enemies.json (g_enemy; COMBAT_SPEC 11): punk 40 / 30,
+ * Gunslinger 35 / 25, guard drone 30 / no poise, swarm 70 / no poise (V65, B20: one actor for the
+ * whole swarm), Razor (the elite) 120 / 80, boss 1500 / 180; the Gunslinger's RAM is gunslinger.ram,
+ * 4 (V31: enough for one Jam Optics). */
 #define SWARM_WAVE_FROM 8          /* R74 (B20): in the arena the swarm replaces the drone in wave 8, 12, 16 ... */
-#define RAZOR_HP       120         /* COMBAT_SPEC 11: the elite */
-#define RAZOR_POISE    80
 #define PLAYER_RAM     10          /* COMBAT_SPEC 5.1 */
-#define GUN_RAM        4           /* V31: enough for one Jam Optics */
 #define SPAWN_AHEAD    100.0f      /* debug spawn: this far in front of the player */
 #define CAM_FOLLOW     0.12f
 #define BANNER_FRAMES  45
@@ -44,10 +39,9 @@ static int spawn_enemy(Game *g, AiKind kind, float x, float y, uint32_t seed) {
     if (slot >= 0) c->n = slot;                    /* combat_add writes at index n */
     int gun = kind == AI_GUNSLINGER, drone = kind == AI_DRONE, razor = kind == AI_RAZOR, swarm = kind == AI_SWARM;
     int boss = kind == AI_BOSS;
+    const EnemyBody *body = &g_enemy[(int)kind > AI_NONE && (int)kind < AI_KIND_COUNT ? kind : AI_STREET_PUNK].body;
     /* Gunslinger, drone and swarm have the punk's legs, never its knife; Razor has the player's katana */
-    int id = combat_add(c, boss ? &g_boss_p1 : razor ? &g_katana : &g_punk_knife, 1,
-                        boss ? BOSS_HP : gun ? GUN_HP : drone ? DRONE_HP : swarm ? SWARM_HP : razor ? RAZOR_HP : PUNK_HP,
-                        boss ? BOSS_POISE : gun ? GUN_POISE : drone || swarm ? 0 : razor ? RAZOR_POISE : PUNK_POISE, x, y);
+    int id = combat_add(c, boss ? &g_boss_p1 : razor ? &g_katana : &g_punk_knife, 1, body->hp, body->poise, x, y);
     if (slot >= 0) c->n = keep;
     if (id < 0) return -1;
     float dx = c->a[g->player].x - x, dy = c->a[g->player].y - y, l = sqrtf(dx * dx + dy * dy);
@@ -55,7 +49,7 @@ static int spawn_enemy(Game *g, AiKind kind, float x, float y, uint32_t seed) {
     combat_give_gun(c, id, gun ? &g_jackal_pistol : drone || swarm ? &g_drone_gun : 0);
     if (drone) combat_make_drone(&c->a[id]);   /* V61-V63 */
     if (swarm) combat_make_swarm(&c->a[id]);   /* V65-V67 */
-    if (gun) { c->a[id].ram = c->a[id].ram_max = GUN_RAM; c->a[id].hacks = HACK_BIT(HACK_OPTICS); }
+    if (gun) { c->a[id].ram = c->a[id].ram_max = g_enemy[AI_GUNSLINGER].gunslinger.ram; c->a[id].hacks = HACK_BIT(HACK_OPTICS); }
     if (razor) { c->a[id].elite = 1; c->a[id].od = 100 * FX_ONE; }
     ai_add(&g->ai, id, kind, seed);
     if (boss) boss_setup(g, id);                /* B21: phases, roar, adds (boss.c) */
