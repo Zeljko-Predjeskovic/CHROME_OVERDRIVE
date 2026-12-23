@@ -20,8 +20,13 @@ HUD_LAYOUT = {
     "ram_label": (52, 22, 60, 8),      # text line above the RAM bar
 }
 CARD_LAYOUT = {"title": (10, 8, 108, 12), "icon": (48, 28, 32, 32), "text": (10, 68, 108, 50)}
-SHOP_LAYOUT = {"title": (12, 7, 170, 14), "list": (10, 30, 150, 190), "rows": 5,
+# B20 (A32): the list is one dark panel; the code draws rows of ROW_H, the icon of the chosen item
+# in the detail well and the prices (the 5 drawn slots did not fit 4 shop items and 6 implants).
+SHOP_LAYOUT = {"title": (12, 7, 170, 14), "list": (10, 30, 150, 190), "row_h": 20,
                "detail": (168, 30, 78, 190), "icon": (175, 38, 64, 64), "footer": (10, 228, 236, 18)}
+# B20 (A31): bottom-right level / credits frame, the mirror of the top-left frame's bar panel
+HUD_BR_LAYOUT = {"xp_bar": (44, 7, 72, 4), "lv_text": (14, 4, 28, 8), "cr_text": (14, 18, 70, 8),
+                 "cw_text": (96, 18, 52, 8)}
 
 
 def trough(cv, x, y, w, h, rim=M1):
@@ -109,16 +114,11 @@ def shop_frame():
     cv.rect(4, 26, 248, 1, K0)
     for i in range(8):                                  # hazard stripes, right of the title
         cv.poly([(196 + i * 7, 22), (200 + i * 7, 6), (203 + i * 7, 6), (199 + i * 7, 22)], K1 if i % 2 else K0)
-    # item list with 5 rows
+    # item list: one dark panel with faint row lines (the code draws the rows, B20)
     x, y, w, h = SHOP_LAYOUT["list"]
     fill_mask(cv, chamfer_rect(256, 256, x, y, x + w, y + h, 4), N0)
-    rh = h // SHOP_LAYOUT["rows"]
-    for r in range(SHOP_LAYOUT["rows"]):
-        ry = y + r * rh
-        panel(cv, x + 3, ry + 3, x + 30, ry + rh - 4, 2, M1, N2, fill=N1, bevel=N2)   # icon slot
-        cv.rect(x + 34, ry + rh - 3, w - 38, 1, N2)
-        cv.rect(x + w - 24, ry + 8, 18, 9, N2)          # price tag area
-        cv.rect(x + w - 24, ry + 8, 2, 9, W3)
+    for ry in range(y + SHOP_LAYOUT["row_h"], y + h - 4, SHOP_LAYOUT["row_h"]):
+        cv.rect(x + 6, ry, w - 12, 1, N1)
     # detail panel
     x, y, w, h = SHOP_LAYOUT["detail"]
     fill_mask(cv, chamfer_rect(256, 256, x, y, x + w, y + h, 4), N0)
@@ -133,6 +133,27 @@ def shop_frame():
     # side lights
     for k in range(6):
         cv.rect(1, 60 + k * 24, 1, 10, B1); cv.rect(254, 60 + k * 24, 1, 10, B1)
+    return cv.a
+
+
+def hud_frame_bottom_right():
+    """B20 (A31): level / XP / credits frame for the bottom right, the top-left bar panel mirrored:
+    slanted left end with the pink accent, dark troughs drawn where HUD_BR_LAYOUT says."""
+    cv = Canvas(160, 32)
+    yy, xx = np.mgrid[0:32, 0:160]
+    for k, col in enumerate((N0, B2, B0, N1)):
+        m = (yy >= 1 + k) & (yy <= 30 - k) & (xx <= 158 - k) & (xx >= 2 + k + (30 - yy) * 0.35)
+        fill_mask(cv, m, col)
+    cv.rect(14, 4, 140, 1, N2)
+    x, y, w, h = HUD_BR_LAYOUT["xp_bar"]
+    trough(cv, x, y, w, h)
+    for t in range(x + 8, x + w, 8):
+        cv.rect(t, y + h + 2, 1, 2, M1)
+    cv.rect(12, 15, 142, 1, N2)                          # divider between the two lines
+    for i in range(10):                                  # pink accent on the slanted end
+        cv.rect(int(6 + (9 - i) * 0.35) + 2, 18 + i, 3, 1, K2)
+    for i in range(4):                                   # side lights on the right edge
+        cv.rect(156, 6 + i * 6, 1, 3, B1)
     return cv.a
 
 
@@ -154,6 +175,7 @@ def build():
         out["icon_pickup_" + n] = ([I.pickup(fn, 0), I.pickup(fn, 1)], 16)
     out["card_frame"] = ([card_frame()], 16)
     out["shop_frame"] = ([shop_frame()], 16)
+    out["hud_frame_bottom_right"] = ([hud_frame_bottom_right()], 16)
     out["minimap_icons"] = (I.minimap(), 16)
     out["font_main"] = ([font_atlas().a], 16)
     out["logo_title"] = ([logo().a], 16)
@@ -173,6 +195,7 @@ def main():
         row("icon_implant_") + items["hud_frame_slot"][0] + items["hud_frame_top_left"][0],
         items["card_frame"][0] + items["font_main"][0] + items["logo_title"][0],
         items["shop_frame"][0] + items["title_background"][0],
+        items["hud_frame_bottom_right"][0],
     ], scale=3)
 
 
