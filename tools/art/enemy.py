@@ -224,6 +224,9 @@ def build(preview=True, only=None):
         for name in ("fly", "shoot", "low", "hit", "death"):
             rows.append([o[1] for o in out[start:] if o[0].startswith("drone_" + name + "_")])
         rows.append([o[1] for o in out[start:] if o[0] == "drone_ref"])
+        start = len(out)
+        enemy_drone.build_mini(out)                       # B20 (A30): the swarm's mini drone
+        rows.append([o[1] for o in out[start:]])
     for name, img, cell in out:
         sheet.save(GROUP, name, img, cell=cell)
     if preview and not only:

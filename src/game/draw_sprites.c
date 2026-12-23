@@ -399,3 +399,11 @@ void draw_sprites_stats(int *sprites, int *pages_bound) {
     *sprites = s_lastSprites;
     *pages_bound = gfx_binds_last();
 }
+
+/* B20: the VRAM/RAM page of a texture sprite (draw_run.c textured walls); -1 if missing */
+int draw_sprites_tex_page(const char *name, int *w, int *h) {
+    const PakSprite *s = s_ok ? pak_find(&s_pak, name, PAK_DIR_NONE) : 0;
+    const PakFrame *f = pak_frame(&s_pak, s, 0);
+    if (!f || f->w == 0 || !(s->flags & PAK_SF_TEXTURE) || s_page[f->page] < 0) return -1;
+    *w = s_pak.pages[f->page].w; *h = s_pak.pages[f->page].h; return s_page[f->page];
+}

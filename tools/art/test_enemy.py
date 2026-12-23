@@ -26,6 +26,9 @@ _set("razor", [("idle", 4), ("run", 6), ("dash", 3), ("katana_light1", 4), ("kat
                ("stagger", 4), ("death", 6), ("od", 2)])
 for a, n in [("fly", 4), ("shoot", 3), ("low", 2), ("hit", 2), ("death", 5)]:
     LIST.append(("drone_" + a, n, DRONE_DIRS, 48))
+# B20 (A30): the mini drone of the swarm, half size, the same animation names
+for a, n in [("fly", 4), ("shoot", 3), ("low", 2), ("hit", 2), ("death", 5)]:
+    LIST.append(("drone_mini_" + a, n, DRONE_DIRS, 24))
 REFS = [("punk_ref", 256), ("gunslinger_ref", 256), ("shield_ref", 256), ("razor_ref", 256),
         ("drone_ref", 128)]
 
@@ -94,6 +97,18 @@ class EnemyArtTest(unittest.TestCase):
                 self.assertEqual(rows.max(), 41, d)                  # shadow rows 39..41, centre 40
                 cols = np.nonzero(c[39:42, :, 3])[1]
                 self.assertLessEqual(abs((cols.min() + cols.max()) / 2 - 23.5), 1, d)
+
+    def test_mini_drone_is_half_size_with_its_shadow_on_row_20(self):
+        for d in DRONE_DIRS:
+            big = cells(load("drone_fly_%s" % d), 48)[0]
+            for c in cells(load("drone_mini_fly_%s" % d), 24):
+                rows = np.nonzero(c[..., 3].any(1))[0]
+                self.assertEqual(rows.max(), 21, d)                  # shadow rows 20..21, centre 20
+                cols = np.nonzero(c[20:22, :, 3])[1]
+                self.assertLessEqual(abs((cols.min() + cols.max()) / 2 - 11.5), 1, d)
+                w = np.nonzero(c[..., 3].any(0))[0]
+                bw = np.nonzero(big[..., 3].any(0))[0]
+                self.assertLessEqual(abs((w.max() - w.min() + 1) / float(bw.max() - bw.min() + 1) - 0.5), 0.12, d)
 
     def test_animations_move_and_attacks_start_with_a_windup(self):
         # every frame differs from the next one; frame 0 of an attack is not the idle pose

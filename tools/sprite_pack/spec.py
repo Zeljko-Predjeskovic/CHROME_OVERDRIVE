@@ -39,6 +39,10 @@ FRAMES = {
     "fx_dust": 4, "fx_explosion_small": 6, "fx_oil_splat": 3, "fx_blood_splat": 3, "fx_puddle_ripple": 4,
     "icon_pickup_credits": 2, "icon_pickup_ram": 2, "icon_pickup_hp": 2, "icon_pickup_item": 2,
     "prop_lantern": 2, "minimap_icons": 6,
+    # B20 (A29, A30): stealth facility props (state props: frame 0 shut, 1 open), hostage, mini drone
+    "prop_terminal": 4, "prop_server_rack": 4, "prop_vault_door": 2, "prop_keycard": 2,
+    "prop_door_locked": 2, "prop_exit_hatch": 2, "prop_camera": 2, "npc_hostage": 4,
+    "drone_mini_fly": 4, "drone_mini_shoot": 3, "drone_mini_low": 2, "drone_mini_hit": 2, "drone_mini_death": 5,
 }
 
 # cells that are not square or not the group default
@@ -53,6 +57,11 @@ CELLS = {
     "hud_frame_top_left": (128, 64), "hud_frame_slot": (32, 32), "card_frame": (128, 128),
     "shop_frame": (256, 256), "minimap_icons": (8, 8), "font_main": (128, 64), "logo_title": (256, 64),
     "title_background": (480, 272), "portrait_player": (64, 64),
+    # B20 (A29-A31)
+    "prop_terminal": (32, 64), "prop_server_rack": (32, 64), "prop_vault_door": (64, 64), "prop_keycard": (16, 16),
+    "prop_door_locked": (64, 64), "prop_exit_hatch": (64, 32), "prop_camera": (32, 32), "prop_desk": (64, 32),
+    "prop_locker": (32, 64), "tex_wall_facility_a": (64, 128), "hud_obj_panel": (128, 40),
+    "hud_frame_bottom_right": (160, 32), "icon_alert_suspicious": (16, 16), "icon_alert_spotted": (16, 16),
     "ICON0": (144, 80), "PIC1": (480, 272), "PIC0": (310, 180),
 }
 
@@ -70,6 +79,8 @@ def parse(stem):
 
 
 def _default_cell(name):
+    if name.startswith("drone_mini_"):
+        return (24, 24)                         # B20 (A30): the swarm's mini drone, half size
     if name.startswith("drone_"):
         return (48, 48)
     if name.startswith(("miniboss_", "boss_")):
@@ -95,6 +106,8 @@ def _default_cell(name):
 
 def _anchor(name, cell):
     w, h = cell
+    if name.startswith("drone_mini_"):
+        return (12, 20)                         # B20: half of the drone's (24, 40)
     if name.startswith("drone_"):
         return (24, 40)                         # the drone's centre (art_rules 2)
     if name.startswith(("miniboss_", "boss_")):
