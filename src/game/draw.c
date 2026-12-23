@@ -36,6 +36,8 @@
 #define C_GUNSLINGER RGBA(215, 70, 70, 255)   /* same gang, redder; long coat and hat */
 #define C_DRONE     RGBA(150, 165, 190, 255)  /* Machine Division: steel */
 #define C_RAZOR     RGBA(70, 70, 100, 255)    /* the elite: black chrome */
+#define C_BOSS      RGBA(40, 36, 44, 255)     /* B21 gang leader: black coat (phase 1) */
+#define C_BOSS_P2   RGBA(170, 175, 195, 255)  /* ... chrome chest (phase 2) */
 #define DRONE_HIGH  20.0f                     /* hover height out of blade reach, E */
 #define DRONE_LOWH  5.0f
 #define C_WHITE     RGBA(255, 255, 255, 255)
@@ -144,7 +146,8 @@ static void draw_shadow(const Actor *a) { gfx3d_disc(a->x, a->y, 0.5f, 10, RGBA(
 static uint32_t body_color(const Game *g, int i) {
     const Actor *a = &g->cb.a[i];
     uint32_t c = a->is_player ? C_PLAYER : g->ai.b[i].kind == AI_GUNSLINGER ? C_GUNSLINGER :
-                 a->hover || g->ai.b[i].kind == AI_SWARM ? C_DRONE : g->ai.b[i].kind == AI_RAZOR ? C_RAZOR : C_PUNK;
+                 a->hover || g->ai.b[i].kind == AI_SWARM ? C_DRONE : g->ai.b[i].kind == AI_RAZOR ? C_RAZOR :
+                 g->ai.b[i].kind == AI_BOSS ? (boss_phase(g) == 0 ? C_BOSS : C_BOSS_P2) : C_PUNK;
     if (a->act == ACT_STAGGER) c = col_mix(c, RGBA(120, 120, 130, 255), 0.55f);
     if (g->flash[i] > 0) c = C_WHITE;
     if (a->is_player && g->red_edge > 0 && (g->red_edge / 3) % 2) c = col_mix(c, C_RED, 0.6f);
@@ -177,6 +180,26 @@ static void draw_body(const Game *g, int i) {
         uint32_t rotor = col_a(C_NEON_CYAN, 110 + (int)(60 * sinf((float)g->frame * 0.9f)));
         gfx3d_disc(bx - 7, by - 7, h + 7, 5, rotor);
         gfx3d_disc(bx + 7, by + 7, h + 7, 5, rotor);
+        return;
+    }
+    if (!a->is_player && g->ai.b[i].kind == AI_BOSS) {   /* B21: a big body, coat / chrome / pink seams by phase */
+        int ph = boss_phase(g);
+        float w = BODY_W * 1.7f, tall = BODY_TALL * 1.6f;
+        gfx3d_box(bx, by, 0, w, w * 0.8f, tall, c);
+        gfx3d_box(bx, by, tall, HEAD * 1.3f, HEAD * 1.3f, HEAD * 1.3f, col_mix(c, C_WHITE, 0.25f));
+        gfx3d_box(bx, by, tall + HEAD * 1.3f, 3, HEAD * 1.3f, 5, C_NEON_PINK);            /* the mohawk */
+        if (ph == 0) gfx3d_box(bx, by, tall - 4, w + 3, w * 0.8f + 3, 3, RGBA(255, 128, 48, 255));   /* coat edge */
+        if (ph == 2) {   /* overdrive: glowing seams */
+            uint32_t seam = col_a(C_NEON_PINK, 160 + (int)(80 * sinf((float)g->frame * 0.4f)));
+            for (int k = 0; k < 3; k++) gfx3d_box(bx, by, 8 + (float)k * 14, w + 1, w * 0.8f + 1, 2, seam);
+        }
+        float sx = -a->face_y, sy = a->face_x;       /* cannon arm on the left, cleaver on the right */
+        gfx3d_box(bx - sx * (w * 0.6f) + a->face_x * 6, by - sy * (w * 0.6f) + a->face_y * 6, tall * 0.55f, 6, 6, 6,
+                  RGBA(150, 160, 180, 255));
+        for (int k = 0; k < 4; k++)
+            gfx3d_box(bx + sx * (w * 0.6f) + a->face_x * (float)(4 + 5 * k), by + sy * (w * 0.6f) + a->face_y * (float)(4 + 5 * k),
+                      tall * 0.5f, 3, 3, 3, RGBA(200, 205, 220, 255));
+        gfx3d_box(bx + a->face_x * 7, by + a->face_y * 7, tall + 4, 4, 4, 3, ph == 2 ? C_NEON_PINK : RGBA(255, 40, 40, 255));
         return;
     }
     int gun = !a->is_player && g->ai.b[i].kind == AI_GUNSLINGER;
@@ -223,6 +246,13 @@ static void draw_action(const Game *g, int i) {
         const ActionDef *d = act_def(a);
         int ph = combat_phase(a);
         float half = d->arc * 0.5f * 3.14159265f / 180.0f;
+        if (ph == 0 && d->arc >= 360.0f && (d->flags & AF_UNPARRYABLE) && !a->is_player) {
+            /* spec 9 "red ground": the whole area glows, the rim fills in up to the hit (B21 boss slams) */
+            float grow = (float)a->frame / (float)(d->startup > 0 ? d->startup : 1);
+            gfx3d_fan(a->x, a->y, 0.6f, 0, d->range, 0, 6.2832f, col_a(C_RED, 40 + (int)(50 * grow)));
+            gfx3d_fan(a->x, a->y, 0.7f, d->range - 2.5f, d->range, 0, 6.2832f, col_a(C_RED, 200));
+            gfx3d_fan(a->x, a->y, 0.8f, 0, d->range * grow, 0, 6.2832f, col_a(C_RED, 60));
+        }
         if (ph == 0) {
             uint32_t sig = (d->flags & AF_UNPARRYABLE) ? C_RED : C_WHITE;
             int pulse = 140 + (int)(100 * sinf((float)a->frame * 0.8f));
@@ -493,6 +523,17 @@ static void draw_weapons(const Game *g) {
     }
 }
 
+/* B21: the boss bar; the art version is hud_art_boss_bar, this plain one is its fallback */
+static void draw_boss_bar(const Game *g) {
+    BossHud h;
+    if (!boss_hud(g, &h) || hud_art_boss_bar(g)) return;
+    const float w = 200, x = SCR_W / 2 - w / 2, y = 10;
+    gfx_text_c(SCR_W / 2, 1, h.name, C_NEON_PINK, 1);
+    gfx_rect(x - 1, y - 1, w + 2, 7, RGBA(0, 0, 0, 200));
+    gfx_rect(x, y, w * h.hp, 5, h.roar && (g->frame / 4) % 2 ? C_WHITE : h.phase == 2 ? C_NEON_PINK : C_HP);
+    for (int k = 0; k < h.nticks; k++) gfx_rect(x + w * h.tick[k], y - 2, 1, 9, C_WHITE);
+}
+
 static void draw_hud(const Game *g, const DrawStats *st) {
     const Actor *p = &g->cb.a[g->player];
     char s[96];
@@ -544,6 +585,7 @@ static void draw_hud(const Game *g, const DrawStats *st) {
     }
 
 hud_right:
+    draw_boss_bar(g);                  /* B21: the boss's HP with phase ticks, top centre */
     if (g->mode == GAME_MODE_WAVES) {   /* run mode: room label and minimap (draw_run.c); stealth: objectives */
         snprintf(s, sizeof(s), "WAVE %d", g->wave);
         gfx_text(SCR_W - 6 - (float)gfx_text_w(s, 1), 8, s, C_NEON_PINK, 1);
@@ -640,6 +682,22 @@ static void draw_signals(const Game *g) {
                 gfx_rect(sx + ox - 6, sy + oy, 12 + (float)((r >> 24) % 10), 2, col_a(C_NEON_CYAN, 220));
             }
             gfx_glow(sx, sy, 22, col_a(C_NEON_CYAN, 90));
+        }
+    }
+    /* B21: the boss's roar between phases - a pink pulse; phase 3 keeps a pink overdrive glow */
+    {
+        int bi = boss_active(g);
+        if (bi >= 0) {
+            const Actor *a = &g->cb.a[bi];
+            float sx, sy;
+            gfx_project(a->x, a->y, BODY_TALL, &sx, &sy);
+            int rf = boss_roar_frame(g);
+            if (rf > 0) {
+                float t = (float)(rf % 20) / 20.0f;
+                gfx_glow(sx, sy, 20 + 40 * t, col_a(C_NEON_PINK, (int)(200 * (1 - t))));
+            } else if (boss_phase(g) == 2) {
+                gfx_glow(sx, sy, 26 + 4 * sinf((float)g->frame * 0.3f), col_a(C_NEON_PINK, 70));
+            }
         }
     }
     /* violet ring over the player while an enemy uploads a hack to them (spec 7, 9) */

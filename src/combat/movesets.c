@@ -63,3 +63,43 @@ const Moveset g_mono_hammer = {
 /* B12 shotgun (V38, V39): 6 pellets over 30 degrees, short range, much poise up close.
  *                         st rec dmg poise crit speed range   rad   mag rld  idle assist weave knock aim burst gap pellets spread */
 const GunDef g_shotgun = { 5, 24, 4,  7,    0,   8.0f, 110.0f, 2.0f, 4,  75,  120, 20.0f, 24,   1.0f, 0,  1,    0,  6,      30.0f };
+
+/* B21 gang leader boss (COMBAT_SPEC 24, V69-V77). One moveset per phase; the AI picks from it.
+ * Signals (spec 9): white (parryable) startups >= 14 frames, red (unparryable) >= 24, the red
+ * area attacks (arc 360) >= 40. The boss has no dash. AF_LUNGE: the charge stands through its
+ * wind-up and covers its 150 E in the active frames (V70).
+ *                         startup active recovery damage poise hitstop step   range arc  flags                                   cancel knock */
+#define BOSS_RED  (AF_UNPARRYABLE | AF_SUPERARMOR)
+const Moveset g_boss_p1 = {   /* phase 1, the coat: cleaver chain of 3, shoulder charge */
+    .act = {
+        [ACT_LIGHT1]      = { 18, 4,  22, 12, 18, 4, 8,    42, 120, 0,                  0, 6  },
+        [ACT_LIGHT2]      = { 16, 4,  24, 12, 18, 4, 8,    42, 120, 0,                  0, 6  },
+        [ACT_LIGHT3]      = { 22, 5,  32, 18, 30, 6, 12,   46, 150, 0,                  0, 14 },
+        [ACT_HEAVY]       = { 30, 14, 40, 22, 40, 6, 150,  30, 100, BOSS_RED | AF_LUNGE, 0, 30 },
+        [ACT_FINISHER]    = FINISHER_DEF,
+    },
+    .light_cancel = 6,
+};
+const Moveset g_boss_p2 = {   /* phase 2, coat off: chain of 2, jump slam with a shock ring all around */
+    .act = {
+        [ACT_LIGHT1]      = { 16, 4,  22, 13, 20, 4, 8,    42, 120, 0,                  0, 6  },
+        [ACT_LIGHT2]      = { 14, 4,  24, 13, 20, 4, 8,    42, 120, 0,                  0, 6  },
+        [ACT_HEAVY]       = { 40, 6,  44, 24, 40, 7, 0,    72, 360, BOSS_RED,           0, 26 },
+        [ACT_FINISHER]    = FINISHER_DEF,
+    },
+    .light_cancel = 5,
+};
+const Moveset g_boss_p3 = {   /* phase 3, overdrive: chain of 3 with short recovery, charge, spin slam from the chain */
+    .act = {
+        [ACT_LIGHT1]      = { 14, 4,  16, 14, 20, 4, 10,   44, 130, 0,                  0, 6  },
+        [ACT_LIGHT2]      = { 14, 4,  16, 14, 20, 4, 10,   44, 130, 0,                  0, 6  },
+        [ACT_LIGHT3]      = { 16, 5,  24, 20, 32, 6, 14,   48, 160, 0,                  0, 14 },
+        [ACT_HEAVY]       = { 24, 12, 30, 22, 40, 6, 150,  30, 100, BOSS_RED | AF_LUNGE, 0, 30 },
+        [ACT_HEAVY_COMBO] = { 40, 8,  36, 26, 45, 8, 0,    64, 360, BOSS_RED,           0, 26 },
+        [ACT_FINISHER]    = FINISHER_DEF,
+    },
+    .light_cancel = 4,
+};
+/* the arm cannon (V73): 36 frames of laser, then 3 shots 10 frames apart, each a fan of 3 over 20 degrees
+ *                             st  rec dmg poise crit speed  range   rad  mag rld idle assist  weave knock aim burst gap pellets spread */
+const GunDef g_boss_cannon = { 3,  30, 7,  6,    0,   5.0f, 320.0f, 3.0f, 99, 60, 600, 180.0f, 0,    3.0f, 36, 3,    10, 3,     20.0f };

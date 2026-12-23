@@ -42,6 +42,7 @@ static const AnimRow k_rows[] = {
     { ANIM_SET_BOSS,     AK_HIT,         M_SPREAD, 0, 0, 0,  "hit|phase|idle" },     /* no boss hit art */
     { ANIM_SET_BOSS,     AK_STAGGER,     M_SPREAD, 0, 0, 0,  "stagger|phase|idle" },
     { ANIM_SET_BOSS,     AK_DEATH,       M_HOLD,   0, 0, 6,  "death|phase" },
+    { ANIM_SET_BOSS,     AK_PHASE,       M_HOLD,   0, 0, 8,  "phase|idle" },     /* B21: 8 pictures over the 60-frame roar */
     { ANY, AK_IDLE,        M_LOOP,   0, 0, 8,  "idle" },
     { ANY, AK_MOVE,        M_LOOP,   0, 0, 5,  "run|walk" },
     { ANY, AK_DASH,        M_SPREAD, 0, 0, 0,  "dash|run|walk" },
@@ -67,8 +68,9 @@ static const AnimRow k_rows[] = {
 #define NROWS ((int)(sizeof(k_rows) / sizeof(k_rows[0])))
 
 static const char *const k_prefix[ANIM_SET_COUNT] = {
-    "player", "punk", "gunslinger", "drone", "razor", "shield", "miniboss", "boss_p1",   /* later phases: p2, p3 */
+    "player", "punk", "gunslinger", "drone", "razor", "shield", "miniboss", "boss_p1",   /* later phases: k_boss_prefix */
 };
+static const char *const k_boss_prefix[3] = { "boss_p1", "boss_p2", "boss_p3" };   /* B21: one art set per phase */
 const char *anim_set_prefix(AnimSet s) { return (unsigned)s < ANIM_SET_COUNT ? k_prefix[s] : "?"; }
 
 int anim_spread(int f, int startup, int active, int total, int n, int windup, int strike) {
@@ -129,6 +131,7 @@ void anim_timing(const Actor *a, const AnimCtx *c, AnimTiming *t) {
     memset(t, 0, sizeof(*t));
     t->frame = a->frame;
     if (c->dead_t >= 0) { t->key = AK_DEATH; t->frame = c->dead_t + 1; return; }
+    if (c->roar > 0) { t->key = AK_PHASE; t->frame = c->roar; return; }   /* B21: the boss roars */
     if (c->parry_t > 0 && (a->act == ACT_IDLE || a->act == ACT_GUARD)) {
         t->key = AK_PARRY; t->frame = PARRY_ANIM - c->parry_t + 1; return;
     }
@@ -194,9 +197,8 @@ static int frame_of(const AnimRow *r, const AnimTiming *t, uint32_t tick, int n)
 
 /* first row for (set, key) whose candidate exists near dir */
 static int try_key(const Actor *a, const AnimCtx *c, const AnimTiming *t, int key, int dir, int mirror,
-                   AnimFrames frames, void *ctx, AnimPick *out) {
+                   AnimFrames frames, void *ctx, AnimPick *out, const char *prefix) {
     const char *weapon = a->moves == &g_mono_hammer ? "hammer" : "katana";
-    const char *prefix = anim_set_prefix(c->set);
     for (int pass = 0; pass < 2; pass++)
         for (int r = 0; r < NROWS; r++) {
             const AnimRow *row = &k_rows[r];
@@ -227,13 +229,23 @@ static int try_key(const Actor *a, const AnimCtx *c, const AnimTiming *t, int ke
     return 0;
 }
 
+/* the key with the phase's art set first, then phase 1's (B21: missing boss_p2 / p3 names fall back) */
+static int try_sets(const Actor *a, const AnimCtx *c, const AnimTiming *t, int key, int dir, int mirror,
+                    AnimFrames frames, void *ctx, AnimPick *out) {
+    const char *base = anim_set_prefix(c->set);
+    if (c->set == ANIM_SET_BOSS && c->phase > 0 && c->phase < 3 &&
+        try_key(a, c, t, key, dir, mirror, frames, ctx, out, k_boss_prefix[c->phase]))
+        return 1;
+    return try_key(a, c, t, key, dir, mirror, frames, ctx, out, base);
+}
+
 int anim_pick(const Actor *a, const AnimCtx *c, float sx, float sy, AnimFrames frames, void *ctx, AnimPick *out) {
     AnimTiming t;
     int mirror;
     int dir = anim_dir(sx, sy, &mirror);
     anim_timing(a, c, &t);
-    if (try_key(a, c, &t, t.key, dir, mirror, frames, ctx, out)) return 1;
+    if (try_sets(a, c, &t, t.key, dir, mirror, frames, ctx, out)) return 1;
     if (t.key == AK_DEATH) return 0;          /* no death art: the body is gone, as in the graybox */
-    if (t.key != AK_IDLE && try_key(a, c, &t, AK_IDLE, dir, mirror, frames, ctx, out)) return 1;
+    if (t.key != AK_IDLE && try_sets(a, c, &t, AK_IDLE, dir, mirror, frames, ctx, out)) return 1;
     return 0;
 }

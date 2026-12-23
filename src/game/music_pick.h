@@ -8,7 +8,7 @@
 /* The boss enemy kind. The boss work package appends AI_BOSS right after AI_SWARM, so its number
  * is AI_SWARM + 1. MERGE HOOK: once AI_BOSS exists, define this as AI_BOSS (or delete the fallback). */
 #ifndef MUSIC_BOSS_KIND
-#define MUSIC_BOSS_KIND (AI_SWARM + 1)
+#define MUSIC_BOSS_KIND AI_BOSS
 #endif
 
 struct Game;

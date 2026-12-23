@@ -142,6 +142,7 @@ static void gain_od(Actor *a, int amount) {
 
 static void kill_check(Combat *c, int att, int def) {
     Actor *d = &c->a[def];
+    if (d->hp_floor > 0 && d->alive && d->hp < d->hp_floor) d->hp = d->hp_floor;   /* V71: the boss's phase floor */
     if (d->hp > 0 || !d->alive) return;
     d->hp = 0;
     d->alive = 0;
@@ -667,7 +668,8 @@ static int frame_logic(Combat *c, int i, Hit *hits, int *nhits) {
             Actor *b = &c->a[j];
             if (b->alive) {
                 int lethal = b->elite ? 0 : (b->hp * 100 <= b->hp_max * 40);
-                int dmg = lethal ? b->hp : b->hp_max * (b->elite ? 20 : 40) / 100;
+                int pc = b->finisher_pct > 0 ? b->finisher_pct : b->elite ? 20 : 40;   /* V71: the boss sets its own */
+                int dmg = lethal ? b->hp : b->hp_max * pc / 100;
                 b->hp -= dmg;
                 emit(c, EV_FINISHER, i, j, dmg);
                 set_hitstop(a, d->hitstop);
@@ -692,7 +694,12 @@ static int frame_logic(Combat *c, int i, Hit *hits, int *nhits) {
         a->charge += a->time;              /* charging holds the attack at its last startup frame */
         return 1;
     }
-    if (f <= d->startup + d->active) {
+    if (d->flags & AF_LUNGE) {           /* V70: stands through the wind-up, covers the ground while active */
+        if (f > d->startup && f <= d->startup + d->active && d->active > 0) {
+            float s = d->step / (float)d->active * dt;
+            a->x += a->face_x * s; a->y += a->face_y * s;
+        }
+    } else if (f <= d->startup + d->active) {
         float s = d->step / (float)(d->startup + d->active) * dt;
         a->x += a->face_x * s; a->y += a->face_y * s;
     }

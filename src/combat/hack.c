@@ -70,10 +70,20 @@ static float dist2(const Actor *a, const Actor *b) {
 
 /* ------------------------------------------------------------------ effects (spec 6 table, 7) */
 
+/* V75: hack_resist percent less of a number (the boss: half) */
+static int resisted(const Actor *b, int v) { return b->hack_resist > 0 ? v * (100 - b->hack_resist) / 100 : v; }
+
+/* V75: a status a hack put on a resistant target runs shorter */
+static void resist_status(Actor *b, StatusId id) {
+    if (b->hack_resist <= 0) return;
+    for (int k = 0; k < CB_MAX_STATUS; k++)
+        if (b->st[k].id == id) b->st[k].left = resisted(b, b->st[k].left);
+}
+
 static void short_circuit(Combat *c, int att, int j) {
     Actor *b = &c->a[j];
     int k = b->machine ? MACHINE_FACTOR : 1;
-    int dmg = SHORT_DMG * k, pd = SHORT_POISE * k;
+    int dmg = resisted(b, SHORT_DMG * k), pd = resisted(b, SHORT_POISE * k);
     /* V28: the damage formula of 5.3 (stagger bonus, armor), no crit; no guard, dodge or hitstop */
     int was_staggered = b->act == ACT_STAGGER;
     if (was_staggered) dmg = dmg * STAGGER_DAMAGE / 100;
@@ -104,6 +114,7 @@ static void land(Combat *c, int i) {
     switch (h) {
     case HACK_WEAPON_BLOCK:          /* the gun is dead; a shot being aimed or fired stops (V29) */
         cb_apply_status_late(c, j, ST_WEAPON_BLOCKED, i);
+        resist_status(b, ST_WEAPON_BLOCKED);
         if (b->act == ACT_SHOOT) cb_idle(b);
         break;
     case HACK_SHORT_CIRCUIT:
@@ -119,6 +130,7 @@ static void land(Combat *c, int i) {
             cb_freeze(b, OD_FREEZE_FRAMES);
         }
         cb_apply_status_late(c, j, ST_OD_BLOCKED, i);
+        resist_status(b, ST_OD_BLOCKED);
         abort_upload(c, j);          /* spec 7: the counter to an enemy hacker */
         break;
     case HACK_CAM_LOOP:              /* S15: the camera itself is the Infiltration game's (stealth_flow.c) */
@@ -126,6 +138,7 @@ static void land(Combat *c, int i) {
         break;
     case HACK_OPTICS:                /* spec 7: lock-on and aim help off */
         cb_apply_status_late(c, j, ST_OPTICS_JAMMED, i);   /* drops the lock at once */
+        resist_status(b, ST_OPTICS_JAMMED);
         break;
     default:
         break;

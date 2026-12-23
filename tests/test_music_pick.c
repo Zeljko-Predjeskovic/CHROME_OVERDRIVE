@@ -90,7 +90,7 @@ TEST(music_pick_boss_wins_over_everything_in_a_fight) {
     EXPECT_EQ(music_pick(&s_g), MUS_BOSS);
     s_g.cb.a[e].alive = 0;                             /* a dead boss is no boss fight */
     EXPECT(music_pick(&s_g) != MUS_BOSS);
-    EXPECT_EQ(MUSIC_BOSS_KIND, AI_SWARM + 1);          /* merge hook: AI_BOSS comes right after AI_SWARM */
+    EXPECT_EQ(MUSIC_BOSS_KIND, AI_BOSS);               /* B21 merge: wired to the boss kind */
 }
 
 TEST(music_pick_infiltration_alarm_and_report) {

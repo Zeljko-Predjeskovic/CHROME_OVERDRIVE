@@ -9,6 +9,7 @@
 #include "test.h"
 #include "game/game.h"
 #include "game/bot.h"
+#include "game/boss.h"
 
 #define GATE_SEEDS      32                /* per policy */
 #define GATE_MAX_FRAMES (60 * 60 * 25)    /* 25 minutes: a run that long counts as stalled */
@@ -41,6 +42,7 @@ typedef struct {
     int8_t installed[SLOT_COUNT];
     int hammer, shotgun;           /* in hand at the end */
     int melee_stacks, gun_stacks;  /* upgrades of each build's signature set */
+    int boss_reached, boss_frames, boss_phase, boss_kills;   /* B21: the boss fight in the exit room */
 } RunResult;
 
 /* signature upgrades of the two builds (R68) */
@@ -65,8 +67,15 @@ static RunResult play_run(uint32_t seed, int policy) {
     for (int f = 0; f < GATE_MAX_FRAMES; f++) {
         int lx, ly;
         unsigned h = bot_play(&b, &s_g, &lx, &ly);
+        int kills0 = s_g.kills;
         game_update(&s_g, h, h & ~prev, lx, ly);
         prev = h;
+        if (s_g.run.room == runmap_exit(&s_g.run.map) && s_g.run.phase != RP_FADE_IN) {   /* B21: the boss fight */
+            r.boss_reached = 1;
+            r.boss_frames += s_g.run.phase == RP_FIGHT;
+            r.boss_kills += s_g.kills - kills0;
+            if (s_g.boss.phase > r.boss_phase) r.boss_phase = s_g.boss.phase;
+        }
         if (s_g.run.phase == RP_WON || s_g.run.phase == RP_DEAD) {
             r.won = s_g.run.phase == RP_WON;
             r.died = !r.won;
@@ -173,10 +182,19 @@ TEST(gate_human_factor_basis_bot_pace_on_the_b5_waves) {
     EXPECT(fabs(factor - HUMAN_FACTOR_X10 / 10.0) < 0.25);
 }
 
-TEST(gate_two_build_policies_play_whole_runs_at_a_human_pace) {
-    RunResult res[2][GATE_SEEDS];
+/* the whole runs of both policies, played once and shared by the gate tests below */
+static RunResult s_res[2][GATE_SEEDS];
+static int s_res_done;
+static void play_all(void) {
+    if (s_res_done) return;
     for (int k = 0; k < 2; k++)
-        for (int s = 0; s < GATE_SEEDS; s++) res[k][s] = play_run(1000u + 7919u * (uint32_t)s, BOT_MELEE + k);
+        for (int s = 0; s < GATE_SEEDS; s++) s_res[k][s] = play_run(1000u + 7919u * (uint32_t)s, BOT_MELEE + k);
+    s_res_done = 1;
+}
+
+TEST(gate_two_build_policies_play_whole_runs_at_a_human_pace) {
+    play_all();
+    RunResult (*res)[GATE_SEEDS] = s_res;
 
     for (int k = 0; k < 2; k++) {
         int won = 0, died = 0, stalled = 0, buys = 0, levelups = 0, credits = 0, kills = 0, rooms = 0;
@@ -237,4 +255,34 @@ TEST(gate_two_build_policies_play_whole_runs_at_a_human_pace) {
     EXPECT_EQ(hammer[1], 0);                              /* never the hammer in the gun build's hand */
     EXPECT(hammer[0] + arm[0] > 0);
     EXPECT(shotgun[1] + data[1] > 0);
+}
+
+/* B21 (R79): the boss in the exit room is beatable by both builds in a fair share of the runs that
+ * reach it, every fight reaches its last phase or ends in a death, and none stalls; the fight lasts
+ * about as long as the exit's six waves did (R78) */
+TEST(gate_boss_is_beatable_by_both_builds_and_never_stalls) {
+    play_all();
+    for (int k = 0; k < 2; k++) {
+        int reached = 0, won = 0, frames = 0, kills = 0, last_phase = 0, stalled = 0;
+        for (int s = 0; s < GATE_SEEDS; s++) {
+            const RunResult *r = &s_res[k][s];
+            if (!r->boss_reached) continue;
+            reached++;
+            stalled += r->stalled;
+            if (!r->won) continue;
+            won++;
+            frames += r->boss_frames;
+            kills += r->boss_kills;
+            last_phase += r->boss_phase == BOSS_PHASES - 1;
+        }
+        int w = won ? won : 1;
+        printf("  gate boss: %s build: reached %d of %d runs, beat it %d times; won fights avg %.0f s (bot), %.1f kills\n",
+               k ? "gun" : "melee", reached, GATE_SEEDS, won, frames / 60.0 / w, (double)kills / w);
+        EXPECT(reached >= GATE_SEEDS / 4);               /* the runs get there */
+        EXPECT_EQ(stalled, 0);
+        EXPECT(won * 100 >= reached * 50);                /* beatable: at least half of the fights */
+        EXPECT_EQ(last_phase, won);                       /* every beaten boss went through all three phases */
+        EXPECT(frames / 60.0 / w >= 60.0 && frames / 60.0 / w <= 240.0);   /* R78: 1-4 bot minutes */
+        EXPECT((double)kills / w >= 15.0);                /* its gang: about the exit's old waves */
+    }
 }

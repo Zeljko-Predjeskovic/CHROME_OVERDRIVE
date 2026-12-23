@@ -4,7 +4,7 @@
 #include "progress/progress.h"
 
 typedef struct { int16_t cr_lo, cr_hi; uint8_t ram, hp, weapon, implant; } DropRow;   /* percent */
-static const DropRow k_drop[] = {
+static const DropRow k_drop[AI_KIND_COUNT] = {   /* B21 merge: sized by the kinds, a kind without a row (AI_BOSS) drops nothing instead of reading past the end */
     [AI_NONE]        = {0, 0, 0, 0, 0, 0},
     [AI_STREET_PUNK] = {8, 14, 15, 20, 2, 1},
     [AI_GUNSLINGER]  = {10, 18, 20, 15, 4, 1},

@@ -43,10 +43,11 @@ static int spawn_enemy(Game *g, AiKind kind, float x, float y, uint32_t seed) {
     int keep = c->n;
     if (slot >= 0) c->n = slot;                    /* combat_add writes at index n */
     int gun = kind == AI_GUNSLINGER, drone = kind == AI_DRONE, razor = kind == AI_RAZOR, swarm = kind == AI_SWARM;
+    int boss = kind == AI_BOSS;
     /* Gunslinger, drone and swarm have the punk's legs, never its knife; Razor has the player's katana */
-    int id = combat_add(c, razor ? &g_katana : &g_punk_knife, 1,
-                        gun ? GUN_HP : drone ? DRONE_HP : swarm ? SWARM_HP : razor ? RAZOR_HP : PUNK_HP,
-                        gun ? GUN_POISE : drone || swarm ? 0 : razor ? RAZOR_POISE : PUNK_POISE, x, y);
+    int id = combat_add(c, boss ? &g_boss_p1 : razor ? &g_katana : &g_punk_knife, 1,
+                        boss ? BOSS_HP : gun ? GUN_HP : drone ? DRONE_HP : swarm ? SWARM_HP : razor ? RAZOR_HP : PUNK_HP,
+                        boss ? BOSS_POISE : gun ? GUN_POISE : drone || swarm ? 0 : razor ? RAZOR_POISE : PUNK_POISE, x, y);
     if (slot >= 0) c->n = keep;
     if (id < 0) return -1;
     float dx = c->a[g->player].x - x, dy = c->a[g->player].y - y, l = sqrtf(dx * dx + dy * dy);
@@ -57,6 +58,7 @@ static int spawn_enemy(Game *g, AiKind kind, float x, float y, uint32_t seed) {
     if (gun) { c->a[id].ram = c->a[id].ram_max = GUN_RAM; c->a[id].hacks = HACK_BIT(HACK_OPTICS); }
     if (razor) { c->a[id].elite = 1; c->a[id].od = 100 * FX_ONE; }
     ai_add(&g->ai, id, kind, seed);
+    if (boss) boss_setup(g, id);                /* B21: phases, roar, adds (boss.c) */
     memset(g->trail[id], 0, sizeof(g->trail[id]));
     g->flash[id] = 0;
     g->parry_t[id] = 0;
@@ -126,6 +128,7 @@ static void new_run(Game *g) {
     memset(g->flash, 0, sizeof(g->flash));
     memset(g->last_act, 0, sizeof(g->last_act));
     g->shake_frames = g->shake_px = g->red_edge = g->banner_frames = 0;
+    boss_reset(&g->boss);
     if (g->mode == GAME_MODE_STEALTH) sf_begin(g);   /* B20: floor 1 of an infiltration */
     else if (g->mode == GAME_MODE_RUN) run_begin(g);   /* B14: the start room of a run */
     else if (g->mode == GAME_MODE_HUB) hub_begin(g);   /* B21: the hideout */
@@ -260,8 +263,8 @@ static void tick_feedback(Game *g) {
 
 typedef struct { const char *name; int *v; int min, max, step; } Item;
 
-static const AiKind k_spawn_kind[5] = { AI_STREET_PUNK, AI_GUNSLINGER, AI_DRONE, AI_RAZOR, AI_SWARM };
-static const char *const k_spawn_name[5] = { "PUNK", "GUNSLINGER", "DRONE", "RAZOR", "SWARM" };
+static const AiKind k_spawn_kind[6] = { AI_STREET_PUNK, AI_GUNSLINGER, AI_DRONE, AI_RAZOR, AI_SWARM, AI_BOSS };
+static const char *const k_spawn_name[6] = { "PUNK", "GUNSLINGER", "DRONE", "RAZOR", "SWARM", "BOSS" };
 
 static Item item(Game *g, int i) {
     CombatTuning *t = &g_tune;
@@ -279,7 +282,7 @@ static Item item(Game *g, int i) {
     case DBG_OD_DRAIN:      return (Item){ "OD DRAIN /S", &t->od_drain, 10, 80, 5 };
     case DBG_REACT:         return (Item){ "PUNK REACTION", &t->punk_react, 0, 40, 2 };
     case DBG_TOKENS:        return (Item){ "MELEE TOKENS", &t->melee_tokens, 1, 4, 1 };
-    case DBG_SPAWN:         return (Item){ "SPAWN ENEMY (X)", &g->dbg.spawn, 0, 4, 1 };
+    case DBG_SPAWN:         return (Item){ "SPAWN ENEMY (X)", &g->dbg.spawn, 0, 5, 1 };
     case DBG_MELEE2:        return (Item){ "2ND MELEE", &g->dbg.melee2, 0, 1, 1 };
     case DBG_GUN:           return (Item){ "GUN", &g->dbg.gun, 0, 1, 1 };
     case DBG_STATUS:        return (Item){ "STATUS ON LOCK (X)", &g->dbg.status, 0, ST_COUNT - 2, 1 };
@@ -401,6 +404,7 @@ static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
     combat_step(&g->cb, in);
     for (int k = 0; k < g->cb.nev; k++) { game_feedback(g, &g->cb.ev[k]); stats_event(&g->stats, &g->cb.ev[k], g->player); }
     if (stealth) sf_events(g);
+    if (!stealth) boss_update(g);                 /* B21: phases, roar, adds, the boss's end (before pf_events, boss.c) */
     if (g->mode == GAME_MODE_RUN) pf_events(g);   /* B15: XP, credits, drops */
     for (int i = 0; i < g->cb.n; i++) {   /* COMBAT_SPEC 9: the red flash of an unparryable attack has a tone */
         const Actor *a = &g->cb.a[i];

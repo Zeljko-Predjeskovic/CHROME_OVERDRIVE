@@ -564,3 +564,40 @@ aber mit gemeinsamer Trefferfläche. Code: `src/combat/combat.c` (`combat_make_d
 | V68 | Wie groß ist der Schwarm, wie bewegt er sich? | Spieltest Nutzer 2026-12-23: „zu klein, gleich groß wie normale Drohnen, können sich auch gerne bewegen“. Die Drohnen sind jetzt **normal groß** (Sprite-Satz der Drohne, `drone_mini_*` wird nicht mehr benutzt). Jede Drohne bewegt sich **eigen**: der Ring dreht sich langsam und atmet (22 ± 4 E), jede Drohne schwankt dazu in Winkel und Lage, Höhe 2–8 E; jeder Schwarm hat seinen eigenen Takt. Höchstens **32 E** von der Mitte (`CB_SWARM_SPREAD`). Damit ein Treffer auf eine sichtbare Drohne immer zählt, wächst die gemeinsame Trefferfläche von 20 auf **30 E**. Der Schwarm läuft wie eine Drohne (−40 %, 1,08 E pro Frame; vorher −50 %). Ersetzt die Größen aus V65 und V67. Auftrag Nutzer 2026-12-23, umgesetzt (Build 20b). |
 
 Debug-Menü (keine Regel): **SPAWN ENEMY** hat als fünften Eintrag **SWARM**.
+
+## 24. Festlegungen aus Build 21 (Boss: Anführer der Chrome Jackals), Auftrag Nutzer 2026-12-23, umgesetzt
+
+Der Nutzer will den Boss aus ROADMAP Phase 3: den Gang-Anführer mit 2–3 Phasen. Der Boss ist ein
+neuer Gegner `AI_BOSS` (in `AiKind` nach `AI_SWARM`) und benutzt dasselbe System wie alle: ein
+Actor, Movesets mit Frame-Daten, Intents. Code: `src/combat/movesets.c` (`g_boss_p1`, `g_boss_p2`,
+`g_boss_p3`, `g_boss_cannon`), `src/combat/combat.c` (`AF_LUNGE`, `hp_floor`, `finisher_pct`),
+`src/combat/hack.c` (`hack_resist`), `src/combat/ai.c` (`step_boss`), `src/game/boss.c` (Phasen,
+Brüllen, Bande), Zeichnen in `anim.c`, `draw_sprites.c`, `draw.c`, `hud_art.c`. Tests in
+`tests/test_boss.c` und `tests/test_run_gate.c`. Der Ablauf im Run steht in RUN_SPEC 14.
+
+| ID | Frage | Entscheidung |
+|---|---|---|
+| V69 | Wer ist der Boss, welche Werte hat er? | **JACKAL KING**, Anführer der Chrome Jackals (Grafik `boss_p1/p2/p3_*`, ASSETS 5.3). **1500 HP** (am Ausgang ×3,0 nach R77, also 4500), Haltung **180**, Stagger **60** Frames, Trefferfläche +8 E (großer Körper, Regel V61). Drei Phasen nach HP: Phase 1 bis **66 %**, Phase 2 bis **33 %**, Phase 3 bis 0. Er weicht nie aus (kein Dash) und hat kein Overdrive. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| V70 | Wie funktioniert ein Ansturm? | Neue Angriffs-Eigenschaft **`AF_LUNGE`**: Die Figur steht während der ganzen Ausholzeit still und legt ihre Schrittweite erst in den aktiven Frames zurück (sonst gleitet sie schon beim Ausholen). Der Ansturm des Bosses: 150 E in 14 (Phase 3: 12) aktiven Frames. Ausweichen zur Seite oder durch die Unverwundbarkeit des Dash. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| V71 | Kann man eine Phase überspringen? Was macht der Finisher? | Nein. Neues Actor-Feld **`hp_floor`**: Kein Schaden bringt die HP unter die Grenze der laufenden Phase; überschüssiger Schaden verfällt. In der letzten Phase gibt es keine Grenze. Der Finisher geht wie immer nur gegen eine gestaggerte Figur. Neues Feld **`finisher_pct`**: Am Boss nimmt er **3 %** der HP (Regel 5.5 sonst: 40 %, Elite 20 %); er tötet nie sofort. Mit 20 % war der Kampf ein reiner Parieren-Stagger-Finisher-Kreis (Bot: 58 % des Schadens aus Finishern). Auftrag Nutzer 2026-12-23, umgesetzt. |
+| V72 | Was tut er in jeder Phase? | KI `step_boss` mit einer Tabelle je Phase, Reaktion **14** Frames, entscheidet alle 10 Frames. Er hält immer eine der 2 Nahkampf-Marken (seine Leute teilen sich die andere). **Phase 1 (Mantel):** Hackmesser-Kette aus 2–3 Schlägen (weiß), aus 70–170 E Abstand mit 40 % ein **Schulter-Ansturm** (rot, V70), höchstens alle 200 Frames. **Phase 2 (Mantel ab):** Kette aus 1–2 Schlägen, nah mit 35 % ein **Sprung-Schlag mit Schockring** (rot, 360°, 72 E), aus 90–260 E mit 50 % eine **Salve der Armkanone** (V73), höchstens alle 300 Frames. **Phase 3 (Overdrive):** 30 % schneller zu Fuß, kürzere Erholung, Kette aus 2–3 Schlägen, die mit 40 % in einen **Dreh-Schlag** (rot, 360°, 64 E) aus der Kette endet, dazu Ansturm und Salve. In Phase 2 und 3 **bleibt er hinter seiner Bande** (120–180 E), solange einer seiner Leute lebt, und schießt; kommt man ihm nah, schlägt er zu. Nach jedem Angriff wartet er (Phase 1: 50–90, Phase 2: 40–70, Phase 3: 24–44 Frames). Auftrag Nutzer 2026-12-23, umgesetzt. |
+| V73 | Wie schießt die Armkanone? | Laserlinie **36 Frames** (Signal ≥ 30), dann **3 Schüsse** im Abstand von 10 Frames, jeder ein **Fächer aus 3 Kugeln** über 20°; Schaden 7, Haltung 6, 5 E pro Frame. Parieren geht wie bei jeder Kugel (V8); ein Schritt zur Seite lässt den Fächer vorbeifliegen. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| V74 | Was passiert beim Phasenwechsel? | Erreicht er die Grenze seiner Phase: Moveset, Waffe und Tempo der neuen Phase, volle Haltung, dann **Brüllen**: **60 Frames** (in seiner eigenen Zeit) steht er still und ist **unverwundbar** (Klinge und Kugeln gehen durch). Banner **„PHASE 2“** bzw. **„PHASE 3: OVERDRIVE“**, Ton `SFX_BOSS_ROAR` am Anfang, `SFX_BOSS_PHASE` am Ende; dann kommen seine Leute (V76). Gezeichnet: die Animation `phase` der neuen Phase und ein pinker Puls. Beim Erscheinen zeigt das Banner seinen Namen. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| V75 | Kann man ihn hacken? | Ja, aber jeder Quickhack wirkt **halb** (neues Actor-Feld `hack_resist`, Boss 50 %): Kurzschluss 10 statt 20 Schaden und halbe Haltung, „Waffe blockieren“, „Optik stören“ und „Overdrive unterbrechen“ laufen halb so lange. Waffe blockieren in Phase 2 und 3 stoppt also auch seine Salve für 2 Sekunden. Auftrag Nutzer 2026-12-23, umgesetzt. |
+| V76 | Wann kommen seine Leute? | Phase 1: er kämpft allein. Zu Beginn von Phase 2 und Phase 3 (nach dem Brüllen) ruft er **3 Street Punks** von den Seiten des Raums. Sind weniger als 3 übrig, ruft er nach **150 Frames 2** neue, bis es in dieser Phase **14** waren; danach kämpft er wieder allein. Höchstens 4 seiner Leute leben gleichzeitig. Sie haben normale HP (keine Stufen-HP): Futter, das Overdrive und Heilung bringt. **Fällt der Boss, fliehen alle seine Leute** (sie verschwinden, ohne Beute). Auftrag Nutzer 2026-12-23, umgesetzt. |
+| V77 | Wie sieht man ihn? | Die Grafik wird je Phase gewählt: `boss_p1_*`, `boss_p2_*`, `boss_p3_*`; fehlt ein Name in der Phase, nimmt sie den aus Phase 1 (`AnimCtx.phase`). Das Brüllen spielt `phase` (8 Bilder über 60 Frames, `AK_PHASE`). Ohne Grafik: Graubox, großer Körper mit Irokese, Kanonenarm links, Hackmesser rechts; Phase 1 schwarzer Mantel mit orangem Rand, Phase 2 Chrom, Phase 3 pinke Nähte und pinkes Leuchten. **Rote Bodenfläche** (Signal 9) für alle roten 360°-Angriffe: die ganze Fläche glüht, der Rand füllt sich bis zum Treffer. **Boss-Leiste** oben in der Mitte im HUD-Stil (Rahmen, Rinne, `font_main`): Name, HP, weiße Striche bei 66 % und 33 %, drei Phasen-Punkte; beim Brüllen blinkt sie weiß, in Phase 3 ist sie pink. Ohne Font: eine einfache Leiste mit Name. Auftrag Nutzer 2026-12-23, umgesetzt. |
+
+Frame-Daten (alle Signale nach Abschnitt 9: weiß ≥ 14, rot ≥ 24, rote Fläche ≥ 40, Laser ≥ 30):
+
+| Phase | Angriff | Anlauf | aktiv | Erholung | Schaden | Haltung | Reichweite | Winkel | Signal |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | Hackmesser 1 / 2 / 3 | 18 / 16 / 22 | 4 / 4 / 5 | 22 / 24 / 32 | 12 / 12 / 18 | 18 / 18 / 30 | 42 / 42 / 46 | 120 / 120 / 150 | weiß |
+| 1 | Schulter-Ansturm (schwer) | 30 | 14 | 40 | 22 | 40 | 30, Schritt 150 | 100 | rot, Superrüstung |
+| 2 | Hackmesser 1 / 2 | 16 / 14 | 4 / 4 | 22 / 24 | 13 / 13 | 20 / 20 | 42 | 120 | weiß |
+| 2 | Sprung-Schlag mit Schockring (schwer) | 40 | 6 | 44 | 24 | 40 | 72 | 360 | rote Fläche, Superrüstung |
+| 3 | Hackmesser 1 / 2 / 3 | 14 / 14 / 16 | 4 / 4 / 5 | 16 / 16 / 24 | 14 / 14 / 20 | 20 / 20 / 32 | 44 / 44 / 48 | 130 / 130 / 160 | weiß |
+| 3 | Ansturm (schwer) | 24 | 12 | 30 | 22 | 40 | 30, Schritt 150 | 100 | rot, Superrüstung |
+| 3 | Dreh-Schlag (schwer aus der Kette) | 40 | 8 | 36 | 26 | 45 | 64 | 360 | rote Fläche, Superrüstung |
+| 2, 3 | Armkanone | Laser 36 + 3 | 3 × 3 Kugeln, Abstand 10 | 30 | 7 je Kugel | 6 | 320 | Fächer 20° | Laser |
+
+Debug-Menü (keine Regel): **SPAWN ENEMY** hat als sechsten Eintrag **BOSS**.
