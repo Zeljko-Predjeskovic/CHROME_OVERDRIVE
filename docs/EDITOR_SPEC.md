@@ -291,3 +291,57 @@ approval; D41–D43 and D45–D46 are already implemented this way, D44 only as 
   the maze `st_generate_maze` builds as format-1 JSON to `data/maps/infil/gen_<seed>_<level>.json`
   (positions back to tiles, camera `dir` in whole degrees). Exports are templates like any other once
   committed; delete or edit them in the editor.
+## 13. Proposals (MAP UI)
+
+Proposals from the map tabs (`tabs/rooms.js`, `tabs/infil.js`). They describe what the JS mirrors
+(`lib/room_model.js`, `lib/infil_model.js`) do today where D10/D13 leave room; the Python validators
+should match them, or the mirrors get adjusted.
+
+- **D101 File text.** Map files are written as `json.dumps(doc, indent=2, ensure_ascii=False) + "\n"`
+  with the keys in the order of D9 / D12 (nested: `doors` yneg, ypos; props sprite, x, y, h; guards
+  kind, at, route; cams at, dir; objectives kind, at). Unknown keys are kept, after the known ones.
+  Then load → save in the editor gives the identical file (tested), and diffs stay small.
+- **D102 Room rule details.**
+  - Entry spots: the run start `(0, hh - RUN_ENTRY_IN)` plus one `RUN_ENTRY_IN` inside each allowed
+    door. A pillar "on the entry spot" overlaps a 24 × 24 E square (the body) around the run start.
+  - "In front of a door": the pillar overlaps the lane door width × (`RUN_ENTRY_IN` + 12 E) from that
+    wall.
+  - Corner: `hw - (|pos| + RUN_DOOR_HALF) >= 2 * RUN_DOOR_HALF`.
+  - Two allowed doors on one wall closer than 48 E are an error. A wall without allowed doors is a
+    warning.
+  - Reachability: body centres on the 8 E grid inside `hw - 12`, `hh - 12`, pillars grown by 12 E
+    (box), BFS from the free point nearest the run start. Every free point must be reached.
+  - Spawns outside the arena or in a pillar are errors. So are `tier_min..tier_max` outside 0..4 or
+    reversed, and `weight` below 1 or not whole.
+  - "Very open room above tier 2" means no pillar and `tier_max > 2`.
+- **D103 Infil rule details.**
+  - A level may list several missions. It must then hold each listed mission's main objectives
+    exactly (codes 3 terminals + 1 vault, rescue 1 hostage, data 1 server). A main objective that no
+    ticked mission uses is a warning. Proposal for the game: `st_generate` keeps only the main
+    objectives of the mission it picked (plus keycard and cache). Otherwise a server in a codes
+    floor would open the exit.
+  - Exactly one keycard when there is a `D` tile, none otherwise. The keycard must be reachable
+    without passing a `D` (error "behind its own locked door"). More than one cache is a warning.
+  - A camera must be on a floor tile with a wall among its 4 neighbours. It is a warning when it
+    looks straight into a wall.
+  - The start must be on a passable tile. A patrol leg without a straight line of sight is a warning
+    (the guard paths around it).
+  - The editor's cones use the facing `st_begin` gives a guard (toward its first waypoint that is not
+    its own tile). A camera is shown with its base cone and the ±40° sweep (S14).
+- **D104 Generator exports.** `gen_<seed>_<level>` files are listed after the hand-made levels with a
+  GEN badge. Missing fields get defaults: all levels, all missions, no guards/cams/objectives.
+  Extra keys like `seed` are kept. "Dup" turns an export into a named level (`level_<seed>_<level>`).
+- **D105 PSP preview.** The RUN ROOMS preview reproduces `gfx_camera` (yaw 45°, pitch 30°, zoom 1.45,
+  sprites 1:1) at 480 × 272. It shows:
+  - the floor `tex_floor_asphalt_b` at 64 texels per 44 E;
+  - wall textures by the first room type (`draw_run_wall_texture`);
+  - far walls 16 E and near walls 5 E with the neon strips;
+  - pillars as the `decor.c` crate stack (without its seeded rotation) and props with the cell anchor
+    lowered by a quarter of the cell width.
+
+  The street dressing behind the walls is left out, because the game rolls it from the seed. Camera
+  choices: "at entry" (where the run starts), "at centre", and "whole room".
+- **D106 Asset fields the map tabs read.** From `/api/assets` they read `cell_w`, `cell_h` and, if
+  present, `anchor: [x, y]`. Proposal: the server fills `anchor` from
+  `tools.sprite_pack.spec.anchor_for`. Until then the tabs use (cell_w/2, cell_h-1), and (32, 58) for
+  `npc_*`. `meta.props` names map to files by name, then name + `_s` (NPCs).
