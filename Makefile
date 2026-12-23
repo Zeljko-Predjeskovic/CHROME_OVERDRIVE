@@ -53,7 +53,7 @@ endif
 
 # ---- native unit tests: everything under test is pure C (combat rules, core utilities)
 HOSTCC ?= cc
-TEST_SRC = $(wildcard tests/*.c) $(wildcard src/combat/*.c) $(wildcard src/progress/*.c) $(wildcard src/run/*.c) src/game/run_flow.c src/game/progress_flow.c src/input.c src/game/game.c src/game/bot.c src/game/bot_build.c src/game/stats.c src/core/log.c src/core/arena.c src/core/budget.c src/core/sleep_save.c src/core/framerate.c src/audio/synth.c src/core/pak.c src/game/anim.c src/game/decor.c src/game/hud_names.c src/game/stealth_flow.c $(wildcard src/stealth/*.c)
+TEST_SRC = $(wildcard tests/*.c) $(wildcard src/combat/*.c) $(wildcard src/progress/*.c) $(wildcard src/run/*.c) src/game/run_flow.c src/game/progress_flow.c src/input.c src/game/game.c src/game/bot.c src/game/bot_build.c src/game/stats.c src/core/log.c src/core/arena.c src/core/budget.c src/core/sleep_save.c src/core/framerate.c src/audio/synth.c src/core/pak.c src/game/anim.c src/game/decor.c src/game/hud_names.c src/game/stealth_flow.c src/game/hub.c $(wildcard src/stealth/*.c)
 .PHONY: test sounds test-tools assets
 test:
 	@mkdir -p build

@@ -1,30 +1,46 @@
-/* Meta progression (ROADMAP Phase 2: "one permanent unlock"; R34-R38 in docs/RUN_SPEC.md).
- * What survives a run: total kills, runs started / won, the deepest room reached and the
- * unlocked perks. Serialized to a fixed 32-byte buffer with magic, version and checksum;
- * a short, corrupt or unknown buffer gives a fresh state and never crashes.
- * Pure C: the Memory Stick file is in core/meta_file.c. */
+/* Meta progression (ROADMAP Phase 2: "one permanent unlock"; R34-R38 in docs/RUN_SPEC.md;
+ * B21: the hideout's currency DATA, records and permanent upgrades, H1-H24 in docs/HUB_SPEC.md).
+ * What survives a run: total kills, runs started / won, the deepest room reached, the unlocked
+ * perks, DATA, the infiltration records and the tier of every hub upgrade.
+ * Serialized to a fixed 64-byte buffer (version 2) with magic, version and checksum; a version 1
+ * save (32 bytes) still loads and is migrated (H17). A short, corrupt or unknown buffer gives a
+ * fresh state and never crashes. Pure C: the Memory Stick files are in core/meta_file.c, the
+ * safe write order in run/meta_store.c. */
 #ifndef RUN_META_H
 #define RUN_META_H
 #include <stdint.h>
 
-#define META_VERSION       1
-#define META_BYTES         32
+#define META_VERSION       2
+#define META_BYTES         64       /* version 2 */
+#define META_V1_BYTES      32       /* version 1 (builds 14-20) */
+#define META_UPG_SLOTS     12       /* tiers of the hub upgrades (HubUpgrade in game/hub.h) */
 #define META_UNLOCK_KILLS  40       /* R35: total kills over all runs that unlock the perk */
 #define META_PERK_OD       50       /* R34: Overdrive energy every run starts with, once unlocked */
 
 enum { META_UNLOCK_OD_START = 1u << 0 };   /* "OVERCLOCKED START" */
+/* meta_deserialize results */
+enum { META_LOAD_FRESH = 0, META_LOAD_OK = 1, META_LOAD_MIGRATED = 2 };
 
 typedef struct {
     uint32_t total_kills, runs, wins, best_depth, unlocks;
+    /* B21 (version 2) */
+    uint32_t data;                 /* DATA to spend in the hideout (H6) */
+    uint32_t data_total;           /* DATA ever earned */
+    uint32_t infil_runs, infil_wins;
+    uint32_t best_infil;           /* best infiltration score 0..9 (H8) */
+    uint8_t  upg[META_UPG_SLOTS];  /* tier of each hub upgrade, 0 = not bought */
 } MetaState;
 
 void meta_fresh(MetaState *m);
 /* adds one finished run; returns the unlock bits that are new now (for the banner) */
 uint32_t meta_end_run(MetaState *m, int kills, int won, int depth);
+/* B21: one finished infiltration (score 0..9, H8); returns the new unlock bits */
+uint32_t meta_end_infil(MetaState *m, int kills, int won, int score);
 int  meta_has(const MetaState *m, uint32_t unlock);
 /* buffer of META_BYTES; returns bytes written */
 int  meta_serialize(const MetaState *m, uint8_t *buf, int cap);
-/* returns 1 if the buffer was a valid save; else 0 and *m is fresh */
+/* META_LOAD_OK for a valid version 2 save, META_LOAD_MIGRATED for a valid version 1 save (every
+ * old field kept, the new ones zero), else META_LOAD_FRESH (0) and *m is fresh */
 int  meta_deserialize(MetaState *m, const uint8_t *buf, int len);
 
 #endif

@@ -126,7 +126,9 @@ TEST(pf_death_resets_progress_and_the_new_run_has_the_new_seed) {
     EXPECT_EQ(s_g.run.phase, RP_DEAD);
     EXPECT_EQ(s_g.run.meta.total_kills, kills + 1);     /* meta still counts the kill */
     idle(RUN_DEAD_FRAMES + 1);
+    EXPECT_EQ(s_g.mode, GAME_MODE_HUB);                 /* B21: the hideout, then the terminal's next run */
     uint32_t seed = run_next_seed(77);
+    run_start(&s_g, seed);
     EXPECT_EQ(s_g.run.seed, seed);
     Progress ref;
     progress_init(&ref, seed);
