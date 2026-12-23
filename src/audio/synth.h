@@ -31,6 +31,16 @@ enum {
     SFX_HACK_DONE,      /* an upload lands */
     SFX_HACK_ABORT,     /* an upload breaks, or no hack (hint) */
     SFX_HACK_WARN,      /* violet ring: an enemy hacks the player (spec 7, 9) */
+    /* B21 shared ids (placeholder sounds; the audio agent shapes them) */
+    SFX_BOSS_PHASE,     /* the boss enters its next phase */
+    SFX_BOSS_ROAR,      /* the boss's big telegraph */
+    SFX_ALARM,          /* Infiltration alarm starts */
+    SFX_CAM_OFF,        /* a camera goes blind / dies */
+    SFX_TAKEDOWN,       /* silent takedown */
+    SFX_BUY,            /* a purchase or an unlock in a shop / the hub */
+    SFX_DOOR,           /* a door opens */
+    SFX_MENU_MOVE,
+    SFX_MENU_OK,
     SFX_COUNT
 };
 

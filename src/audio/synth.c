@@ -35,6 +35,16 @@ const SfxDef g_sfx[SFX_COUNT] = {
     [SFX_HACK_DONE]     = { W_TRI,    1200,  2400, 0.22f, 0.24f },
     [SFX_HACK_ABORT]    = { W_SQUARE, 700,   180,  0.18f, 0.18f },
     [SFX_HACK_WARN]     = { W_SAW,    880,   620,  0.32f, 0.20f },
+    /* B21 placeholders */
+    [SFX_BOSS_PHASE]    = { W_SQUARE, 220,   55,   0.60f, 0.40f },
+    [SFX_BOSS_ROAR]     = { W_NOISE,  900,   200,  0.50f, 0.40f },
+    [SFX_ALARM]         = { W_SQUARE, 880,   660,  0.40f, 0.30f },
+    [SFX_CAM_OFF]       = { W_SINE,   1200,  200,  0.15f, 0.25f },
+    [SFX_TAKEDOWN]      = { W_NOISE,  2500,  800,  0.10f, 0.25f },
+    [SFX_BUY]           = { W_SINE,   900,   1800, 0.12f, 0.25f },
+    [SFX_DOOR]          = { W_NOISE,  600,   300,  0.25f, 0.20f },
+    [SFX_MENU_MOVE]     = { W_SQUARE, 1400,  1400, 0.03f, 0.15f },
+    [SFX_MENU_OK]       = { W_SQUARE, 1000,  2000, 0.08f, 0.20f },
 };
 
 static float s_sin[TAB];
