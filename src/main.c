@@ -24,6 +24,7 @@
 #include "game/draw_sprites.h"
 #include "game/draw.h"
 #include "game/title.h"
+#include "game/music_pick.h"
 #ifdef AUTOTEST
 #include "autotest.h"
 #endif
@@ -217,7 +218,7 @@ int main(int argc, char **argv) {
 #endif
     int ar = audio_start();
     if (ar < 0) LOG_I("audio: start failed %08x, the game runs without sound", (unsigned)ar);
-    else LOG_I("audio: synth on channel 0, %d voices", SYNTH_VOICES);
+    else LOG_I("audio: synth on channel 0, %d effect voices, music %d voices x 2 decks", SYNTH_VOICES, MUSIC_VOICES);
     log_save_file();
 
     DrawStats st = { 0, 0, 0, BUILD_NUMBER, 0 };
@@ -233,13 +234,18 @@ int main(int argc, char **argv) {
             gfx_begin(RGBA(8, 9, 26, 255));
             draw_title(tf, title_sel);
             gfx_submit();
+            g_game.music = MUS_TITLE;                       /* B21: the title music */
 #ifdef AUTOTEST
+            audio_frame(0, 0, 100, g_game.music);
             if (tf == 40) { autotest_shot("s00_title"); break; }
 #else
             SceCtrlData pad;
             sceCtrlPeekBufferPositive(&pad, 1);
             unsigned h = pad.Buttons & 0xFFFF;
-            if (title_menu(&title_sel, h & ~tprev)) break;
+            int tsel = title_sel, go = title_menu(&title_sel, h & ~tprev);
+            int tsfx = go ? SFX_MENU_OK : SFX_MENU_MOVE;   /* B21: menu sounds */
+            audio_frame(&tsfx, go || tsel != title_sel, 100, g_game.music);
+            if (go) break;
             tprev = h;
 #endif
         }
@@ -272,7 +278,8 @@ int main(int argc, char **argv) {
         draw_frame(&g_game, &st);
         unsigned t2 = sceKernelGetSystemTimeLow();
         int ge = gfx_submit();
-        audio_frame(g_game.sfx, g_game.nsfx, g_game.sfx_pitch);
+        g_game.music = music_pick(&g_game);           /* B21 */
+        audio_frame(g_game.sfx, g_game.nsfx, g_game.sfx_pitch, g_game.music);
 #ifdef AUTOTEST
         autotest_after_draw();
 #endif
@@ -295,7 +302,11 @@ int main(int argc, char **argv) {
                   g_game.paused ? ", paused" : g_game.dbg.open ? ", debug menu" : "");
             LOG_I("  cost: update avg %u us worst %u, draw avg %u us worst %u, GE wait avg %u us, list peak %d KB, dropped %d",
                   sumU / 600, worstU, sumD / 600, worstD, sumG / 600, gfx_list_peak() / 1024, gfx_dropped_batches());
-            LOG_I("  sound: %u effects played, %u dropped (queue full)", audio_played(), audio_dropped());
+            {
+                unsigned load = audio_load_permille();
+                LOG_I("  sound: %u effects played, %u dropped (queue full), audio thread %u.%u %% CPU, music %d",
+                      audio_played(), audio_dropped(), load / 10, load % 10, g_game.music);
+            }
             int nspr, nbind;
             draw_sprites_stats(&nspr, &nbind);
             LOG_I("  sprites: %d drawn, %d texture binds in the last frame", nspr, nbind);
