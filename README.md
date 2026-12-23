@@ -1,5 +1,7 @@
 # CHROME//OVERDRIVE
 
+**Download:** every push builds the game on GitHub. Open the [Actions tab](https://github.com/Zeljko-Predjeskovic/CHROME_OVERDRIVE/actions), pick the latest green run and download `CHROME_OVERDRIVE-release-<n>` (or `-dev-<n>` with the debug menu) under *Artifacts*. Unzip and copy `PSP/GAME/CHROME/` to the Memory Stick (you need to be signed in to GitHub to download artifacts).
+
 Isometric 2.5D cyberpunk action roguelike for the PSP (PSP-3000, ARK CFW), written in C11 with pspdev.
 
 - Design: [docs/GDD.md](docs/GDD.md) · Combat rules: [docs/COMBAT_SPEC.md](docs/COMBAT_SPEC.md)
