@@ -157,7 +157,9 @@ TEST(stealth_path_dir_goes_around_a_wall) {
     EXPECT(!st_path_dir(&g_m, 300, 100, 360, 100, &dx, &dy));
 }
 
-/* ---------------- generation */
+/* ---------------- generation (the counts, sizes, cell layout and seed spread are the maze's own: those
+ * tests call st_generate_maze; the rest go through st_generate, so they hold for the hand-drawn
+ * templates (EDITOR_SPEC D11) too) */
 
 TEST(stealth_gen_every_floor_tile_reachable_from_start) {
     int bad = 0;
@@ -188,7 +190,7 @@ TEST(stealth_gen_counts_per_level) {
     static const int ng[3] = {4, 6, 9}, nc[3] = {2, 3, 5};
     for (int lv = 0; lv < ST_LEVELS; lv++)
         for (int i = 0; i < SEEDS; i++) {
-            st_generate(&g_m, seed_of(i), lv);
+            st_generate_maze(&g_m, seed_of(i), lv);
             EXPECT_EQ(g_m.level, lv);
             EXPECT_EQ(g_m.ng, ng[lv]);
             EXPECT_EQ(g_m.ncam, nc[lv]);
@@ -395,7 +397,7 @@ static int count_floor(const StMap *m) {
 TEST(stealth_gen_area_grows_with_level) {
     long sum[3] = {0, 0, 0};
     for (int lv = 0; lv < ST_LEVELS; lv++)
-        for (int i = 0; i < 20; i++) { st_generate(&g_m, seed_of(i), lv); sum[lv] += count_floor(&g_m); }
+        for (int i = 0; i < 20; i++) { st_generate_maze(&g_m, seed_of(i), lv); sum[lv] += count_floor(&g_m); }
     EXPECT(sum[0] * 5 < sum[1] * 4);
     EXPECT(sum[1] * 5 < sum[2] * 4);
 }
@@ -404,7 +406,7 @@ TEST(stealth_gen_area_grows_with_level) {
 TEST(stealth_gen_has_loops_and_two_wide_corridors) {
     for (int lv = 0; lv < ST_LEVELS; lv++)
         for (int i = 0; i < SEEDS; i++) {
-            st_generate(&g_m, seed_of(i), lv);
+            st_generate_maze(&g_m, seed_of(i), lv);
             int cells = 0, edges = 0, narrow = 0;
             for (int cy = 0; cy < 13; cy++)
                 for (int cx = 0; cx < 15; cx++) {
@@ -424,10 +426,10 @@ TEST(stealth_gen_has_loops_and_two_wide_corridors) {
 TEST(stealth_gen_deterministic_per_seed) {
     static StMap b;
     for (int lv = 0; lv < ST_LEVELS; lv++) {
-        st_generate(&g_m, 777u, lv);
-        st_generate(&b, 777u, lv);
+        st_generate_maze(&g_m, 777u, lv);
+        st_generate_maze(&b, 777u, lv);
         EXPECT(memcmp(&g_m, &b, sizeof(b)) == 0);
-        st_generate(&b, 778u, lv);
+        st_generate_maze(&b, 778u, lv);
         EXPECT(memcmp(g_m.t, b.t, sizeof(b.t)) != 0);
     }
 }

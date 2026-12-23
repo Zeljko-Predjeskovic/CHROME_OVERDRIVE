@@ -104,3 +104,10 @@ Festgelegt, wo die Spezifikation offen war:
 - **Spiel-Haken:** `hostage_actor` (optional, sonst bewegt `st_step` `hx,hy` selbst), Ereignisse aus
   `st_on_hit`/`st_cam_hack` kommen mit dem nächsten `st_step`, `st_aggressive` ist für Akteure, die
   weder Wache noch Kamera sind (Verstärkungsdrohnen), immer 1.
+
+## Handgezeichnete Etagen (Editor, EDITOR_SPEC D11–D13, D41–D46)
+`st_generate` nimmt in `ST_TPL_PCT` = 50 % der Etagen, für die eine passende Vorlage aus
+`data/maps/infil/` existiert (Etage und Mission), diese statt des Labyrinths (gewichtet, per Seed).
+Die Mission bleibt die des Labyrinths (`st_mission_of`); ohne Vorlagen ist jede Karte bytegleich wie
+vorher. Vorlagen erfüllen dieselben Regeln (Start sicher, Karte vor der Tür, Ziele erreichbar);
+`st_generate_maze` ist das Labyrinth allein, `make infil-export` schreibt es als Vorlage.

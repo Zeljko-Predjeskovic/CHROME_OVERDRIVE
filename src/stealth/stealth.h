@@ -171,4 +171,30 @@ void st_fog(StMap *m, float px, float py);
 int  st_obj_near(const Stealth *s, float px, float py);
 int  st_obj_need(StObjKind k);     /* frames of holding up an objective needs (0 = instant) */
 
+/* added by the editor (docs/EDITOR_SPEC.md D11-D13, D41-D46): hand-drawn floors. The tables are
+ * generated from the JSON files in data/maps/infil/ into src/gen/infil_gen.c (`make data`). st_generate picks a
+ * template fitting the level and the floor's mission in ST_TPL_PCT % of the floors (by the seed,
+ * weighted); otherwise, or when none fits, it builds the maze exactly as before. */
+#define ST_TPL_PCT     50          /* D42: chance (percent) that a floor with a fitting template uses one */
+typedef struct {
+    const char *name;
+    uint8_t levels;                /* bit per level 0..ST_LEVELS-1 */
+    uint8_t missions;              /* bit per StMission */
+    uint16_t weight;               /* relative chance among the fitting templates */
+    const char *rows[ST_TH];       /* ST_TW chars each: '#' wall '.' floor ',' dark floor 'D' locked door 'E' exit */
+    float start_x, start_y, exit_x, exit_y;   /* E */
+    int ng, ncam, nobj;
+    StGuardSpawn g[ST_GUARDS_MAX];
+    StCamSpawn cam[ST_CAMS_MAX];
+    StObjSpawn obj[ST_OBJ_MAX];    /* every mission's objectives; st_tpl_fill keeps the floor's */
+} StTpl;
+
+void st_generate_maze(StMap *m, uint32_t seed, int level);   /* the procedural maze only, never a template */
+StMission st_mission_of(uint32_t seed, int level);           /* the mission st_generate gives this floor */
+int  st_tpl_pick(uint32_t seed, int level, StMission mission);   /* template index, -1 = the maze */
+void st_tpl_fill(StMap *m, const StTpl *t, int level, StMission mission);
+/* the table st_generate picks from; (0, 0) = none. Default: the generated st_tpl_gen (tests swap it) */
+void st_tpl_use(const StTpl *t, int n);
+const StTpl *st_tpl_table(int *n);
+
 #endif

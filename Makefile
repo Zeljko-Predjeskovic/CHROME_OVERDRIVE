@@ -48,7 +48,7 @@ PSP_EBOOT_PIC1 = assets/build/xmb/PIC1.PNG
 endif
 
 # The PSP build needs the PSPSDK; the host targets do not (CI runners, any Mac or Linux).
-ifeq ($(filter test test-tools test-editor assets sounds music data editor,$(MAKECMDGOALS)),)
+ifeq ($(filter test test-tools test-editor assets sounds music data editor infil-export,$(MAKECMDGOALS)),)
 PSPSDK = $(shell psp-config --pspsdk-path)
 include $(PSPSDK)/lib/build.mak
 -include $(OBJS:.o=.d)
@@ -58,7 +58,7 @@ endif
 # ---- native unit tests: everything under test is pure C (combat rules, core utilities)
 HOSTCC ?= cc
 TEST_SRC = $(wildcard tests/*.c) $(wildcard src/combat/*.c) $(wildcard src/progress/*.c) $(wildcard src/run/*.c) src/game/run_flow.c src/game/progress_flow.c src/input.c src/game/game.c src/game/bot.c src/game/bot_build.c src/game/stats.c src/core/log.c src/core/arena.c src/core/budget.c src/core/sleep_save.c src/core/framerate.c src/audio/synth.c src/audio/music_engine.c src/audio/music_tracks.c src/game/music_pick.c src/core/pak.c src/game/anim.c src/game/decor.c src/game/hud_names.c src/game/stealth_flow.c src/game/hub.c src/game/boss.c $(wildcard src/stealth/*.c) $(wildcard src/gen/*.c)
-.PHONY: test sounds music test-tools test-editor assets data editor
+.PHONY: test sounds music test-tools test-editor assets data editor infil-export
 test:
 	@mkdir -p build
 	$(HOSTCC) -std=c11 -O1 -Wall -Wextra -Werror -Wdouble-promotion -Wimplicit-fallthrough -Isrc -Itests $(TEST_SRC) -lm -o build/unit_tests
@@ -77,6 +77,14 @@ editor:
 
 test-editor:
 	node --test tools/editor/test/*.test.mjs
+
+# Editor (EDITOR_SPEC D46): st_generate's maze (never a template) as format-1 levels to start from,
+# data/maps/infil/gen_<seed>_<level>.json. Example: make infil-export SEEDS="1234:0 99:2"
+SEEDS ?= 1:0
+infil-export:
+	@mkdir -p build
+	$(HOSTCC) -std=c11 -O1 -Wall -Wextra -Werror -Wdouble-promotion -Isrc tools/infil_export.c src/stealth/stealth_map.c src/gen/infil_gen.c -lm -o build/infil_export
+	./build/infil_export $(SEEDS)
 
 # B18 sprite pipeline: assets/fix (+ assets/src) -> assets/build/chrome.pak and assets/build/xmb/*.PNG
 assets:
