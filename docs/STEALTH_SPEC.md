@@ -74,3 +74,33 @@ Requisiten (`prop`): `prop_terminal` (Bildschirm flackert, anim), `prop_server_r
 Texturen (`world`): `tex_floor_facility_a`, `tex_floor_facility_b`, `tex_wall_facility_a`.
 UI: `icon_alert_suspicious`, `icon_alert_spotted`, `icon_obj_code`, `icon_obj_hostage`,
 `icon_obj_data`, `icon_obj_exit`, `icon_keycard`, `icon_camera_off`, `hud_obj_panel`.
+
+## Umsetzung (Simulation, B20)
+`src/stealth/stealth_map.c` (Karte, Geometrie), `src/stealth/stealth.c` (Wachen, Kameras, Ziele).
+Festgelegt, wo die Spezifikation offen war:
+- **Karte:** Zellen zu 3 Kacheln (2 Boden + 1 Wand); Etage 1/2/3 nutzt 9×8, 12×10, 15×13 Zellen.
+  Labyrinth = zufälliger Spannbaum, dazu 2/3/4 Räume (2×2 Zellen) und ~10 % zusätzliche Kanten als
+  Schleifen. Start in der Ecke oben links, Ausgang (eine `ST_EXIT`-Kachel) in der fernsten Zelle.
+- **Tür (S6):** zwei `ST_DOOR_LOCKED`-Kacheln quer über einen Gang, auf einer Baumkante, hinter der
+  15–40 % der Zellen liegen; Räume und Schleifen umgehen sie nie. Das Hauptziel (Tresor, Geisel,
+  Server) liegt immer dahinter, die Karte immer davor. Die Tür öffnet sich von selbst, sobald der
+  Spieler mit Karte ≤ 32 E davor steht.
+- **Wachen:** Ping-Pong-Patrouille über die Ecken eines Gangpfads (≤ 8 Wegpunkte, Sichtlinie
+  zwischen allen), 1/3 Gunslinger. Keine Patrouille kommt mit Sicht näher als 150 E an den Start,
+  keine Kamera sieht ihn. Nicht alarmierte Wachen drehen sich erst auf der Stelle, wenn der Weg
+  > 0,6 rad neben ihrer Blickrichtung liegt (max. 0,12 rad/Frame), und gehen mit Stick 0,45.
+- **ALERT:** sieht ohne Kegel 195 E weit (Sichtlinie nötig). Ohne Sichtlinie überschreibt `st_step`
+  auch hier die Bewegung (Weg um Wände zur letzten Stelle) und löscht Schuss/Hack.
+  SEARCH beginnt mit Balken 0,5 und sucht Punkte bis 48 E um die letzte Stelle.
+- **„Entdeckt“ (S18)** = eine Wache wird ALERT oder ein Kamerabalken ist voll. Ausschalten (S12)
+  zählt nicht als Töten; ein Körper wird gemeldet, wenn die Wache ≤ 24 E davor steht.
+- **Alarm:** Wachen gehen nur bei einem neuen Alarm zum Ort. Verlängert wird er von Wachen, die den
+  Spieler sehen, und von Kameras mit vollem Balken. Je Alarm eine Drohne nach 10 s (max. 2 je Etage),
+  `rx,ry` 160–360 E vom Spieler außer Sicht.
+- **Ziele:** Terminal/Geisel 60 Frames ununterbrochen (Loslassen setzt zurück), Server 300 Frames
+  (pausiert), Tresor sofort, wenn alle Codes da sind, Karte/Versteck sofort. Sieg, wenn der Ausgang
+  offen ist und der Spieler ≤ 16 E davor steht (Geisel ≤ 48 E bei ihm); der Wertungsbonus wird dann
+  auf `credits` addiert (`rating_bonus`).
+- **Spiel-Haken:** `hostage_actor` (optional, sonst bewegt `st_step` `hx,hy` selbst), Ereignisse aus
+  `st_on_hit`/`st_cam_hack` kommen mit dem nächsten `st_step`, `st_aggressive` ist für Akteure, die
+  weder Wache noch Kamera sind (Verstärkungsdrohnen), immer 1.

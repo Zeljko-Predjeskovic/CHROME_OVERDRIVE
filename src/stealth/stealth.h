@@ -64,6 +64,13 @@ int  st_los(const StMap *m, float x0, float y0, float x1, float y1);   /* 1 = no
 /* point inside a cone at (cx,cy) facing `face` (radians), half angle, range, with line of sight */
 int  st_sees(const StMap *m, float cx, float cy, float face, float half, float range, float x, float y);
 
+/* added by the simulation: steering around walls toward a target (path on the tile grid) */
+typedef struct {
+    float sx, sy;                  /* next point to walk straight to */
+    float tx, ty;                  /* the target it was computed for */
+    int32_t repath;                /* frames until it is computed again */
+} StNav;
+
 typedef struct {
     int actor;                     /* combat actor, -1 if none */
     StGuardState st;
@@ -73,6 +80,14 @@ typedef struct {
     float lx, ly;                  /* last known player / noise / body position */
     int32_t timer;                 /* frames left in SUSPICIOUS look-around / SEARCH */
     int lost;                      /* frames since it last saw the player (ALERT) */
+    /* added by the simulation (append only) */
+    float x, y;                    /* position at the last st_step (the actor's) */
+    int arrived;                   /* SUSPICIOUS: reached lx,ly and looks around */
+    float look;                    /* direction it looks around from */
+    int body;                      /* S13: guard index of the body it walks to, -1 */
+    int found;                     /* GS_DOWN: this body has been reported (alarm raised) */
+    int32_t stuck;                 /* frames without moving while it wants to walk */
+    StNav nav;
 } StGuard;
 
 typedef struct {
@@ -112,6 +127,13 @@ typedef struct {
     int reinforcements;
     int seen_ever, alarm_ever, kills, takedowns, credits;
     uint32_t frame;
+    /* added by the simulation (append only) */
+    int hostage_actor;             /* MIS_RESCUE: combat actor of the hostage, -1 = st_step moves hx,hy */
+    unsigned ev_pending;           /* STE_* raised outside st_step (st_on_hit, st_cam_hack), sent next step */
+    int door_open;                 /* S6: the locked door was opened with the keycard */
+    int rating_bonus;              /* S18: bonus credits added on winning (already in credits) */
+    uint32_t rng;
+    StNav hnav;                    /* hostage steering */
 } Stealth;
 
 /* noise of this frame at the player's position (S11), filled by the game */
@@ -134,5 +156,19 @@ void st_on_takedown(Stealth *s, int guard);
 void st_on_hit(Stealth *s, int actor);                /* a guard was hit: ALERT at once (S9) */
 void st_cam_hack(Stealth *s, int cam, int32_t frames); /* S15: -1 = shut down for good */
 StRating st_rating(const Stealth *s);
+
+/* added by the simulation */
+/* (re)starts the runtime state from s->map as it is (st_start = st_generate + this); for tests and
+ * hand-made maps */
+void st_begin(Stealth *s, uint32_t seed);
+/* unit direction to walk from (x,y) toward (tx,ty) around walls (BFS on tiles); 0 if no way / there */
+int  st_path_dir(const StMap *m, float x, float y, float tx, float ty, float *dx, float *dy);
+/* the point to walk straight to on the way to (tx,ty): the target itself when a body fits through */
+int  st_path_point(const StMap *m, float x, float y, float tx, float ty, float *px, float *py);
+/* S20: marks every tile within 120 E the player at (px,py) has sight of as ST_SEEN (st_step does it) */
+void st_fog(StMap *m, float px, float py);
+/* the objective a press of up at (px,py) would work on (S17), -1 = none; does not change anything */
+int  st_obj_near(const Stealth *s, float px, float py);
+int  st_obj_need(StObjKind k);     /* frames of holding up an objective needs (0 = instant) */
 
 #endif
