@@ -222,6 +222,7 @@ void run_update(Game *g, unsigned pressed) {
     sfx(g, SFX_WAVE_CLEAR);
     if (r->type == ROOM_EXIT) { end_run(g, 1); say(g, "RUN COMPLETE"); return; }
     rs->phase = RP_OPEN;
+    sfx(g, SFX_DOOR);                            /* B21: the doors open */
     say(g, "ROOM CLEAR");
 }
 

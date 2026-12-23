@@ -243,7 +243,7 @@ void sf_apply_events(Game *g, const StEvents *ev) {
     SfState *f = &g->sf;
     unsigned fl = ev->flags;
     f->ev_flags |= fl;
-    if (fl & STE_CAM_OFF) say(g, "CAMERA OFF");
+    if (fl & STE_CAM_OFF) { say(g, "CAMERA OFF"); sfx(g, SFX_CAM_OFF); }
     if (fl & STE_OBJ) {
         f->last_obj = ev->obj;
         static const char *const k_obj[] = { "CODE FOUND", "VAULT OPEN", "HOSTAGE FREED", "DOWNLOAD COMPLETE", "KEYCARD", "+40 CREDITS" };
@@ -258,7 +258,7 @@ void sf_apply_events(Game *g, const StEvents *ev) {
         say(g, "REINFORCEMENTS");
     }
     if (fl & STE_ALARM_END) say(g, "ALARM OVER");
-    if (fl & STE_ALARM) { say(g, "ALARM"); sfx(g, SFX_DANGER); }
+    if (fl & STE_ALARM) { say(g, "ALARM"); sfx(g, SFX_ALARM); }
 }
 
 static void takedown(Game *g, int t) {
@@ -270,7 +270,7 @@ static void takedown(Game *g, int t) {
     st_on_takedown(&f->st, st_guard_of(&f->st, t));
     f->takedowns++;
     say(g, "TAKEDOWN");
-    sfx(g, SFX_FINISHER);
+    sfx(g, SFX_TAKEDOWN);
 }
 
 void sf_pad(Game *g, Intent *pin, unsigned held, unsigned pressed) {

@@ -258,10 +258,11 @@ static void offer_input(Game *g, unsigned pressed) {
     ProgFlow *f = &g->pf;
     if (pressed & PAD_LEFT) f->sel = wrap(f->sel - 1, f->p.offer_n);
     if (pressed & PAD_RIGHT) f->sel = wrap(f->sel + 1, f->p.offer_n);
+    if (pressed & (PAD_LEFT | PAD_RIGHT)) sfx(g, SFX_MENU_MOVE);
     if (!(pressed & PAD_CROSS) || !progress_pick(&f->p, f->sel)) return;
     f->offers_taken++;
     pf_apply(g);
-    sfx(g, SFX_WAVE_CLEAR);
+    sfx(g, SFX_MENU_OK);
     f->sel = 0;
     f->screen = PF_NONE;                                 /* more level-ups: the room is still quiet, next frame */
 }
@@ -273,15 +274,17 @@ static void shop_input(Game *g, unsigned pressed) {
     if (pressed & (PAD_L | PAD_R)) {
         f->tab = wrap(f->tab + ((pressed & PAD_R) ? 1 : -1), PF_TAB_COUNT);
         f->sel = 0;
+        sfx(g, SFX_MENU_MOVE);
         return;
     }
     int rows = f->tab == PF_TAB_SHOP ? SHOP_SLOTS : IMP_COUNT;
     if (pressed & PAD_UP) f->sel = wrap(f->sel - 1, rows);
     if (pressed & PAD_DOWN) f->sel = wrap(f->sel + 1, rows);
+    if (pressed & (PAD_UP | PAD_DOWN)) sfx(g, SFX_MENU_MOVE);
     if (f->tab == PF_TAB_SHOP) {
         if (pressed & PAD_SQUARE) {
-            if (progress_shop_reroll(pr)) message(g, "REROLLED");
-            else message(g, "NOT ENOUGH CREDITS");
+            if (progress_shop_reroll(pr)) { message(g, "REROLLED"); sfx(g, SFX_BUY); }
+            else { message(g, "NOT ENOUGH CREDITS"); sfx(g, SFX_HACK_ABORT); }
         }
         if (pressed & PAD_CROSS) {
             ItemRef got;
@@ -291,9 +294,10 @@ static void shop_input(Game *g, unsigned pressed) {
                 pf_apply(g);
                 f->bought++;
                 message(g, got.type == ITEM_UPCHIP ? "UPGRADE AFTER THE SHOP" : "BOUGHT");
-                sfx(g, SFX_RELOAD);
+                sfx(g, SFX_BUY);
             } else {
                 message(g, r == BUY_NO_CREDITS ? "NOT ENOUGH CREDITS" : r == BUY_SOLD ? "SOLD OUT" : "NOTHING HERE");
+                sfx(g, SFX_HACK_ABORT);
             }
         }
         return;
@@ -304,8 +308,8 @@ static void shop_input(Game *g, unsigned pressed) {
     CwResult r;
     if (pr->installed[slot] == (int8_t)id) r = progress_remove(pr, slot);
     else r = progress_install(pr, id);
-    if (r == CW_OK) { pf_apply(g); message(g, pr->installed[slot] == (int8_t)id ? "INSTALLED" : "REMOVED"); }
-    else message(g, r == CW_NOT_OWNED ? "NOT OWNED" : r == CW_SLOT_TAKEN ? "SLOT TAKEN: REMOVE FIRST" :
+    if (r == CW_OK) { pf_apply(g); message(g, pr->installed[slot] == (int8_t)id ? "INSTALLED" : "REMOVED"); sfx(g, SFX_MENU_OK); }
+    else sfx(g, SFX_HACK_ABORT), message(g, r == CW_NOT_OWNED ? "NOT OWNED" : r == CW_SLOT_TAKEN ? "SLOT TAKEN: REMOVE FIRST" :
                     r == CW_NO_CAPACITY ? "NOT ENOUGH CAPACITY" : "-");
 }
 
@@ -338,6 +342,7 @@ int pf_update(Game *g, unsigned *pressed) {
         f->tab = PF_TAB_SHOP;
         f->sel = 0;
         f->shop_opened++;
+        sfx(g, SFX_MENU_OK);
         return 1;
     }
     return 0;
