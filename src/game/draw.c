@@ -37,6 +37,7 @@
 #define C_RAZOR     RGBA(70, 70, 100, 255)    /* the elite: black chrome */
 #define DRONE_HIGH  20.0f                     /* hover height out of blade reach, E */
 #define DRONE_LOWH  5.0f
+#define SWARM_ORBIT 16.0f                     /* B20: the swarm's drones circle inside its hurtbox */
 #define C_WHITE     RGBA(255, 255, 255, 255)
 #define C_RED       RGBA(255, 50, 60, 255)
 #define C_YELLOW    RGBA(255, 220, 60, 255)
@@ -143,7 +144,7 @@ static void draw_shadow(const Actor *a) { gfx3d_disc(a->x, a->y, 0.5f, 10, RGBA(
 static uint32_t body_color(const Game *g, int i) {
     const Actor *a = &g->cb.a[i];
     uint32_t c = a->is_player ? C_PLAYER : g->ai.b[i].kind == AI_GUNSLINGER ? C_GUNSLINGER :
-                 a->hover ? C_DRONE : g->ai.b[i].kind == AI_RAZOR ? C_RAZOR : C_PUNK;
+                 a->hover || g->ai.b[i].kind == AI_SWARM ? C_DRONE : g->ai.b[i].kind == AI_RAZOR ? C_RAZOR : C_PUNK;
     if (a->act == ACT_STAGGER) c = col_mix(c, RGBA(120, 120, 130, 255), 0.55f);
     if (g->flash[i] > 0) c = C_WHITE;
     if (a->is_player && g->red_edge > 0 && (g->red_edge / 3) % 2) c = col_mix(c, C_RED, 0.6f);
@@ -155,6 +156,18 @@ static void draw_body(const Game *g, int i) {
     float wob = a->act == ACT_STAGGER ? sinf((float)g->frame * 0.5f) * 2.0f : 0;
     float bx = a->x + wob, by = a->y;
     uint32_t c = body_color(g, i);
+    if (!a->is_player && g->ai.b[i].kind == AI_SWARM) {   /* B20 (V65-V67): small discs around one centre */
+        int n = combat_swarm_drones(a);
+        for (int k = 0; k < n; k++) {
+            float ang = (float)g->frame * 0.05f + 6.2831853f * (float)k / (float)n + (float)i;
+            float x = bx + cosf(ang) * SWARM_ORBIT, y = by + sinf(ang) * SWARM_ORBIT;
+            float h = DRONE_LOWH + 3 + sinf((float)g->frame * 0.15f + (float)k * 1.7f) * 1.5f;
+            gfx3d_box(x, y, h, 6, 6, 3, c);
+            gfx3d_box(x + a->face_x * 3, y + a->face_y * 3, h + 0.5f, 2, 2, 2, RGBA(255, 40, 40, 255));
+            gfx3d_disc(x, y, h + 3.5f, 3, col_a(C_NEON_CYAN, 110 + (int)(60 * sinf((float)g->frame * 0.9f + (float)k))));
+        }
+        return;
+    }
     if (a->hover) {   /* spec 11: a hovering disc; high = out of reach, low = open to the blade */
         float h = combat_flies_high(a) ? DRONE_HIGH : DRONE_LOWH;
         h += sinf((float)g->frame * 0.12f + (float)i) * 1.5f;
@@ -244,6 +257,8 @@ static void draw_hitboxes(const Game *g) {
         if (!a->alive) continue;
         uint32_t body = invulnerable(a) ? C_YELLOW : RGBA(60, 255, 120, 255);
         gfx3d_fan(a->x, a->y, 1.5f, CB_BODY_RADIUS - 1, CB_BODY_RADIUS, 0, 6.2832f, col_a(body, 220));
+        if (a->hurt > 0)   /* B20, V61/V65: the bigger hurtbox of drone and swarm */
+            gfx3d_fan(a->x, a->y, 1.5f, CB_BODY_RADIUS + a->hurt - 1, CB_BODY_RADIUS + a->hurt, 0, 6.2832f, col_a(body, 120));
         if (is_attack(a->act)) {
             const ActionDef *d = act_def(a);
             float ang = atan2f(a->face_y, a->face_x), half = d->arc * 0.5f * 3.14159265f / 180.0f;
