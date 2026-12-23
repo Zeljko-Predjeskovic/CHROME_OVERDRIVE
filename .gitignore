@@ -15,3 +15,8 @@ meta.sav
 /shots/
 /release/CHROME_OVERDRIVE_*
 .claude/
+meta.bak
+meta.tmp
+meta.bad
+assets/hand/.trash/
+data/.trash/

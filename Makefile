@@ -27,6 +27,9 @@ CFLAGS += -DAUTOTEST
 OBJS   += src/autotest.o
 endif
 
+# Editor (docs/EDITOR_SPEC.md D6): generated content tables, committed
+OBJS += $(patsubst %.c,%.o,$(wildcard src/gen/*.c))
+
 # B18: the art archive next to the EBOOT; dist/PSP/GAME/CHROME/ is the folder to copy to ms0:/PSP/GAME/
 PAK      = assets/build/chrome.pak
 DIST     = dist/PSP/GAME/CHROME
@@ -45,7 +48,7 @@ PSP_EBOOT_PIC1 = assets/build/xmb/PIC1.PNG
 endif
 
 # The PSP build needs the PSPSDK; the host targets do not (CI runners, any Mac or Linux).
-ifeq ($(filter test test-tools assets sounds music,$(MAKECMDGOALS)),)
+ifeq ($(filter test test-tools test-editor assets sounds music data editor,$(MAKECMDGOALS)),)
 PSPSDK = $(shell psp-config --pspsdk-path)
 include $(PSPSDK)/lib/build.mak
 -include $(OBJS:.o=.d)
@@ -54,8 +57,8 @@ endif
 
 # ---- native unit tests: everything under test is pure C (combat rules, core utilities)
 HOSTCC ?= cc
-TEST_SRC = $(wildcard tests/*.c) $(wildcard src/combat/*.c) $(wildcard src/progress/*.c) $(wildcard src/run/*.c) src/game/run_flow.c src/game/progress_flow.c src/input.c src/game/game.c src/game/bot.c src/game/bot_build.c src/game/stats.c src/core/log.c src/core/arena.c src/core/budget.c src/core/sleep_save.c src/core/framerate.c src/audio/synth.c src/audio/music_engine.c src/audio/music_tracks.c src/game/music_pick.c src/core/pak.c src/game/anim.c src/game/decor.c src/game/hud_names.c src/game/stealth_flow.c src/game/hub.c src/game/boss.c $(wildcard src/stealth/*.c)
-.PHONY: test sounds music test-tools assets
+TEST_SRC = $(wildcard tests/*.c) $(wildcard src/combat/*.c) $(wildcard src/progress/*.c) $(wildcard src/run/*.c) src/game/run_flow.c src/game/progress_flow.c src/input.c src/game/game.c src/game/bot.c src/game/bot_build.c src/game/stats.c src/core/log.c src/core/arena.c src/core/budget.c src/core/sleep_save.c src/core/framerate.c src/audio/synth.c src/audio/music_engine.c src/audio/music_tracks.c src/game/music_pick.c src/core/pak.c src/game/anim.c src/game/decor.c src/game/hud_names.c src/game/stealth_flow.c src/game/hub.c src/game/boss.c $(wildcard src/stealth/*.c) $(wildcard src/gen/*.c)
+.PHONY: test sounds music test-tools test-editor assets data editor
 test:
 	@mkdir -p build
 	$(HOSTCC) -std=c11 -O1 -Wall -Wextra -Werror -Wdouble-promotion -Wimplicit-fallthrough -Isrc -Itests $(TEST_SRC) -lm -o build/unit_tests
@@ -64,6 +67,16 @@ test:
 # Python tools (pixgen, sprite_pack): unit tests on the Mac
 test-tools:
 	python3 -m unittest discover -s tools -p "test_*.py" -t . -q
+
+# Editor (docs/EDITOR_SPEC.md): data/*.json -> src/gen/*.c; the local editor; its JS unit tests
+data:
+	python3 -m tools.mapgen
+
+editor:
+	python3 -m tools.editor
+
+test-editor:
+	node --test tools/editor/test/*.test.mjs
 
 # B18 sprite pipeline: assets/fix (+ assets/src) -> assets/build/chrome.pak and assets/build/xmb/*.PNG
 assets:

@@ -72,6 +72,7 @@ EBOOT. If something goes wrong, attaching `log.txt` to a bug report helps a lot.
 
 See **[docs/BUILDING.md](docs/BUILDING.md)** for building, tests, the PPSSPP picture test, CI and
 the notes of every build. Design documents are in [docs/](docs/).
+Maps, art and enemy data can be edited in the local WORKSHOP editor: `make editor` (see [docs/BUILDING.md](docs/BUILDING.md#editor-workshop)).
 
 ## License
 
