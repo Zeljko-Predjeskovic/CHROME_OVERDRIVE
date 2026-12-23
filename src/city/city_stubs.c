@@ -54,3 +54,7 @@ WEAK int  life_drawables(const Game *g, LifeSprite *out, int max) { (void)g; (vo
 WEAK int  life_hack_input(Game *g, unsigned held, unsigned pressed) { (void)g; (void)held; (void)pressed; return 0; }
 WEAK void life_interact(Game *g, int ent) { (void)g; (void)ent; }
 WEAK int  life_blocks_entrances(const Game *g) { (void)g; return 0; }
+
+/* ---- SYSTEMS: draw_talk.h (the real one draws with gfx; the stand-in draws nothing) */
+#include "game/draw_talk.h"
+WEAK void draw_talk(const Game *g) { (void)g; }
