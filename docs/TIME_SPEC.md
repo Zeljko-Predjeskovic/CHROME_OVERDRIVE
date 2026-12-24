@@ -1,0 +1,183 @@
+# CHROME//OVERDRIVE – Zeit-Spezifikation „Inversion“
+
+**Version 0.1** · 2026-12-24 · Status: **Entwurf**. Das Grundmodell (T7–T11, T13, T14) hat der Nutzer
+am 2026-12-24 im Gespräch festgelegt. Alle anderen Punkte sind Vorschläge und warten auf Freigabe.
+
+Diese Spezifikation beschreibt die Zeitumkehr als Kernmechanik für das ganze Spiel, auf lange Sicht.
+Die Idee ist inspiriert von Filmen über umgekehrte Zeit, wird aber vollständig eigen umgesetzt:
+keine fremden Namen, Figuren, Begriffe oder Handlungen. Alles spielt in der Welt von
+CHROME//OVERDRIVE (Neon Row, Machine Division, HALCYON, Chrome Jackals).
+
+## Versionsverlauf
+
+| Version | Datum | Änderung |
+|---|---|---|
+| 0.1 | 2026-12-24 | Erste Fassung: Grundmodell vom Nutzer (T7–T11, T13, T14), technischer Plan, Vorschläge T1–T6, T12, T15–T35 |
+
+## 1. Das Grundmodell (vom Nutzer festgelegt)
+
+- **T10 Eine wahre Zeitlinie.** Es gibt genau eine Geschichte, und sie ist immer wahr. Vorwärts und
+  rückwärts sind nur zwei Blickrichtungen auf dieselbe Welt. Für eine vorwärts laufende Figur geht
+  die Uhr vorwärts, für eine invertierte Figur geht dieselbe Uhr rückwärts. Beide stehen in derselben
+  Welt und sehen einander „falsch herum“. Nichts wird überschrieben, es gibt keine Paradoxien.
+  Jede gespielte Ebene wird Teil der festen Geschichte, und Aufzeichnungen laufen exakt so ab, wie sie
+  gespielt wurden.
+- **T7 Bis zu 4 Ebenen gleichzeitig.** Eine Ebene ist ein Durchgang einer Figur durch einen
+  Zeitabschnitt, vorwärts oder invertiert. Bis zu 4 Ebenen überlappen sich in derselben Welt, gemischt
+  in beiden Richtungen. Man sieht die anderen Ebenen, ihre Kugeln und ihre Spuren.
+- **T8 Tod = Wechsel.** Stirbt die gespielte Figur, endet ihre Ebene und wird zur Aufzeichnung. Der
+  Spieler übernimmt eine Figur, die **schon immer da war**: ein früheres Ich oder einen Verbündeten
+  einer anderen Ebene. Ab diesem Moment steuert er sie live, und ihre Aufzeichnung endet dort.
+- **T9 NPCs kehren um.** Scheitert ein NPC an seinem Ziel (Geisel tot, Code nicht geholt, Fluchtweg
+  blockiert), kann er invertieren. Seine rückwärts laufende Spur gab es dann **schon vorher** in der
+  Welt des Spielers. Er taucht plötzlich rückwärts auf, auf dem Weg zu dem Moment, in dem er umkehrt.
+- **T11 Fixpunkte statt Paradox.** Was eine Ebene in einer anderen bewirkt (eine Tür öffnet sich von
+  selbst, ein Gegner fällt plötzlich, Einschusslöcher schließen sich), wird als **Fixpunkt**
+  gespeichert. Die Ebene, die ihn verursacht, **muss** ihn später erfüllen: Das sind ihre Ziele.
+  Gelingt es nicht, hat diese Version nie existiert, und die Ebene setzt zum letzten erfüllten
+  Fixpunkt zurück. Die Geschichte bleibt wahr, der Spieler versucht es nur erneut.
+- **T13 Woher die Fixpunkte kommen.**
+  - **A) Story-Missionen:** Das Leveldesign setzt die „Spuren aus der Zukunft“ von Anfang an. Später
+    erfüllt der Spieler genau diese.
+  - **B) Zufällige Runs:** Der erste Durchgang zeigt keine fremden Spuren. Spielt man denselben
+    Abschnitt danach invertiert, rechnet das Spiel den ersten Durchgang mit den neuen Spuren neu und
+    zeigt ihn als Rückblende.
+- **T14 Kein Server.** Alles läuft und speichert lokal auf der PSP und dem Memory Stick (Begründung in
+  Abschnitt 4.4).
+
+## 2. Begriffe
+
+| Begriff | Bedeutung |
+|---|---|
+| Zeitachse | Die Spielzeit eines Abschnitts in Frames, `t = 0 … T`. Für alle Ebenen dieselbe. |
+| Ebene | Eine Figur und ihre Richtung (`+1` vorwärts, `−1` invertiert) über einen Teil der Zeitachse. |
+| Aufzeichnung | Der Zustand einer Figur pro Frame (Abschnitt 4.1). Eine abgeschlossene Ebene ist nur noch Aufzeichnung. |
+| Live-Ebene | Die Ebene, die der Spieler gerade steuert. Immer genau eine. |
+| Fixpunkt | Ein Ereignis zu einem Zeitpunkt, das eine bestimmte Ebene verursachen muss (T11). |
+| Umkehrpunkt | Der Moment, in dem eine Figur ihre Richtung wechselt. |
+| Schleife | Die Menge der Fixpunkte zwischen zwei Ebenen. Geschlossen, wenn alle erfüllt sind. |
+
+## 3. Regeln der Welt
+
+### 3.1 Wie invertierte Dinge aussehen und wirken (Vorschläge)
+
+- **T15 Darstellung:** Invertierte Figuren und Projektile bekommen einen kalten Farbton (Cyan-Rand),
+  dazu Rückwärts-Partikel (Funken fliegen in die Waffe zurück). Sie sind sofort lesbar.
+- **T16 Kugeln:** Eine invertierte Kugel fliegt aus dem Ziel in die Waffe. Für die vorwärts laufende
+  Welt heißt das: Erst erscheint die Wunde, dann zieht die Kugel zum Schützen. Der Treffer steht damit
+  fest, bevor der Schuss fällt (T10). Ausweichen kann man ihm nicht; man kann ihn nur lesen und sich
+  darauf einstellen.
+- **T17 Telegraphen rückwärts:** Bei invertierten Gegnern kommt die Wirkung vor der Ursache. Die
+  bestehenden Signalfarben (weiß/rot, COMBAT_SPEC §9) zeigen deshalb das **Ende** eines Angriffs zuerst
+  und laufen zurück zum Anlauf. Wer die Spur liest, weiß, wo der Gegner gleich stehen wird.
+- **T18 Begegnung zweier Richtungen:** Berühren sich eine vorwärts und eine invertiert laufende Figur,
+  kostet das beide Overdrive und stößt sie weg. Ein Kampf zwischen beiden Richtungen ist möglich, aber
+  nur über Fernkampf und Hacks.
+- **T19 Objekte:** Türen, Terminals, Kisten und Kameras haben einen Zustand pro Zeitpunkt. Eine Tür,
+  die eine invertierte Figur „schließt“, war vorher offen. Daraus entstehen Rätsel: Was muss in der
+  Zukunft passieren, damit es jetzt so ist?
+
+### 3.2 Ebenen und Wechsel
+
+- **T20 Höchstens 4 Ebenen** pro Abschnitt (T7). Eine fünfte wird nicht angelegt; der Abschnitt
+  meldet „Zeitlinie voll“.
+- **T21 Wechsel beim Tod (T8):** Der Spieler wählt aus den Figuren, die im Todesmoment existieren,
+  welche er übernimmt. Gibt es keine, ist der Abschnitt verloren (Run-Ende wie bisher).
+- **T22 Umkehren aus eigenem Willen:** Nur an **Umkehr-Stationen** (Maschinen der Machine Division) und
+  mit Overdrive-Kosten. Die alte Ebene läuft bis zum Umkehrpunkt als Aufzeichnung weiter, die neue
+  beginnt dort in der anderen Richtung.
+
+### 3.3 Umkehrende NPCs (T9)
+
+- **T23 Auslöser:** Ein NPC mit einem Ziel (Geisel, Informant, Unit 7 …) invertiert, wenn das Ziel
+  scheitert und an einem Ort eine Umkehr-Station erreichbar ist.
+- **T24 Rückwirkende Spur:** Im Moment der Umkehr rechnet das Spiel den Weg des NPC rückwärts von dort
+  bis zum Beginn des Abschnitts (nur diese eine Figur, nicht die ganze Welt). Die Spur wird als
+  Fixpunkt-Kette eingesetzt. Hat der Spieler die Spur vorher schon gesehen, muss sie passen (T10).
+  Darum kündigen Story-Missionen solche NPCs an (T13 A); in zufälligen Runs zeigt die Rückblende sie
+  (T13 B).
+
+## 4. Technik
+
+### 4.1 Aufzeichnung
+
+- **T25 Zustand statt Bild:** Pro Figur und Frame werden gespeichert: Position (2× s16), Blickrichtung
+  (u8), Animation und Frame (u16), Leben (u16), Ereignis-Bits (Schuss, Treffer, Hack, Tür: u16).
+  Das sind 12–16 Byte, mit Delta-Kompression 4–6 Byte.
+- **T26 Projektile und Effekte** werden als Ereignisse gespeichert (Abschuss mit Richtung und Ziel),
+  nicht pro Frame. Ihre Bahn wird beim Abspielen berechnet.
+- **T27 Wiedergabe:** Eine Aufzeichnung wird Frame für Frame gezeigt, vorwärts oder rückwärts. Es wird
+  nichts neu simuliert, das kostet fast nichts.
+
+### 4.2 Determinismus
+
+- Die Simulation ist schon deterministisch (feste 60-Hz-Schritte, Seeds, Golden-Hashes in den Tests,
+  ROADMAP „Kampflogik in festen Schritten“). Für T13 B (Rückblende neu rechnen) und T24 muss das
+  **lückenlos** gelten: kein Zufall aus der Uhr, keine Abhängigkeit vom Frame-Takt, keine
+  Reihenfolge aus Speicheradressen.
+- **T28 Determinismus-Gate:** Ein Test spielt einen Abschnitt mit Bot-Eingaben, zeichnet auf, setzt
+  zurück, spielt die Aufzeichnung neu ein und vergleicht den Zustand Bit für Bit, alle 60 Frames. Er
+  läuft für Kampf, Infiltration und Stadt. Ohne grünes Gate wird nichts aus Abschnitt 5 gebaut.
+
+### 4.3 Schnappschüsse und Rücksprung
+
+- **T29 Gestaffelte Schnappschüsse** des ganzen Weltzustands (Kampfzustand etwa 20–40 KB): die letzten
+  10 s alle 15 Frames, die letzte Minute jede Sekunde, alles davor alle 30 s. Das bleibt bei wenigen
+  MB, egal wie lang gespielt wird.
+- **T30 Neu rechnen im Hintergrund:** Für einen Rücksprung weit zurück rechnet das Spiel vom nächsten
+  älteren Schnappschuss vorwärts, mit 3–5 ms pro Bild. Ein Update kostet auf der PSP-3000 gemessen
+  0,1–1,0 ms (Build-23-Log), also 5–15 Spiel-Frames pro Bild.
+
+### 4.4 Speicher und Datenmengen
+
+| Was | Größe |
+|---|---|
+| 1 Figur, 1 Minute | 60 × 60 × 5 Byte ≈ 18 KB |
+| 4 Ebenen, Mission 10 min | ≈ 0,7 MB |
+| 4 Ebenen, 1 Stunde | ≈ 4 MB |
+| Schnappschüsse (T29) | ≈ 2–4 MB |
+| Frei im Heap (Build 23, PSP-3000) | ≈ 20 MB |
+
+- Abgeschlossene Missionen gehen auf den Memory Stick, eine Datei pro Mission, geschrieben vom
+  Speicher-Thread aus Build 24 (`core/save_queue`), also ohne Ruckler.
+- **T14 Kein Server:** Die Mengen passen lokal. Ein Server bringt nur Nachteile: Die PSP kann kein
+  aktuelles HTTPS, viele heutige Router (nur WPA3) nimmt sie nicht an, das Spiel bräuchte immer
+  Internet, und jemand müsste den Server dauerhaft betreiben.
+
+### 4.5 Kosten pro Bild (Ziel, auf der PSP zu messen)
+
+- **T31** Wiedergabe von 3 Aufzeichnungs-Ebenen höchstens 0,3 ms, Hintergrund-Rechnen höchstens 5 ms,
+  Zeichnen wie bisher unter 8 ms. Insgesamt bleibt das Spiel bei 60 FPS.
+
+## 5. Bauplan (Vorschlag, je Stufe ein Gate)
+
+| Stufe | Inhalt | Gate |
+|---|---|---|
+| Z0 | Determinismus-Gate (T28) für Kampf, Infiltration, Stadt | Bit-gleich über 10 Minuten Bot-Spiel |
+| Z1 | Rekorder und Wiedergabe für 1 Figur, vorwärts und rückwärts (T25–T27) | Aufzeichnung rückwärts gezeigt = Vorwärts-Spiel gespiegelt; Kosten T31 |
+| Z2 | Testraum: eine Ebene aufnehmen, dann invertiert mit ihr spielen (T15–T17) | Spieler sieht sich selbst rückwärts; Treffer stimmen in beiden Richtungen |
+| Z3 | 4 Ebenen, Wechsel beim Tod (T20, T21) | Bot schafft einen Raum mit 2 Toden und 2 Wechseln |
+| Z4 | Fixpunkte und Schleifen (T11, T19) | Jede gescheiterte Schleife setzt korrekt zurück; nie ein Widerspruch im Log |
+| Z5 | Umkehrende NPCs (T23, T24) | Die Spur eines NPC vor und nach der Umkehr passt Frame für Frame |
+| Z6 | Erste Story-Mission mit gesetzten Fixpunkten (T13 A) | Durchspielbar vom Bot und vom Nutzer auf der PSP |
+| Z7 | Rückblende in zufälligen Runs (T13 B), Schnappschüsse (T29, T30) | Rückblende ruckelfrei auf der PSP |
+
+## 6. Einbau ins Spiel (Vorschläge vom 2026-12-24, noch offen)
+
+- **T1 Umkehr-Tor (Story):** Ein Prototyp der Machine Division dreht Dinge um. Er hängt an HALCYON und
+  Unit 7 und wird über einen Auftrag in Neon Row freigeschaltet.
+- **T2 Invertierte Gegner** mit rückwärts laufenden Telegraphen (T17).
+- **T3 Zangen-Mission:** derselbe Einsatz einmal vorwärts, dann invertiert vom Ende her.
+- **T4 Invertierte Objekte** (T19).
+- **T5** (ersetzt durch T18).
+- **T6 Aufbau über die Spieldauer:** erst kurzes Zurückspulen am Overdrive, dann invertierte Gegner,
+  dann invertierte Abschnitte, am Ende die volle Zangen-Mission. Die Inversion trägt das ganze Spiel.
+- **T12 Die Stadt:** Neon Row kann in einem späten Kapitel invertiert laufen (Uhr, Passanten, Autos).
+
+## 7. Offene Fragen
+
+- **T32** Wie viele Story-Missionen mit Zeitebenen, und wo im Fahrplan? Vorschlag: eigene Phase nach
+  Phase 3, Z0–Z2 schon vorher als Technik-Vorlauf.
+- **T33** Soll die Ebene eines toten Spielers sichtbar „stehen bleiben“ (Leiche) oder verschwinden?
+- **T34** Kann der Spieler sehen, welche Fixpunkte noch offen sind (Liste im Journal)?
+- **T35** Darf ein Run mehr als einen Abschnitt mit Zeitebenen haben?

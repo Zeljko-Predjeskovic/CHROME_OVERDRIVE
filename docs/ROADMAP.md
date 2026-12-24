@@ -108,6 +108,21 @@ Phasen nicht: Gates und Phase 5 (Polish, Veröffentlichung) bleiben.
 - [x] Minimal-Hub, Speichern, permanente Progression (Build 21: Versteck mit Missions-Terminal, Fixer und Rekord-Wand, DATA, 12 Upgrades, Speicherformat 2 mit Sicherung; `docs/HUB_SPEC.md` H1–H24; auf der PSP noch nicht getestet)
 - **Gate:** Externe Testspieler spielen den Slice dreimal hintereinander freiwillig.
 
+## Phase „Inversion“ – Zeit als Kernmechanik (langfristig, Entwurf 2026-12-24)
+
+Ziel: Zeitumkehr trägt das ganze Spiel. Eine wahre Zeitlinie, bis zu 4 Ebenen vorwärts und invertiert,
+Wechsel der Figur beim Tod, umkehrende NPCs, Fixpunkte statt Paradox. Alles lokal, kein Server.
+Spezifikation: `docs/TIME_SPEC.md` (Grundmodell vom Nutzer festgelegt, Rest Vorschläge).
+
+- [ ] Z0 Determinismus-Gate für Kampf, Infiltration und Stadt (Technik-Vorlauf, kann früh kommen)
+- [ ] Z1 Rekorder und Wiedergabe, vorwärts und rückwärts
+- [ ] Z2 Testraum: mit der eigenen invertierten Ebene spielen
+- [ ] Z3 4 Ebenen, Wechsel beim Tod
+- [ ] Z4 Fixpunkte und Schleifen
+- [ ] Z5 Umkehrende NPCs
+- [ ] Z6 Erste Story-Mission mit Zeitebenen
+- [ ] Z7 Rückblende in zufälligen Runs
+
 ## Phase 4 – Produktion
 
 Ebenen 2–5, restliche Fraktionen, Bosse (u. a. AEGIS UNIT-03), Hub-Ausbau, Skill-Richtungen, Balancing.
