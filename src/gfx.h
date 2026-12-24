@@ -79,6 +79,8 @@ static inline void gfx_tvtx(TVtx3 *v, float x, float y, float h, uint16_t u, uin
     v->u = u; v->v = tv; v->c = c; v->x = x; v->h = h; v->y = y;
 }
 void gfx_static_tex(int page, const TVtx3 *v, int n);
+/* B23 city: depth test on/off inside the 3D pass (the city draws back to front instead) */
+void gfx_depth_test(int on);
 
 /* ---- 2D pass (screen pixels) */
 void gfx_rect(float x, float y, float w, float h, uint32_t c);

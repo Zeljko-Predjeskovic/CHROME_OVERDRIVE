@@ -9,12 +9,14 @@
 #include "input.h"
 #include "game/bot.h"
 #include "game/run_flow.h"
+#include "game/draw_city.h"
 
 enum { OP_WAIT, OP_PRESS, OP_HOLD, OP_STICK, OP_BOT, OP_SHOT, OP_UNTIL, OP_SET, OP_CHECK, OP_END,
        OP_RUN, OP_ROOM, OP_PLACE, OP_CLEAR,     /* picture test (SHOTS, B19) */
        OP_INFIL, OP_ST_PLACE,
        OP_SPAWN,                                /* B20b: debug spawn of AiKind a in front of the player */
-       OP_HUB };                                /* B21: the hideout with seed a, the player between the stations */                 /* B20: Infiltration with seed a; player near guard 0 (a = 0) or camera 0 (a = 1) */
+       OP_HUB,                                  /* B21: the hideout with seed a, the player between the stations */
+       OP_CITY };                               /* B23: city scene a (0 plaza, 1 alley, 2 docks, 3 behind a building) at minute b */                                /* B21: the hideout with seed a, the player between the stations */                 /* B20: Infiltration with seed a; player near guard 0 (a = 0) or camera 0 (a = 1) */
 /* conditions for OP_UNTIL / OP_CHECK */
 enum { C_LOCKED, C_PLAYER_ACTIVE, C_ENEMY_SIGNAL, C_PARRY_BANNER, C_OD_ACTIVE, C_STAGGER_NEAR,
        C_FINISHERS, C_KILLS, C_WAVE, C_DEAD, C_WAVE1_FRESH, C_PAUSED, C_NOT_PAUSED, C_PARRIES,
@@ -62,6 +64,13 @@ static const Step k_script[] = {
     { OP_RUN, 4242, 0, 0 }, { OP_ROOM, ROOM_EXIT, 0, 0 }, { OP_SET, S_PLAYER_TOUGH, 0, 0 }, { OP_PLACE, 0, 40, 0 },
     { OP_WAIT, 70, 0, 0 }, { OP_SHOT, 0, 0, "s16_boss" },
     { OP_HUB, 4242, 0, 0 }, { OP_WAIT, 40, 0, 0 }, { OP_SHOT, 0, 0, "s12_hub" },
+    /* B23 (CITY_SPEC C33-C37): the open city by day and night, the alley, the docks, see-through.
+     * Each scene is set twice: once to settle (animation, life), once right before the shot. */
+    { OP_CITY, 0, 12 * 60, 0 }, { OP_WAIT, 20, 0, 0 }, { OP_CITY, 0, 12 * 60, 0 }, { OP_WAIT, 2, 0, 0 }, { OP_SHOT, 0, 0, "s20_city_day" },
+    { OP_CITY, 0, 23 * 60, 0 }, { OP_WAIT, 20, 0, 0 }, { OP_CITY, 0, 23 * 60, 0 }, { OP_WAIT, 2, 0, 0 }, { OP_SHOT, 0, 0, "s21_city_night" },
+    { OP_CITY, 1, 22 * 60, 0 }, { OP_WAIT, 20, 0, 0 }, { OP_CITY, 1, 22 * 60, 0 }, { OP_WAIT, 2, 0, 0 }, { OP_SHOT, 0, 0, "s22_city_alley" },
+    { OP_CITY, 2, 18 * 60 + 40, 0 }, { OP_WAIT, 20, 0, 0 }, { OP_CITY, 2, 18 * 60 + 40, 0 }, { OP_WAIT, 2, 0, 0 }, { OP_SHOT, 0, 0, "s23_city_docks" },
+    { OP_CITY, 3, 12 * 60, 0 }, { OP_WAIT, 20, 0, 0 }, { OP_CITY, 3, 12 * 60, 0 }, { OP_WAIT, 2, 0, 0 }, { OP_SHOT, 0, 0, "s24_city_seethrough" },
     { OP_END, 0, 0, 0 },
 };
 #else
@@ -230,6 +239,134 @@ static void st_place(float x, float y, float a, float dist) {
 }
 #endif
 
+
+#ifdef SHOTS
+/* ---- B23 city scenes. CORE's district when it is there, else a small test district built here
+ * (roads with sidewalks, crossings, a plaza, an alley, a park, water, buildings, people, lamps). */
+static CityMap s_testCity;
+
+static void tc_rect(int x0, int y0, int x1, int y1, int g) {
+    for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) s_testCity.g[y][x] = (uint8_t)g;
+}
+static void tc_block(int x, int y, int w, int h, int height, int style, int roof, const char *sign) {
+    CityBlock *b = &s_testCity.block[s_testCity.nblocks++];
+    b->x = (int16_t)x; b->y = (int16_t)y; b->w = (int16_t)w; b->h = (int16_t)h;
+    b->height = (uint16_t)height; b->style = (uint8_t)style; b->roof = (uint8_t)roof; b->sign = sign;
+}
+static void tc_ent(int kind, const char *id, float tx, float ty, const char *sprite, int target, int a) {
+    CityEnt *e = &s_testCity.ent[s_testCity.nents++];
+    memset(e, 0, sizeof(*e));
+    e->kind = (uint8_t)kind; e->id = id; e->sprite = sprite; e->target = (uint8_t)target; e->a = (int16_t)a;
+    e->x = (int16_t)(tx * CITY_TILE); e->y = (int16_t)(ty * CITY_TILE); e->hour_to = 24;
+}
+static const CityMap *test_city(void) {
+    if (s_testCity.name) return &s_testCity;
+    s_testCity.name = "render test district";
+    tc_rect(50, 50, 112, 112, CG_SIDEWALK);
+    tc_rect(50, 78, 112, 79, CG_ROAD);            /* a road along x, one along y, crossing */
+    tc_rect(78, 50, 79, 112, CG_ROAD);
+    tc_rect(76, 78, 76, 79, CG_CROSSWALK); tc_rect(81, 78, 81, 79, CG_CROSSWALK);
+    tc_rect(78, 76, 79, 76, CG_CROSSWALK); tc_rect(78, 81, 79, 81, CG_CROSSWALK);
+    tc_rect(83, 83, 96, 95, CG_PLAZA);
+    tc_rect(60, 58, 63, 75, CG_ALLEY);
+    tc_rect(64, 84, 74, 94, CG_PARK);
+    tc_rect(50, 104, 112, 112, CG_WATER);
+    tc_rect(50, 101, 77, 102, CG_SIDEWALK);
+    tc_block(82, 62, 6, 8, 120, 0, 0, "neon_sign_c");
+    tc_block(90, 64, 8, 6, 72, 1, 1, "neon_sign_e");
+    tc_block(100, 60, 6, 10, 200, 2, 2, NULL);
+    tc_block(83, 97, 7, 3, 40, 3, 3, NULL);
+    tc_block(98, 84, 6, 8, 96, 4, 0, "neon_sign_c");
+    tc_block(64, 62, 8, 7, 150, 5, 1, NULL);
+    tc_block(54, 60, 5, 12, 88, 6, 2, "neon_sign_e");
+    tc_block(66, 96, 9, 4, 30, 7, 3, NULL);
+    tc_block(54, 84, 8, 6, 64, 2, 0, NULL);
+    tc_block(100, 96, 8, 4, 48, 0, 1, NULL);
+    tc_ent(CE_SPAWN, "spawn", 85, 82, NULL, 0, 0);
+    tc_ent(CE_ENTRANCE, "hideout_door", 85, 70.5f, NULL, CT_HIDEOUT, 0);
+    tc_ent(CE_JOBBOARD, "board_plaza", 88, 86, NULL, 0, 0);
+    tc_ent(CE_NPC, "vex", 91, 88, "npc_fixer_s", 0, 0);
+    tc_ent(CE_VENDOR, "mara", 94, 92, "npc_cyberdoc_s", CT_VENDOR, 0);
+    tc_ent(CE_NPC, "rook", 61.5f, 64, "npc_rook_s", 0, 0);
+    tc_ent(CE_ENTRANCE, "alley_gate", 61.5f, 58.5f, NULL, CT_RUN, 1);
+    tc_ent(CE_ENTRANCE, "warehouse_dock", 70, 102, NULL, CT_INFIL, 0);
+    tc_ent(CE_TERMINAL, "term_plaza", 95, 85, NULL, 0, 0);
+    tc_ent(CE_CAMERA, "cam_plaza", 96, 83, NULL, 0, 0);
+    tc_ent(CE_DOOR, "roof_door", 104, 70.5f, NULL, CT_WARP, 2);
+    tc_ent(CE_SHARD, "shard_01", 86, 93, NULL, 0, 0);
+    tc_ent(CE_SHARD, "shard_02", 62, 70, NULL, 0, 1);
+    for (int k = 0; k < 9; k++) {                 /* street lamps along both sidewalks */
+        tc_ent(CE_PROP, "lamp", 54.5f + (float)k * 7, 77.5f, "prop_streetlamp", 0, 0);
+        tc_ent(CE_PROP, "lamp", 57.5f + (float)k * 7, 80.5f, "prop_streetlamp", 0, 0);
+    }
+    tc_ent(CE_PROP, "crate", 61, 72, "prop_crate_a", 0, 0);
+    tc_ent(CE_PROP, "crate", 62.5f, 73, "prop_crate_a", 0, 0);
+    tc_ent(CE_PROP, "crane", 90, 102.5f, "prop_crate_a", 0, 0);
+    return &s_testCity;
+}
+
+static int ent_by_id(const CityMap *m, const char *id) {
+    for (int i = 0; i < m->nents; i++) if (m->ent[i].id && strcmp(m->ent[i].id, id) == 0) return i;
+    return -1;
+}
+
+static void city_scene(int which, int minute) {
+    const CityMap *real = city_map(0), *m = real ? real : test_city();
+    static int said;
+    if (!said) { logf_("%d city %s %d %d\n", real ? "district from CORE" : "no district from CORE: render test district", 0, 0); said = 1; }
+    if (g_g->mode != GAME_MODE_CITY) city_enter(g_g);
+    g_g->mode = GAME_MODE_CITY;
+    if (!g_g->city.map) g_g->city.map = m;
+    m = g_g->city.map;
+    /* without CORE's district there is no city_update either: game_update would run the arena's
+     * fight on this frame (and clamp the player into the arena), so the scene is held paused */
+    g_g->paused = real ? 0 : 1;
+    g_g->dbg.open = 0;
+    g_g->city.screen = CITY_SCR_NONE;
+    g_g->city.dlg.active = 0;
+    g_g->city.jobboard = 0;
+    g_g->run.meta.city.minute = (uint16_t)minute;
+    g_g->run.meta.city.frac = 0;
+    float px = 0, py = 0;
+    int e = -1;
+    if (which == 0) { e = ent_by_id(m, "board_plaza"); if (e < 0) e = ent_by_id(m, "vex"); }
+    if (which == 1) { e = ent_by_id(m, "rook"); if (e < 0) e = ent_by_id(m, "alley_gate"); }
+    if (which == 2) e = ent_by_id(m, "warehouse_dock");
+    if (e >= 0) { px = m->ent[e].x + 22; py = m->ent[e].y + 30; }
+    else city_spawn_point(m, &px, &py);
+    if (which == 3) {   /* behind (on the -y side of) a tall building, near the middle of its face */
+        int best = -1;
+        for (int i = 0; i < m->nblocks; i++) {
+            const CityBlock *b = &m->block[i];
+            if (b->height < 64 || b->w < 3) continue;
+            float x = ((float)b->x + (float)b->w / 2) * CITY_TILE, y = (float)b->y * CITY_TILE - 12;
+            if (real && city_blocked(m, x, y, 6)) continue;
+            if (best < 0 || b->height > m->block[best].height) best = i;
+        }
+        if (best >= 0) { px = ((float)m->block[best].x + (float)m->block[best].w / 2) * CITY_TILE; py = (float)m->block[best].y * CITY_TILE - 12; }
+        logf_("%d city %s %d %d\n", "behind block", best, 0);
+    }
+    Actor *p = &g_g->cb.a[g_g->player];
+    p->x = px; p->y = py;
+    p->face_x = 0.7071f; p->face_y = 0.7071f;
+    p->mx = p->my = 0;
+    if (p->hp < p->hp_max) p->hp = p->hp_max;
+    for (int i = 0; i < g_g->cb.n; i++)
+        if (i != g_g->player && g_g->cb.a[i].alive) g_g->cb.a[i].hp = 0, g_g->cb.a[i].alive = 0;
+    g_g->cam_x = px; g_g->cam_y = py;
+    /* people and cars around the player, shown only while LIFE draws none */
+    LifeSprite l[6] = {
+        { "civ_a", px + 40, py + 12, 0, 0.0f, 1, 0 },
+        { "civ_b", px - 34, py + 26, 0, 0.0f, 0, 0 },
+        { "civ_c", px + 10, py - 44, 0, -1.5708f, 1, 0 },
+        { "civ_d", px - 60, py - 10, 0, 3.1416f, 1, 0 },
+        { "car_a", px + 70, py - 70, 0, 0.0f, 1, 1 },
+        { "car_b", px - 90, py + 60, 0, 1.5708f, 1, 1 },
+    };
+    draw_city_test_life(l, 6);
+}
+#endif
+
 static Bot g_botState;
 static unsigned bot(int *lx, int *ly) { return bot_play(&g_botState, g_g, lx, ly); }
 
@@ -333,6 +470,11 @@ int autotest_input(unsigned *held, unsigned *pressed, int *lx, int *ly) {
         g_pc++;
         break;
     }
+#ifdef SHOTS
+    case OP_CITY: city_scene(s->a, s->b); g_pc++; break;
+#else
+    case OP_CITY: g_pc++; break;
+#endif
     case OP_SPAWN:
         game_debug_spawn(g_g, (AiKind)s->a);
         g_pc++;
@@ -366,5 +508,13 @@ void autotest_after_draw(void) {
         last = g_pc;
         write_bmp(k_script[g_pc - 1].name);
         logf_("%d shot %s %d %d\n", k_script[g_pc - 1].name, 0, 0);
+        if (g_g->mode == GAME_MODE_CITY) {   /* B23 (C37): the city's budget in this picture */
+            DrawCityStats cs;
+            char t[96];
+            draw_city_stats(&cs);
+            snprintf(t, sizeof(t), "tiles %d boxes %d sprites %d binds(prev) %d pagechanges %d items", cs.tiles, cs.boxes, cs.sprites,
+                     cs.binds, cs.page_changes);
+            logf_("%d city %s %d %d\n", t, cs.items, 0);
+        }
     }
 }

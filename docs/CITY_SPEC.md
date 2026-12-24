@@ -268,3 +268,46 @@ Shared headers (contract; append-only for anyone but their owner):
 | `src/city/life.h` | LIFE | |
 | `src/game/city_flow.h` | CORE | |
 | `src/city/city_stubs.c` | — | weak stand-ins, so every part builds alone; each owner replaces their part with strong definitions |
+
+## 8.2 Proposals (RENDER)
+
+These wait for approval; the code already does what each one says, so a "no" is a small change.
+
+- **C50 Draw order.** The city's 3D pass draws with the depth test off, back to front. Buildings and
+  sprites are sorted together by footprint (`cv_order`, `src/game/city_view.c`). One item comes after
+  another when it stands beyond one of the other's near faces (+x or +y, the camera side); when both
+  or neither do, the nearer centre wins. Only pairs that overlap on screen are ordered. Among the items
+  that are free to go next, those on the page already bound go first, so texture binds stay low.
+  Cycles are broken at the back-most item.
+- **C51 Texel scale.** One ground texture (32 × 32) per tile (16 E). Facades and roofs use 64 texels
+  per 44 E, both ways (A10: about 1 texel per pixel, like the sprites), so one floor (32 px) is 22 E.
+  Facade rows start at the ground. Quads cover at most two texture repeats, because u16 UVs reach 2.0.
+- **C52 Lane-line texture convention.** `tex_city_road_line` has its line along the top edge (v = 0).
+  A road tile gets it on the side where a sidewalk borders it and both neighbours along that edge are
+  road, crosswalk or off the map, rotated in quarter turns (0 = −y, 1 = +x, 2 = +y, 3 = −x).
+  `tex_city_crosswalk` is drawn unrotated when the road runs along y and turned a quarter when it runs
+  along x.
+- **C53 Tint curve.** Vertex-colour multipliers: 00:00–04:30 night (96, 110, 190); 06:00 dawn
+  (220, 165, 150); 07:30–16:30 day (255, 250, 240); 18:30 dusk (255, 165, 105); 20:00
+  (120, 116, 196); back to night at 24:00. The tint is linear between these keys, at most 2 steps
+  per game minute. Lit night facades take half the tint (their windows stay bright), neon at night is
+  untinted, and the player gets 35 % less tint so they stay readable.
+- **C54 Sign placement.** The neon sign hangs on the longer of the two camera-facing facades, centred,
+  at half the building's height (10–60 E). By day the renderer draws `<sign>_off` if it exists, else
+  the sign with the day tint. At night an animated sign cycles its frames every 12 frames.
+- **C55 Lamps.** A prop whose sprite name contains `lamp` glows at night with `prop_lamp_glow`
+  (additive, same anchor as the lamp). Without that sprite it gets a warm additive light pool.
+- **C56 Minimap.** The minimap is a 256 × 256 T8 page, one texel per tile, ground colours plus a
+  colour per building style. It is built once, the first time a district is drawn, and never
+  rewritten (the page may be in VRAM). The HUD shows 64 × 64 tiles around the player, north up (2D
+  sprites cannot rotate), plus the player and a blinking job target.
+- **C57 Budget reality.** The C37 limit of "3 texture pages" cannot hold. With 8 ground textures,
+  the facade sets, the roofs and the sprite atlases, a frame binds 5–9 pages (picture test: 5–9 binds,
+  1–6 page changes along the order). The proposal is to read C37 as "binds ≤ 16" and keep the GE cost
+  in check (about 6.5 µs per bind, so ~0.1 ms). This needs a hardware run to confirm.
+- **C58 Life fallback directions.** When a life sprite lacks the needed direction, the renderer tries
+  anim.c's fallback order. A standing pedestrian without `_idle_s` shows frame 0 of `_walk_s`. A parked
+  car (not moving) keeps its last direction and shows frame 0.
+- **C59 Engine hooks used by RENDER (append-only).** `gfx_depth_test(on)` in `gfx.c`;
+  `draw_sprites_pak()` and `draw_sprites_gu_page()` in `draw_sprites.c`; one log line `city: …` in the
+  600-frame block of `main.c`; `draw_frame` hands `GAME_MODE_CITY` to `draw_city`.
