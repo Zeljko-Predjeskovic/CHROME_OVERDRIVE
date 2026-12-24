@@ -1,6 +1,6 @@
 # CHROME//OVERDRIVE – Zeit-Spezifikation „Inversion“
 
-**Version 0.1** · 2026-12-24 · Status: **Entwurf**. Das Grundmodell (T7–T11, T13, T14) hat der Nutzer
+**Version 0.2** · 2026-12-24 · Status: **Entwurf**, Z0 gebaut. Das Grundmodell (T7–T11, T13, T14) hat der Nutzer
 am 2026-12-24 im Gespräch festgelegt. Alle anderen Punkte sind Vorschläge und warten auf Freigabe.
 
 Diese Spezifikation beschreibt die Zeitumkehr als Kernmechanik für das ganze Spiel, auf lange Sicht.
@@ -13,6 +13,7 @@ CHROME//OVERDRIVE (Neon Row, Machine Division, HALCYON, Chrome Jackals).
 | Version | Datum | Änderung |
 |---|---|---|
 | 0.1 | 2026-12-24 | Erste Fassung: Grundmodell vom Nutzer (T7–T11, T13, T14), technischer Plan, Vorschläge T1–T6, T12, T15–T35 |
+| 0.2 | 2026-12-24 | Z0 gebaut (Auftrag Nutzer „Z0 starten“): Determinismus-Gate T28, Abschnitt 4.2 ergänzt |
 
 ## 1. Das Grundmodell (vom Nutzer festgelegt)
 
@@ -115,6 +116,14 @@ CHROME//OVERDRIVE (Neon Row, Machine Division, HALCYON, Chrome Jackals).
   ROADMAP „Kampflogik in festen Schritten“). Für T13 B (Rückblende neu rechnen) und T24 muss das
   **lückenlos** gelten: kein Zufall aus der Uhr, keine Abhängigkeit vom Frame-Takt, keine
   Reihenfolge aus Speicheradressen.
+- **Stand Z0 (gebaut, Build 24):** `src/time/determinism.c`, Tests in `tests/test_determinism.c`.
+  Run (Nahkampf- und Schusswaffen-Bot), Infiltration und Stadt (ein „Wanderer“ mit zufälligem Stick und
+  Tasten, ohne START und △) laufen je 10 Minuten. Der Vergleich nimmt das ganze `Game` (30 KB) jede
+  Sekunde und ist auf Anhieb Bit für Bit gleich. Ein Fehler nennt Frame, Byte und Feld. Eingaben kosten
+  4 Byte pro Frame (`DetInput`), die Grundlage für den Rekorder in Z1.
+- **T36 (Vorschlag):** Das Gate prüft nur auf dem Mac. Ob die PSP mit demselben Seed und denselben
+  Eingaben genau dasselbe rechnet (anderer Compiler, andere Gleitkomma-Einheit), braucht in Z1 einen
+  eigenen Test: Hashes vom PSP-Lauf ins Log schreiben und auf dem Mac nachrechnen.
 - **T28 Determinismus-Gate:** Ein Test spielt einen Abschnitt mit Bot-Eingaben, zeichnet auf, setzt
   zurück, spielt die Aufzeichnung neu ein und vergleicht den Zustand Bit für Bit, alle 60 Frames. Er
   läuft für Kampf, Infiltration und Stadt. Ohne grünes Gate wird nichts aus Abschnitt 5 gebaut.

@@ -114,7 +114,7 @@ Ziel: Zeitumkehr trägt das ganze Spiel. Eine wahre Zeitlinie, bis zu 4 Ebenen v
 Wechsel der Figur beim Tod, umkehrende NPCs, Fixpunkte statt Paradox. Alles lokal, kein Server.
 Spezifikation: `docs/TIME_SPEC.md` (Grundmodell vom Nutzer festgelegt, Rest Vorschläge).
 
-- [ ] Z0 Determinismus-Gate für Kampf, Infiltration und Stadt (Technik-Vorlauf, kann früh kommen)
+- [x] Z0 Determinismus-Gate für Kampf, Infiltration und Stadt (Build 24, `tests/test_determinism.c`: 10 Minuten je Modus Bit für Bit gleich)
 - [ ] Z1 Rekorder und Wiedergabe, vorwärts und rückwärts
 - [ ] Z2 Testraum: mit der eigenen invertierten Ebene spielen
 - [ ] Z3 4 Ebenen, Wechsel beim Tod
