@@ -5,7 +5,7 @@ import importlib, os
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DATA = os.path.join(ROOT, "data")
 GEN = os.path.join(ROOT, "src", "gen")
-KINDS = ("rooms", "infil", "enemies", "dialogue", "jobs", "flags")
+KINDS = ("rooms", "infil", "enemies", "dialogue", "jobs", "flags", "city")
 
 def issue(level, msg, at=None):
     return {"level": level, "msg": msg, "at": list(at) if at is not None else None}

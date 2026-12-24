@@ -47,6 +47,7 @@ typedef struct {
     uint8_t faction;                /* Faction (world.h), npc only */
     uint8_t hack;                   /* prop: 1 = hackable billboard (C30) */
     const char *flag;               /* "x" present when set, "!x" when not set, NULL = always */
+    int8_t lore;                    /* terminal: lore index shown by its hack (C30), -1 = none; JSON `lore` */
 } CityEnt;
 
 typedef enum { CL_WALK, CL_DRIVE } CityLaneKind;
@@ -55,9 +56,17 @@ typedef struct {
     int16_t x[CITY_LANE_PTS], y[CITY_LANE_PTS];   /* E */
 } CityLane;
 
+/* the generated ground rows are string literals of exactly CITY_TW escapes (no NUL): GCC 15 wants
+ * the array marked as not a string */
+#if defined(__GNUC__) && !defined(__clang__)
+#define CITY_NONSTRING __attribute__((nonstring))
+#else
+#define CITY_NONSTRING
+#endif
+
 typedef struct {
     const char *name;
-    uint8_t g[CITY_TH][CITY_TW];    /* CityGround */
+    uint8_t g[CITY_TH][CITY_TW] CITY_NONSTRING;   /* CityGround */
     int nblocks, nents, nlanes;
     CityBlock block[CITY_BLOCKS_MAX];
     CityEnt ent[CITY_ENTS_MAX];
@@ -75,7 +84,17 @@ int  city_blocked(const CityMap *m, float x, float y, float r);   /* ground or b
 int  city_block_at(const CityMap *m, float x, float y);  /* building index, -1 */
 void city_move(const CityMap *m, float *x, float *y, float dx, float dy, float r);   /* slides along walls */
 int  city_ent_find(const CityMap *m, const char *id);    /* -1 */
+/* hours (C8, wrapping midnight) and the flag: flag(ctx, name) gets the name without the '!'
+ * (NULL flag = every flag unset) */
 int  city_ent_present(const CityEnt *e, int hour, int (*flag)(void *ctx, const char *name), void *ctx);
 void city_spawn_point(const CityMap *m, float *x, float *y);
+/* B23 CORE additions */
+#define CITY_BODY_R      6.0f       /* E: the player's body against ground and buildings */
+#define CITY_CHECK_GRID  8          /* C11: reachability grid (E) and body radius of the check */
+#define CITY_CHECK_BODY  10.0f
+int  city_door_index(const CityMap *m, int ent);         /* order of a CE_DOOR among the doors (world doors bit), -1 */
+/* a free spot (body r) in front of entity ent, along its dir, at most `dist` E out; the entity's
+ * own spot when nothing in front is free */
+void city_front_of(const CityMap *m, int ent, float dist, float r, float *x, float *y);
 
 #endif

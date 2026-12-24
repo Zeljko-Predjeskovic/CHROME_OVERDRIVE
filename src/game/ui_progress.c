@@ -439,6 +439,11 @@ static void vendor_screen(const Game *g) {
     if (f->msg) gfx_text_c(lx + lw / 2, ly + HUD_SHOP_LIST_H - 12, f->msg, C_YELLOW, 1);
 }
 
+void ui_progress_screens(const Game *g) {
+    if (g->pf.screen == PF_SHOP) shop_screen(g);
+    if (g->pf.screen == PF_VENDOR) vendor_screen(g);
+}
+
 void ui_progress_hud(const Game *g) {
     if (g->mode != GAME_MODE_RUN) return;
     floats(g);

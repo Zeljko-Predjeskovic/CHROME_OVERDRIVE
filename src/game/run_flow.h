@@ -35,11 +35,14 @@ typedef struct {
     MetaState meta;                /* survives runs; main.c loads and saves it */
     int meta_dirty;                /* set when meta changed; main.c saves and clears it */
     uint32_t new_unlocks;          /* unlocks earned by the run that just ended (screens) */
+    int tier_bonus;                /* B23 (CITY_SPEC C3): a city job's tier raises every room's tier (HP) */
 } RunState;
 
 struct Game;
 /* switches to run mode and starts a run with this seed in the start room */
 void run_start(struct Game *g, uint32_t seed);
+/* B23: a run for a city job of this tier (1 = normal; tier t adds t - 1 to every room's tier) */
+void run_start_tier(struct Game *g, uint32_t seed, int tier);
 /* called by game.c: sets up room 0 of a fresh run (player already reset) */
 void run_begin(struct Game *g);
 /* called by game.c every frame in run mode; returns 1 while the fight is frozen (fade, screens) */

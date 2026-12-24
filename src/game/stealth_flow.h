@@ -52,11 +52,17 @@ typedef struct {
     StNoise noise;                 /* noise made last frame, heard by this frame's st_step */
     ActionId prev_act;             /* the player's action last frame (dash start) */
     float ox[CB_MAX_ACTORS], oy[CB_MAX_ACTORS];   /* positions before combat_step */
+    int start_level;               /* B23 (CITY_SPEC C3): a city job starts on this floor (0 = all three) */
 } SfState;
 
 struct Game;
 /* S1: start an infiltration with this seed (mode GAME_MODE_STEALTH, floor 1) */
 void sf_start(struct Game *g, uint32_t seed);
+/* B23: an infiltration for a city job: starts on floor `level` (0..2) and its first floor has
+ * `mission` (0 codes, 1 rescue, 2 data; -1 = what the seed gives): the seed is stepped with
+ * run_next_seed until st_mission_of agrees (at most 64 steps) */
+void sf_start_job(struct Game *g, uint32_t seed, int level, int mission);
+uint32_t sf_floor_seed(uint32_t seed, int level);
 /* called by game.c's new_run in stealth mode: player already reset, sets up floor 1 */
 void sf_begin(struct Game *g);
 int  sf_frozen(const struct Game *g);          /* screens and the map stop the fight */

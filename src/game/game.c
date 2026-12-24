@@ -126,6 +126,7 @@ static void new_run(Game *g) {
     if (g->mode == GAME_MODE_STEALTH) sf_begin(g);   /* B20: floor 1 of an infiltration */
     else if (g->mode == GAME_MODE_RUN) run_begin(g);   /* B14: the start room of a run */
     else if (g->mode == GAME_MODE_HUB) hub_begin(g);   /* B21: the hideout */
+    else if (g->mode == GAME_MODE_CITY) city_begin(g); /* B23: the open city */
     else start_wave(g, 1);
 }
 
@@ -337,6 +338,7 @@ static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly);
 void game_update(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
     g->nsfx = 0;   /* one list per update: a paused or frozen game asks for nothing */
     if (g->mode == GAME_MODE_HUB) { hub_update(g, held, pressed, lx, ly); return; }   /* B21: no pause, no debug menu */
+    if (g->mode == GAME_MODE_CITY) { city_update(g, held, pressed, lx, ly); return; } /* B23: its own pause (C4) */
     if (g->mode == GAME_MODE_STEALTH && !g->paused && (pressed & PAD_SELECT)) {   /* B20, S20: the map, not the debug menu */
         sf_toggle_map(g);
         return;

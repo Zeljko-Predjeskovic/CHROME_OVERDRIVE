@@ -257,8 +257,8 @@ int main(int argc, char **argv) {
         }
 #ifndef AUTOTEST
         uint32_t seed = sceKernelGetSystemTimeLow() | 1u;
-        hub_enter(&g_game, seed);   /* B21 (H1): the hideout; its terminal starts RUN or INFILTRATION */
-        LOG_I("title: to the hideout, seed %08x", (unsigned)seed);
+        city_from_title(&g_game, seed);   /* B23 (CITY_SPEC C1): the city, outside the hideout door */
+        LOG_I("title: to the city, seed %08x", (unsigned)seed);
 #endif
         prev = 0xFFFF;             /* the press that started is not the first press of the game */
     }

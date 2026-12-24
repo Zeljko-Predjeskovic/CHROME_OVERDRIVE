@@ -170,7 +170,7 @@ static int add_camera(Game *g, int k) {
     return id;
 }
 
-static uint32_t floor_seed(uint32_t seed, int level) {
+uint32_t sf_floor_seed(uint32_t seed, int level) {
     uint32_t x = seed + (uint32_t)level * 0x9E3779B9u;
     x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15;
     return x;
@@ -193,7 +193,7 @@ static void floor_start(Game *g, int level) {
     for (int i = 0; i < CB_MAX_PROJ; i++) c->p[i].alive = 0;
     ai_init(&g->ai, g->player);
     g->ai.bound = 0;               /* the maze, not an arena square */
-    st_start(s, floor_seed(f->seed, level), level);
+    st_start(s, sf_floor_seed(f->seed, level), level);
     Actor *p = &c->a[g->player];
     p->x = s->map.start_x; p->y = s->map.start_y;
     p->face_x = 0; p->face_y = -1;
@@ -216,21 +216,30 @@ static void floor_start(Game *g, int level) {
     say(g, k_floor[level < ST_LEVELS ? level : ST_LEVELS - 1]);
 }
 
-void sf_start(Game *g, uint32_t seed) {
+void sf_start(Game *g, uint32_t seed) { sf_start_job(g, seed, 0, -1); }
+
+void sf_start_job(Game *g, uint32_t seed, int level, int mission) {
+    if (level < 0) level = 0;
+    if (level >= ST_LEVELS) level = ST_LEVELS - 1;
+    for (int k = 0; mission >= 0 && k < 64 && (int)st_mission_of(sf_floor_seed(seed, level), level) != mission; k++)
+        seed = run_next_seed(seed);
     g->mode = GAME_MODE_STEALTH;
     g->sf.seed = seed;
+    g->sf.start_level = level;
     game_new_run(g);
 }
 
 void sf_begin(Game *g) {
     SfState *f = &g->sf;
     uint32_t seed = f->seed, gen = f->floor_gen;
+    int first = f->start_level;
     memset(f, 0, sizeof(*f));
     f->seed = seed;
     f->floor_gen = gen;            /* keeps counting: a new mission is a new maze to draw */
+    f->start_level = first;
     for (int k = 0; k < ST_LEVELS; k++) f->rating[k] = -1;
     g->to_title = 0;
-    floor_start(g, 0);
+    floor_start(g, first);
     hub_apply_run_start(g, 1);     /* B21 (H13): the hideout's permanent upgrades */
 }
 

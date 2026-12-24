@@ -96,6 +96,7 @@ Run bzw. der nächsten Infiltration (H13).
 | H22 | Was zeigt das Versteck danach? | Eine Zusammenfassung: Ergebnis, Kills, Tiefe bzw. Etagen und Wertung, "+N DATA", DATA-Stand, neue Freischaltung. X schließt sie frühestens nach 30 Frames. |
 | H23 | Kann man eine Mission abbrechen? | Ja, im Pause-Bild: Dreieck zeigt "AGAIN: ABANDON - COUNTS AS A LOSS", ein zweites Dreieck geht ins Versteck. Zählt als verlorener Run bzw. verlorene Infiltration (DATA wie bei Tod). Start zum Weiterspielen setzt die Frage zurück. War das Ende schon gezählt (Tod-Bild, Bericht), wird nicht doppelt gezählt. Im Wellen-Modus (Debug, Autotest) gibt es das nicht. |
 | H24 | Welche neuen Grafiken? | Code-gezeichnet in `tools/art/prop_hub.py`: `prop_hub_couch` (64 × 32, 1 Frame) und `prop_hub_records` (32 × 64, 2 Frames Bildschirm-Flackern), 16 Farben, Anker unten Mitte, Einträge in `tools/sprite_pack/spec.py`. Alles andere ist vorhandene Grafik. |
+| H25 | (B23, CITY_SPEC C2) Wie kommt man in die Stadt? | Station **STREET** an der vorderen Wand (60, 70), Block 28 × 10 E. Oben davor: hinaus auf die Straße vor `hideout_door` (`city_enter_at`). Die Zusammenfassung gilt danach als gelesen. Missionen vom Terminal enden weiter im Versteck. |
 
 ## 7. Offene Punkte
 

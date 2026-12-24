@@ -21,6 +21,7 @@
 #include "game/draw_city.h"
 #include "game/draw_sprites.h"
 #include "game/draw_talk.h"
+#include "game/ui_progress.h"
 
 int draw_sprites_tex_page(const char *name, int *w, int *h);   /* draw_sprites.c (B20) */
 
@@ -664,6 +665,52 @@ static void hud(const Game *g, const CityMap *m, const CvCam *cam, int lights) {
     }
 }
 
+/* C4 pause, left half (draw_talk draws the journal on the right): tabs, then MAP or CONTROLS */
+#define PZ_X 8
+#define PZ_W 228
+#define PZ_CELL 4                    /* tiles per map cell */
+static void pause_panel(const Game *g, const CityMap *m) {
+    static const char *const k_tab[CITY_PAUSE_TABS] = { "MAP", "JOURNAL", "CONTROLS" };
+    const CityState *c = &g->city;
+    gfx_rect(PZ_X, 16, PZ_W, 240, C_PANEL);
+    gfx_frame(PZ_X, 16, PZ_W, 240, 1, C_PINK);
+    gfx_text(PZ_X + 8, 22, "PAUSED", C_PINK, 2);
+    float tx = PZ_X + 8;
+    for (int t = 0; t < CITY_PAUSE_TABS; t++) {
+        gfx_text(tx, 42, k_tab[t], t == c->pause_tab ? C_WHITE : C_DIM, 1);
+        if (t == c->pause_tab) gfx_rect(tx, 51, (float)gfx_text_w(k_tab[t], 1), 1, C_CYAN);
+        tx += (float)gfx_text_w(k_tab[t], 1) + 14;
+    }
+    gfx_text(PZ_X + PZ_W - 8 - gfx_text_w("L/R", 1), 42, "L/R", C_DIM, 1);
+    if (c->pause_tab == CITY_PAUSE_MAP && m) {
+        float s = 200.0f / (CITY_TW / PZ_CELL), x0 = PZ_X + 14, y0 = 56;
+        for (int cy = 0; cy < CITY_TH / PZ_CELL; cy++)
+            for (int cx = 0; cx < CITY_TW / PZ_CELL; cx++) {
+                int gr = m->g[cy * PZ_CELL + PZ_CELL / 2][cx * PZ_CELL + PZ_CELL / 2];
+                uint32_t col = gr == CG_WATER ? RGBA(20, 50, 110, 255) : gr == CG_PARK ? RGBA(20, 70, 40, 255)
+                             : gr == CG_ROAD || gr == CG_CROSSWALK ? RGBA(50, 50, 70, 255)
+                             : gr == CG_VOID ? 0 : RGBA(30, 30, 46, 255);
+                if (col) gfx_rect(x0 + cx * s, y0 + cy * s, s, s, col);
+            }
+        for (int i = 0; i < m->nblocks; i++) {
+            const CityBlock *b = &m->block[i];
+            gfx_rect(x0 + b->x * s / PZ_CELL, y0 + b->y * s / PZ_CELL, b->w * s / PZ_CELL, b->h * s / PZ_CELL, RGBA(90, 70, 130, 255));
+        }
+        int tg = jobs_active_target(g);
+        if (tg >= 0 && tg < m->nents)
+            gfx_rect(x0 + m->ent[tg].x / (CITY_TILE * PZ_CELL) * s - 2, y0 + m->ent[tg].y / (CITY_TILE * PZ_CELL) * s - 2, 5, 5, C_YELLOW);
+        const Actor *p = &g->cb.a[g->player];
+        gfx_rect(x0 + p->x / (CITY_TILE * PZ_CELL) * s - 2, y0 + p->y / (CITY_TILE * PZ_CELL) * s - 2, 5, 5, C_CYAN);
+    } else if (c->pause_tab == CITY_PAUSE_CONTROLS) {
+        static const char *const k_ctl[] = { "STICK    WALK", "X        USE / TALK / ENTER", "UP TAP   USE", "UP HOLD  HACK",
+                                             "START    PAUSE", "L / R    PAUSE TABS", "O        BACK", "TRI TRI  TO THE TITLE" };
+        for (int i = 0; i < (int)(sizeof(k_ctl) / sizeof(k_ctl[0])); i++) gfx_text(PZ_X + 12, 62 + i * 14, k_ctl[i], C_WHITE, 1);
+    } else if (c->pause_tab == CITY_PAUSE_JOURNAL) {
+        gfx_text(PZ_X + 12, 62, "X X  DROP THE ACTIVE JOB", C_DIM, 1);
+    }
+    gfx_text(PZ_X + 8, 242, c->title_armed ? "TRIANGLE AGAIN: TO THE TITLE" : "START / O  BACK", c->title_armed ? C_PINK : C_DIM, 1);
+}
+
 static void summary(const Game *g) {
     const HubSummary *s = &g->hub.sum;
     char t[64];
@@ -747,6 +794,8 @@ void draw_city(const Game *g, const DrawStats *st) {
 
     hud(g, m, &cam, lights);
     if (g->city.screen == CITY_SCR_SUMMARY) summary(g);
+    if (g->city.screen == CITY_SCR_PAUSE) pause_panel(g, m);
+    if (g->pf.screen != PF_NONE) ui_progress_screens(g);   /* the city's vendors (C67) */
     if (!m) gfx_text_c(SCR_W / 2, 120, "NO DISTRICT", C_RED, 2);
 #ifndef RELEASE
     char s[80];
