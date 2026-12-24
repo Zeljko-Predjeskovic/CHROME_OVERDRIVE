@@ -233,6 +233,32 @@ TEST(music_tracks_are_distinct_and_moods_order_the_tempo) {
     EXPECT_EQ(g_music[MUS_ALARM].root % 12, g_music[MUS_INFIL].root % 12);
 }
 
+static int notes_in(const char *p) { int n = 0; for (; *p; p++) n += *p != '.' && *p != '-'; return n; }
+
+/* M13 (B23): the city by day is a laid-back neon groove, by night a slower, darker pad with a
+ * sparse arp, on the same tonic so the clock's crossfade sounds like the same street */
+TEST(music_city_day_grooves_and_night_is_slower_and_darker) {
+    const MusicDef *d = &g_music[MUS_CITY_DAY], *n = &g_music[MUS_CITY_NIGHT];
+    EXPECT(d->scale && n->scale && d->arp && n->arp && n->snare);
+    if (!d->scale || !n->scale || !d->arp || !n->arp || !n->snare) return;
+    EXPECT(d->name && !strcmp(d->name, "city_day"));
+    EXPECT(n->name && !strcmp(n->name, "city_night"));
+    EXPECT(d->bpm >= 96 && d->bpm <= 110);                  /* laid back: under the run */
+    EXPECT(d->bpm < g_music[MUS_RUN].bpm);
+    EXPECT(d->swing_pct > 0);                               /* a groove */
+    EXPECT(n->bpm < d->bpm && n->bpm <= 84);                /* night: slower */
+    EXPECT_EQ(d->root % 12, n->root % 12);                  /* same tonic */
+    EXPECT(n->root <= d->root);                             /* lower or equal: darker */
+    EXPECT(n->scale[2] == 3 && n->scale[5] == 8);           /* minor third and sixth: aeolian or phrygian */
+    EXPECT(n->lvl_pad > d->lvl_pad);                        /* the pad carries the night */
+    EXPECT(n->pad_cut < d->pad_cut);                        /* darker pad */
+    EXPECT(n->delay_mix >= d->delay_mix);
+    int an = notes_in(n->arp) * 16 / (int)strlen(n->arp), ad = notes_in(d->arp) * 16 / (int)strlen(d->arp);
+    EXPECT(an <= 3);                                        /* sparse: a few notes per bar */
+    EXPECT(an < ad);
+    EXPECT(notes_in(n->snare) <= 2);                        /* no backbeat at night */
+}
+
 TEST(music_is_deterministic) {
     static Music a, b;
     static float fa[8192], fb[8192];

@@ -1,4 +1,4 @@
-/* The eight songs (B21, docs/AUDIO_SPEC.md M10) as pattern data for music_engine.c.
+/* The ten songs (B21; B23 adds the two city songs, docs/AUDIO_SPEC.md M10) as pattern data for music_engine.c.
  * Pattern chars: '0'..'9','a'..'e' = scale steps above the chord root (bass, arp) or the key root
  * (lead); '-' hold; '.' rest. Drums: 'x' hit, 'X' accent, 'o' open hat. One string char = one
  * sixteenth; a pattern cycles by its own length (a multiple of 16). Form: one section letter per
@@ -172,5 +172,47 @@ const MusicDef g_music[MUS_COUNT] = {
         .bass_cut = 0.08f, .bass_env = 0.4f, .bass_dec = 0.12f, .pad_cut = 0.04f, .arp_dec = 0.06f,
         .lead_cut = 0.2f, .vib = 0.02f, .delay_steps = 3, .delay_fb = 0.2f, .delay_mix = 0.2f,
         .lvl_pad = 0.16f, .lvl_bass = 0.45f, .lvl_arp = 0.12f, .lvl_lead = 0.20f, .lvl_kick = 0.54f, .lvl_noise = 0.18f,
+    },
+
+    /* B23 City by day (M13): a laid-back neon groove, F dorian 7th chords, light swing, a
+     * syncopated bass, a pulse arp, four-bar call-and-response lead, kick on 1 and the "and" of 2. */
+    [MUS_CITY_DAY] = {
+        .name = "city_day", .bpm = 102, .swing_pct = 10, .root = 41, .scale = DORIAN,
+        .chords = "1474",
+        .form = "AABBCCCCDDDDCCCCDDDDBBCC", .loop_bar = 2,
+        .sec = { ML_PAD | ML_ARP, ML_PAD | ML_ARP | ML_BASS | ML_HATS, ML_PAD | ML_ARP | ML_BASS | DRUMS,
+                 ML_PAD | ML_ARP | ML_BASS | DRUMS | ML_LEAD },
+        .bass  = "0..0..7.0..4.2..",
+        .arp   = "0.4.7.4.0.4.7.9.",
+        .lead  = "4-----2-4-5-4---" "2-----0-------.." "4-----5-7-----5-" "4-2-0-----------",
+        .kick  = "x.....x.x.......",
+        .snare = "....x.......x...",
+        .hats  = "x.xox.x.x.xox.x.",
+        .pad_tones = { 0, 2, 6 }, .arp_oct = 2, .lead_oct = 2, .pad_oct = 1,
+        .bass_wave = MW_SAW, .arp_wave = MW_PULSE, .lead_wave = MW_SAW,
+        .bass_cut = 0.06f, .bass_env = 0.25f, .bass_dec = 0.25f, .pad_cut = 0.035f, .arp_dec = 0.18f,
+        .lead_cut = 0.12f, .vib = 0.006f, .delay_steps = 3, .delay_fb = 0.35f, .delay_mix = 0.30f,
+        .lvl_pad = 0.24f, .lvl_bass = 0.44f, .lvl_arp = 0.16f, .lvl_lead = 0.22f, .lvl_kick = 0.46f, .lvl_noise = 0.14f,
+    },
+
+    /* B23 City by night (M13): slower and darker on the same tonic, F aeolian. A deep, closed pad
+     * carries it, the arp is a few far pings in a long echo, a slow lead, no backbeat. */
+    [MUS_CITY_NIGHT] = {
+        .name = "city_night", .bpm = 80, .root = 41, .scale = AEOLIAN,
+        .chords = "1647",
+        .form = "AABBCCCCDDDDCCBB", .loop_bar = 2,
+        .sec = { ML_PAD, ML_PAD | ML_ARP | ML_BASS, ML_PAD | ML_ARP | ML_BASS | ML_KICK | ML_HATS,
+                 ML_PAD | ML_ARP | ML_BASS | ML_KICK | ML_HATS | ML_LEAD },
+        .bass  = "0-----------0-..",
+        .arp   = "........7......." "....4..........." "..........9....." "................",
+        .lead  = "4---------------" "3-------2-------" "0---------------" "1-------2-------",
+        .kick  = "x...........x...",
+        .snare = "................",
+        .hats  = "....x.......x...",
+        .pad_tones = { 0, 2, 4 }, .arp_oct = 2, .lead_oct = 2, .pad_oct = 1,
+        .bass_wave = MW_SAW, .arp_wave = MW_SINE, .lead_wave = MW_TRI,
+        .bass_cut = 0.04f, .bass_env = 0.10f, .bass_dec = 0.9f, .pad_cut = 0.022f, .arp_dec = 0.8f,
+        .lead_cut = 0.08f, .vib = 0.005f, .delay_steps = 3, .delay_fb = 0.50f, .delay_mix = 0.45f,
+        .lvl_pad = 0.34f, .lvl_bass = 0.50f, .lvl_arp = 0.22f, .lvl_lead = 0.20f, .lvl_kick = 0.40f, .lvl_noise = 0.08f,
     },
 };

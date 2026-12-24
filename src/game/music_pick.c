@@ -31,8 +31,16 @@ static int pick_stealth(const Game *g) {
     return MUS_INFIL;
 }
 
+/* B23 (AUDIO_SPEC M14): the city by the clock; life_update holds the track while a dialogue runs */
+static int pick_city(const Game *g) {
+    int held = g->city.life.music;
+    if (held == MUS_CITY_DAY || held == MUS_CITY_NIGHT) return held;
+    return world_is_night(&g->run.meta.city) ? MUS_CITY_NIGHT : MUS_CITY_DAY;
+}
+
 int music_pick(const Game *g) {
     if (g->mode == GAME_MODE_HUB) return MUS_HUB;   /* B21 merge: the hideout */
+    if (g->mode == GAME_MODE_CITY) return pick_city(g);
     switch (g->mode) {
     case GAME_MODE_RUN:     return pick_run(g);
     case GAME_MODE_STEALTH: return pick_stealth(g);

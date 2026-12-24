@@ -268,3 +268,41 @@ Shared headers (contract; append-only for anyone but their owner):
 | `src/city/life.h` | LIFE | |
 | `src/game/city_flow.h` | CORE | |
 | `src/city/city_stubs.c` | — | weak stand-ins, so every part builds alone; each owner replaces their part with strong definitions |
+
+## 8.4 Proposals (LIFE)
+
+Numbers and behaviour as built in B23 (`src/city/life.c`, `src/city/cityhack.c`), and what the other
+parts should do with them. They wait for approval like C41 and up.
+
+- **C70 Terminal lore.** C8 gives a terminal an optional `lore` index, but `CityEnt` has no field
+  for it. CORE adds `int8_t lore` (−1 = none); LIFE then shows `lore_text(lore)` after the credits.
+  Today a terminal hack shows only "+<b> CR".
+- **C71 Hideout during a patrol.** `life_blocks_entrances` is 1 for the whole patrol. CORE lets the
+  `hideout_door` through anyway (C31: the hideout clears the heat) and calls
+  `life_enter_hideout(g)` on entering it. `life_init` clears heat and the patrol too, so calling
+  `life_init` on every `city_enter` is enough.
+- **C72 Entity state for CORE and RENDER.** `life_ent_state(g, ent)` returns `LIFE_ENT_GONE` (a
+  shard already taken: not present, not drawn), `LIFE_ENT_OPEN` (a door opened by a hack: it
+  warps), `LIFE_ENT_OFF` (a looped camera: draw it dark), `LIFE_ENT_FLIPPED` (a billboard: draw
+  the `_flip` variant) and `LIFE_ENT_DONE` (a terminal drained today). The HUD draws
+  `life_hack_shown(g)` (the one action while ↑ is held) and `life_hack_progress(g)` (0..1 upload).
+- **C73 Up: tap or hold.** A tap of ↑ shorter than 12 frames is no hack: `life_hack_input` returns
+  0, so CORE may use it to interact (C4). Held 12 frames or more it returns 1 and CORE does nothing
+  else with ↑ that frame. While an upload runs it returns 0.
+- **C74 City credits.** A terminal pays into `g->pf.p.credits`, the run's purse, which
+  `pf_run_start` resets: credits earned in the city are lost at the next mission. SYSTEMS adds a
+  saved city purse to `CityWorld` (meta v3), and the vendors and `credits:+n` use it.
+- **C75 Saved hack state.** Terminals drained today and billboards that already paid their street
+  reputation are kept across `life_init`, but not in the save. A load on the same day lets a
+  terminal pay twice. Proposal: two small bitsets in `CityWorld`.
+- **C76 RAM in the city.** `life_ram_tick` (+1 per 2 s, from `life_update`) stands down on frames
+  where combat's own RAM timer moved. If CORE runs `combat_step` in the city, combat's refill
+  (1 per 120 frames) already is C30's rate, and the two never add up.
+- **C77 Horn.** Cars count their honks (`LifeState.honks`, once per stop), but there is no horn
+  effect. SFX_HORN (a short two-tone square) would make it audible.
+- **C78 Density.** Pedestrians near the screen by hour: 4 (23–04), 6 (05), 12 (06), 18 (07),
+  24 (08–17), 20 (18), 14 (19), 8 (20), 6 (21), 5 (22). Cars: 6 (02–17), 7 (18 and 01), 8 (19–00). Pedestrians walk 0.45–0.80 E per frame, cars
+  drive 2.0–2.8 E per frame. Spawning happens 260–340 E from the player, despawning beyond 480 E;
+  when the hour wants fewer, the surplus leaves once it is out of view (> 300 E).
+- **C79 Drone sprite.** The patrol drone is drawn with the enemy prefix `drone` (28 E up, orbiting
+  40 E around the player). ART may add a smaller `drone_mini`, and LIFE switches to it.
