@@ -31,7 +31,7 @@
 #include "autotest.h"
 #endif
 
-#define BUILD_NUMBER 22
+#define BUILD_NUMBER 23
 
 PSP_MODULE_INFO("CHROME", 0, 1, 0);
 PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER | THREAD_ATTR_VFPU);

@@ -332,7 +332,12 @@ static void city_scene(int which, int minute) {
     if (which == 0) { e = ent_by_id(m, "board_plaza"); if (e < 0) e = ent_by_id(m, "vex"); }
     if (which == 1) { e = ent_by_id(m, "rook"); if (e < 0) e = ent_by_id(m, "alley_gate"); }
     if (which == 2) e = ent_by_id(m, "warehouse_dock");
-    if (e >= 0) { px = m->ent[e].x + 22; py = m->ent[e].y + 30; }
+    if (e >= 0) {   /* the first free spot around the entity (Build 23: s22 stood inside a building) */
+        static const float k_off[8][2] = { { 22, 30 }, { -22, 30 }, { -8, 30 }, { 30, -22 }, { -8, -30 }, { 0, 36 }, { 36, 0 }, { -36, 0 } };
+        px = m->ent[e].x + k_off[0][0]; py = m->ent[e].y + k_off[0][1];
+        for (int k = 0; real && k < 8; k++)
+            if (!city_blocked(m, m->ent[e].x + k_off[k][0], m->ent[e].y + k_off[k][1], CITY_BODY_R)) { px = m->ent[e].x + k_off[k][0]; py = m->ent[e].y + k_off[k][1]; break; }
+    }
     else city_spawn_point(m, &px, &py);
     if (which == 3) {   /* behind (on the -y side of) a tall building, near the middle of its face */
         int best = -1;

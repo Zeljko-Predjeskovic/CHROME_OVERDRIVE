@@ -352,15 +352,16 @@ static void draw_block(const CityMap *m, int bi, int see, uint32_t tint, int lig
     int rp = s_texRoof[roof];
     uint32_t rc = col_a(tint, a);
     if (rp >= 0 && sceGuCheckList() + 4096 < LIST_CAP - LIST_KEEP) {
-        int nx = pieces(x1 - x0), ny = pieces(y1 - y0);
+        /* Build 23: roof 3 is a helipad mark, drawn once over the whole roof instead of repeated */
+        int one = roof == 3, nx = one ? 1 : pieces(x1 - x0), ny = one ? 1 : pieces(y1 - y0);
         int bytes = nx * ny * 6 * (int)sizeof(TVtx3);
         TVtx3 *v = (TVtx3 *)sceGuGetMemory(bytes), *e = v;
         for (int i = 0; i < nx; i++)
             for (int j = 0; j < ny; j++) {
                 float ax = x0 + (float)i * 2 * CV_ROOF_REP, bx = ax + 2 * CV_ROOF_REP, ay = y0 + (float)j * 2 * CV_ROOF_REP, by = ay + 2 * CV_ROOF_REP;
-                if (bx > x1) bx = x1;
-                if (by > y1) by = y1;
-                uint16_t u = (uint16_t)((bx - ax) / CV_ROOF_REP * 32767.0f), w = (uint16_t)((by - ay) / CV_ROOF_REP * 32767.0f);
+                if (bx > x1 || one) bx = x1;
+                if (by > y1 || one) by = y1;
+                uint16_t u = one ? 32767 : (uint16_t)((bx - ax) / CV_ROOF_REP * 32767.0f), w = one ? 32767 : (uint16_t)((by - ay) / CV_ROOF_REP * 32767.0f);
                 gfx_tvtx(&e[0], ax, ay, H, 0, 0, rc); gfx_tvtx(&e[1], bx, ay, H, u, 0, rc); gfx_tvtx(&e[2], bx, by, H, u, w, rc);
                 gfx_tvtx(&e[3], ax, ay, H, 0, 0, rc); gfx_tvtx(&e[4], bx, by, H, u, w, rc); gfx_tvtx(&e[5], ax, by, H, 0, w, rc);
                 e += 6;
