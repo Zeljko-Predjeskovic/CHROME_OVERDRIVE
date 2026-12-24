@@ -7,7 +7,8 @@ from tools.pixgen.palette import P, PALETTE
 from tools.editor import server
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-HEADERS = ("src/run/runmap.h", "src/stealth/stealth.h", "src/stealth/stealth.c", "src/combat/ai.h", "src/combat/ai_kind.h")
+HEADERS = ("src/run/runmap.h", "src/stealth/stealth.h", "src/stealth/stealth.c", "src/combat/ai.h", "src/combat/ai_kind.h",
+           "src/city/city.h", "src/city/world.h")
 
 SCHEMA = {
     "type": "object", "required": ["punk"],
@@ -17,6 +18,22 @@ SCHEMA = {
             "speed": {"type": "number", "minimum": 0}}},
     },
 }
+
+
+CITY = {"format": 1, "name": "neon_row", "ground": [" " * 160] * 160, "buildings": [],
+        "entities": [{"id": "spawn", "kind": "spawn", "x": 40, "y": 40, "dir": 2},
+                     {"id": "vex", "kind": "npc", "x": 80, "y": 40, "dir": 2, "sprite": "npc_fixer_s", "dialogue": "vex",
+                      "faction": "fixers", "flag": "!vex_gone"},
+                     {"id": "warehouse_dock", "kind": "entrance", "x": 120, "y": 40, "dir": 2, "target": "infil", "a": 0, "b": 0}],
+        "lanes": []}
+VEX = {"format": 1, "id": "vex", "speaker": "VEX", "start": ["greet"],
+       "nodes": {"greet": {"text": "Hi", "if": ["flag:met_vex"], "do": ["flag:+talked"],
+                           "choices": [{"text": "Bye", "goto": "end", "if": ["!flag:shy"], "do": ["job:accept:dock_codes"]}]}}}
+JOBS = {"format": 1, "jobs": [{"id": "dock_codes", "title": "DOCK CODES", "giver": "npc:vex", "kind": "infil", "level": 0,
+                               "mission": "codes", "at": "warehouse_dock", "brief": "x",
+                               "reward": {"data": 1, "credits": 0, "rep": {}, "flag": "dock_done"}, "if": ["!flag:hot"]},
+                              {"id": "tower", "title": "TOWER", "giver": "board", "kind": "run", "tier": 1, "at": "x", "brief": "y",
+                               "reward": {}}]}
 
 
 def strip(colour, frames, cw, ch):
@@ -78,6 +95,12 @@ def make_repo(root):
         f.write(".PHONY: data assets\ndata:\n\t@echo DATA-RAN\nassets:\n\t@echo ASSETS-BROKE; exit 3\n")
     with open(os.path.join(root, "secret.txt"), "w") as f:
         f.write("outside")
+    # the open city (CITY_SPEC C6-C17, C32)
+    for rel, doc in (("data/city/neon_row.json", CITY), ("data/dialogue/vex.json", VEX), ("data/dialogue/han.json", {"id": "han", "nodes": {}}),
+                     ("data/jobs.json", JOBS), ("data/lore.json", {"format": 1, "lore": ["one", "two"]})):
+        os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
+        with open(os.path.join(root, rel), "w") as f:
+            json.dump(doc, f, indent=2)
 
 
 def fake_rooms():
@@ -345,6 +368,149 @@ class ServerTest(unittest.TestCase):
 
     def test_unknown_api_route_is_404(self):
         self.assertEqual(self.req("GET", "/api/nothing")[0], 404)
+
+
+class CityServerTest(unittest.TestCase):
+    """CITY_SPEC 8.6 C90-C92: city / dialogue maps, jobs / lore data and the city part of /api/meta."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.root = tempfile.mkdtemp()
+        make_repo(cls.root)
+        cls.calls = []
+
+        def validate_city(doc):
+            cls.calls.append(("city", doc.get("name")))
+            return [] if len(doc.get("ground", [])) == 160 else [{"level": "error", "msg": "ground rows", "at": None}]
+
+        def validate_dialogue(doc):
+            cls.calls.append(("dialogue", doc.get("id")))
+            return [] if doc.get("start") else [{"level": "error", "msg": "no start", "at": None}]
+
+        mods = {
+            "city": types.SimpleNamespace(validate=validate_city, dumps=lambda d: "CITY-DUMPS " + json.dumps(d, sort_keys=True) + "\n"),
+            "dialogue": types.SimpleNamespace(validate=validate_dialogue),
+            "jobs": types.SimpleNamespace(validate=lambda d: [{"level": "warn", "msg": "jobs checked", "at": None}],
+                                          dumps=lambda d: json.dumps(d, indent=1) + "\n"),
+        }
+        cls.httpd = server.make_server(cls.root, port=0, kind_module=lambda k: mods.get(k) or kind_module(k))
+        cls.port = cls.httpd.server_address[1]
+        threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+        shutil.rmtree(cls.root)
+
+    req = ServerTest.req
+    json = ServerTest.json
+
+    def test_city_maps_list_get_put_check_delete(self):
+        self.assertEqual(self.json("GET", "/api/maps/city"), ["neon_row"])
+        self.assertEqual(self.json("GET", "/api/maps/city/neon_row")["entities"][1]["id"], "vex")
+        doc = dict(CITY, name="other")
+        res = self.json("PUT", "/api/maps/city/side_street", doc)
+        self.assertTrue(any("name" in i["msg"] for i in res["issues"]))       # the name follows the file name
+        with open(os.path.join(self.root, "data/city/side_street.json")) as f:
+            text = f.read()
+        self.assertTrue(text.startswith("CITY-DUMPS "))                     # the module's dumps writes the file
+        self.assertEqual(json.loads(text[len("CITY-DUMPS "):])["name"], "side_street")
+        self.assertEqual(self.json("POST", "/api/maps/city/check", CITY), [])
+        self.assertEqual(self.json("POST", "/api/maps/city/check", {"ground": []})[0]["msg"], "ground rows")
+        self.json("DELETE", "/api/maps/city/side_street")
+        self.assertEqual(self.json("GET", "/api/maps/city"), ["neon_row"])
+        self.assertTrue(os.listdir(os.path.join(self.root, "data/.trash/city")))
+
+    def test_dialogue_maps_use_id_as_the_name(self):
+        self.assertEqual(self.json("GET", "/api/maps/dialogue"), ["han", "vex"])
+        self.assertEqual(self.json("GET", "/api/maps/dialogue/vex")["speaker"], "VEX")
+        res = self.json("PUT", "/api/maps/dialogue/rook", {"format": 1, "id": "wrong", "start": ["a"], "nodes": {}})
+        self.assertTrue(any("id" in i["msg"] for i in res["issues"]))
+        p = os.path.join(self.root, "data/dialogue/rook.json")
+        with open(p) as f:
+            text = f.read()
+        self.assertEqual(json.loads(text)["id"], "rook")
+        self.assertNotIn('"name"', text)
+        # default writer: 2-space JSON + newline, key order kept (D101)
+        self.assertEqual(text, json.dumps({"format": 1, "id": "rook", "start": ["a"], "nodes": {}}, indent=2) + "\n")
+        self.assertEqual(self.json("POST", "/api/maps/dialogue/check", {"start": []})[0]["msg"], "no start")
+        self.json("DELETE", "/api/maps/dialogue/rook")
+        self.assertFalse(os.path.exists(p))
+
+    def test_city_and_dialogue_are_501_without_their_modules(self):
+        ed = server.Editor(self.root, kind_module=kind_module)
+        for kind in ("city", "dialogue"):
+            with self.assertRaises(server.HttpError) as cm:
+                ed.map_list(kind)
+            self.assertEqual(cm.exception.status, 501)
+            self.assertIn(kind, cm.exception.msg)
+
+    def test_jobs_and_lore_data(self):
+        self.assertEqual(self.json("GET", "/api/data/jobs")["jobs"][0]["id"], "dock_codes")
+        self.assertEqual(self.json("GET", "/api/data/lore")["lore"], ["one", "two"])
+        res = self.json("PUT", "/api/data/jobs", JOBS)
+        self.assertEqual([i["msg"] for i in res["issues"]], ["jobs checked"])
+        with open(os.path.join(self.root, "data/jobs.json")) as f:
+            self.assertEqual(f.read(), json.dumps(JOBS, indent=1) + "\n")   # the jobs module's dumps
+        lore = {"format": 1, "lore": ["a", "b", "c"], "keep": True}
+        self.assertEqual(self.json("PUT", "/api/data/lore", lore)["issues"], [])   # no module, no schema: no issues
+        with open(os.path.join(self.root, "data/lore.json")) as f:
+            self.assertEqual(f.read(), json.dumps(lore, indent=2, ensure_ascii=False) + "\n")
+        self.assertEqual(self.req("GET", "/api/data/jobs/schema")[0], 404)          # no schema (the tab has its own form)
+        self.assertEqual(self.req("PUT", "/api/data/quests", {"a": 1})[0], 404)
+        self.json("PUT", "/api/data/lore", {"format": 1, "lore": ["one", "two"]})
+
+    def test_missing_jobs_file_is_404(self):
+        ed = server.Editor(self.root, kind_module=kind_module)
+        p = os.path.join(self.root, "data/jobs.json")
+        os.rename(p, p + ".bak")
+        try:
+            with self.assertRaises(server.HttpError) as cm:
+                ed.data_get("jobs")
+            self.assertEqual(cm.exception.status, 404)
+            self.assertEqual(ed.meta()["job_ids"], [])
+        finally:
+            os.rename(p + ".bak", p)
+
+    def test_meta_city_part(self):
+        m = self.json("GET", "/api/meta")
+        c = m["city"]
+        self.assertEqual((c["tile"], c["tw"], c["th"]), (16, 160, 160))
+        self.assertEqual(c["limits"], {"blocks": 160, "ents": 192, "lanes": 48, "lane_pts": 16})
+        self.assertEqual("".join(g["ch"] for g in c["ground"]), ' =.#:,"~')
+        self.assertEqual([g["name"] for g in c["ground"] if g["blocked"]], ["void", "water"])
+        self.assertEqual(c["ent_kinds"], ["npc", "entrance", "terminal", "jobboard", "vendor", "camera", "door", "shard", "prop", "spawn"])
+        self.assertEqual(c["targets"], ["hideout", "run", "infil", "vendor", "warp"])
+        self.assertEqual(c["vendor_types"], ["clinic", "weapons", "blackmarket", "shop"])
+        self.assertEqual(c["lane_kinds"], ["walk", "drive"])
+        self.assertEqual(m["factions"], ["jackals", "machine", "fixers", "street"])
+        self.assertEqual(m["dialogue_ids"], ["han", "vex"])
+        self.assertEqual(m["job_ids"], ["dock_codes", "tower"])
+        self.assertEqual(m["npc_ids"], ["vex"])
+        self.assertEqual(m["city_maps"], ["neon_row"])
+        self.assertEqual({e["id"]: (e["kind"], e["target"]) for e in m["city_ents"]},
+                         {"spawn": ("spawn", None), "vex": ("npc", None), "warehouse_dock": ("entrance", "infil")})
+        self.assertEqual([e["dialogue"] for e in m["city_ents"] if e["id"] == "vex"], ["vex"])
+        self.assertEqual(m["flags"], ["dock_done", "hot", "met_vex", "shy", "talked", "vex_gone"])
+        self.assertEqual(m["lore_count"], 2)
+
+    def test_meta_city_follows_the_header(self):
+        p = os.path.join(self.root, "src/city/city.h")
+        with open(p) as f:
+            old = f.read()
+        try:
+            with open(p, "w") as f:
+                f.write(old.replace("#define CITY_ENTS_MAX    192", "#define CITY_ENTS_MAX    200"))
+            self.assertEqual(self.json("GET", "/api/meta")["city"]["limits"]["ents"], 200)
+        finally:
+            with open(p, "w") as f:
+                f.write(old)
+
+    def test_city_traversal_and_names(self):
+        for path in ("/api/maps/city/..%2f..%2fevil", "/api/maps/dialogue/Evil", "/api/maps/dialogue/a.b"):
+            self.assertIn(self.req("PUT", path, {"id": "x"})[0], (400, 403, 404), path)
+        self.assertFalse(os.path.exists(os.path.join(self.root, "evil.json")))
 
 
 class LimitsParseTest(unittest.TestCase):

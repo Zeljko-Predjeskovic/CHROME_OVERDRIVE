@@ -6,8 +6,8 @@
 //   ctx.args      the arguments of the latest open() of this tab (also passed to mount and open)
 //   ctx.setDirty  marks the tab with an amber dot and asks before the page is closed (D84)
 // Leaving a tab whose module (or ctx.setDirty) says dirty calls module.beforeLeave() first; false or a
-// Promise of false cancels the switch. Keys 1-6 switch tabs, except in ASSETS and PIXEL (they use the
-// digits): Alt+1..6 works everywhere.
+// Promise of false cancels the switch. Keys 1-9 switch tabs, except in ASSETS and PIXEL (they use the
+// digits): Alt+1..9 works everywhere.
 import api from './api.js';
 import { TABS, TITLES } from './tabs/index.js';
 import { tabForKey, tabFromHash } from './lib/shell.js';
