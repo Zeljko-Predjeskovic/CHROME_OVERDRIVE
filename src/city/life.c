@@ -14,6 +14,7 @@
 #include "city/life_int.h"
 #include "audio/music.h"
 #include "audio/synth.h"
+#include "game/city_view.h"
 
 static const char *const k_civ[6] = { "civ_a", "civ_b", "civ_c", "civ_d", "civ_e", "civ_f" };
 static const char *const k_car[3] = { "car_a", "car_b", "car_c" };
@@ -209,6 +210,15 @@ static int on_road(const CityMap *m, float x, float y) {
     return m->g[ty][tx] == CG_ROAD || m->g[ty][tx] == CG_CROSSWALK;
 }
 
+/* the point is inside the 480 x 272 picture of the city camera (draw_city's camera, g->cam_x / cam_y) */
+static int on_screen(const Game *g, float x, float y) {
+    CvCam cam;
+    float sx, sy;
+    cv_camera(&cam, g->cam_x, g->cam_y, CV_ZOOM, CAM_YAW_DEG, CV_PITCH_DEG);
+    cv_project(&cam, x, y, 8.0f, &sx, &sy);
+    return sx >= 0 && sx < CV_SCR_W && sy >= 0 && sy < CV_SCR_H;
+}
+
 static int step_car(Game *g, LifeState *L, int i, int k, float px, float py, int player_road) {
     const CityMap *m = g->city.map;
     LifeMover *mv = &L->car[i];
@@ -237,7 +247,10 @@ static int step_car(Game *g, LifeState *L, int i, int k, float px, float py, int
             if (mv->v > along - 24.0f) mv->v = along - 24.0f > 0 ? along - 24.0f : 0;
         }
     }
-    if (block && !mv->blocked) L->honks++;          /* one honk per stop (no horn sound exists yet) */
+    if (block && !mv->blocked) {                    /* one honk per stop, heard only when the car is on screen (C77) */
+        L->honks++;
+        if (on_screen(g, mv->x, mv->y)) life_sfx(g, SFX_HORN);
+    }
     mv->blocked = (uint8_t)block;
     if (want < mv->v) { mv->v -= CAR_BRAKE * (float)k; if (mv->v < want) mv->v = want; }
     else { mv->v += CAR_ACCEL * (float)k; if (mv->v > want) mv->v = want; }
@@ -296,11 +309,8 @@ void life_ram_tick(Game *g) {
     Actor *a = &g->cb.a[g->player];
     LifeState *L = &g->city.life;
     int combat_regen = a->ram_regen != L->ram_seen_regen;   /* combat_step ran and refills it itself */
-    if (a->ram >= a->ram_max || combat_regen) g->city.ram_frac = 0;
-    else {
-        g->city.ram_frac += 1.0f;
-        if (g->city.ram_frac >= (float)LIFE_RAM_FRAMES) { a->ram++; g->city.ram_frac -= (float)LIFE_RAM_FRAMES; }
-    }
+    if (a->ram >= a->ram_max || combat_regen) L->ram_frames = 0;
+    else if (++L->ram_frames >= LIFE_RAM_FRAMES) { a->ram++; L->ram_frames = 0; }
     L->ram_seen_regen = a->ram_regen;
     L->ram_seen_ram = a->ram;
 }

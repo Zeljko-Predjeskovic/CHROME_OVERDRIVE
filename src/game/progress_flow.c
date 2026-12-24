@@ -388,12 +388,12 @@ const char *pf_vendor_row_name(VendorRow r) {
     int i = r.id;
     switch (r.kind) {
     case VR_IMPLANT:  return i >= 0 && i < IMP_COUNT ? g_implants[i].name : "?";
-    case VR_HEAL:     return "Notfall-Patch";
-    case VR_CAPACITY: return "Kapazitaets-Ausbau";
+    case VR_HEAL:     return "Emergency Patch";
+    case VR_CAPACITY: return "Capacity Upgrade";
     case VR_WEAPON:   return item_name((ItemRef){ ITEM_WEAPON, (int8_t)i });
     case VR_MOD:      return i >= 0 && i < WM_COUNT ? g_wmods[i].name : "?";
     case VR_CURSE:    return i >= 0 && i < CU_COUNT ? g_curses[i].name : "?";
-    case VR_BOX:      return "Blackbox";
+    case VR_BOX:      return "Black Box";
     case VR_SELL:     return i >= 0 && i < UP_COUNT ? g_upgrades[i].name : "?";
     default:          return "-";
     }
@@ -403,15 +403,15 @@ const char *pf_vendor_row_desc(VendorRow r) {
     int i = r.id;
     switch (r.kind) {
     case VR_IMPLANT:  return i >= 0 && i < IMP_COUNT ? g_implants[i].desc : "";
-    case VR_HEAL:     return "Volle HP. 1 CR je fehlendem HP (mindestens 10 CR).";
-    case VR_CAPACITY: return "+4 Kapazitaet fuer Cyberware. Einmal pro Run.";
+    case VR_HEAL:     return "Full HP. 1 CR per missing HP (at least 10 CR).";
+    case VR_CAPACITY: return "+4 cyberware capacity. Once per run.";
     case VR_WEAPON:
-        return i == PW_KATANA ? "Schnelle Klinge. Slot 1." : i == PW_PISTOL ? "Die Pistole. Ersetzt die Waffe in der Hand." :
-               i == PW_MELEE2 ? "Langsam, Superpanzer, Ladestufen. Slot 2 (unten wechselt)." :
-               "6 Schrot auf kurze Distanz. Ersetzt die Waffe in der Hand.";
+        return i == PW_KATANA ? "Fast blade. Slot 1." : i == PW_PISTOL ? "The pistol. Replaces the gun in hand." :
+               i == PW_MELEE2 ? "Slow, super armor, charge levels. Slot 2 (down switches)." :
+               "6 pellets at close range. Replaces the gun in hand.";
     case VR_MOD:      return i >= 0 && i < WM_COUNT ? g_wmods[i].desc : "";
     case VR_CURSE:    return i >= 0 && i < CU_COUNT ? g_curses[i].desc : "";
-    case VR_BOX:      return "Zufall: Implantat, Upgrade-Chip, Waffe, Credits oder nichts. Einmal pro Besuch.";
+    case VR_BOX:      return "Random: implant, upgrade chip, weapon, credits or nothing. Once per visit.";
     case VR_SELL:     return i >= 0 && i < UP_COUNT ? g_upgrades[i].desc : "";
     default:          return "";
     }

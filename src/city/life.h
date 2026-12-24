@@ -78,8 +78,9 @@ typedef struct {
     float drone_ang;
     int32_t ram_seen_regen;         /* combat's own RAM timer last frame (to not regenerate twice) */
     int ram_seen_ram;
+    int ram_frames;                 /* C30: frames toward the next RAM point (only without combat's own refill) */
     int music;                      /* C36: MUS_CITY_DAY / NIGHT, held while a dialogue runs */
-    int honks;                      /* cars that honked (no horn sound yet) */
+    int honks;                      /* cars that honked (SFX_HORN when on screen, C77) */
     char msg_buf[40];
 } LifeState;
 

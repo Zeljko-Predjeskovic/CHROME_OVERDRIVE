@@ -220,7 +220,7 @@ void jobs_kind_text(int j, char *out, int n) {
     if (n <= 0) return;
     if (!d) { out[0] = 0; return; }
     if (d->kind == JOB_RUN) snprintf(out, (size_t)n, "RUN  TIER %d", d->tier);
-    else snprintf(out, (size_t)n, "INFIL  LEVEL %d  %s", d->level, mis[d->mission < 3 ? d->mission : 0]);
+    else snprintf(out, (size_t)n, "INFIL  LEVEL %d  %s", d->level + 1, mis[d->mission < 3 ? d->mission : 0]);
 }
 
 int jobs_journal_input(Game *g, unsigned pressed) {

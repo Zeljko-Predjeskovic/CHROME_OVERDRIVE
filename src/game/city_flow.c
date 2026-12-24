@@ -173,7 +173,6 @@ void city_begin(Game *g) {
     c->near = -1;
     c->title_armed = 0;
     c->used_ent = c->used_kind = -1;
-    c->ram_frac = 0;
     c->up_frames = 0;
     c->jobboard = 0;
     c->dlg.active = 0;

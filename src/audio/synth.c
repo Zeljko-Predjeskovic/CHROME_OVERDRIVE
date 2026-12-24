@@ -47,6 +47,8 @@ const SfxDef g_sfx[SFX_COUNT] = {
     [SFX_DOOR]          = { W_NOISE,  1200, 400,  0.45f, 0.16f, .curve = 1, .att = 0.02f, .lp = 0.25f, B(W_SINE, 90, 50, 0.15f, 0.25f) },
     [SFX_MENU_MOVE]     = { W_TRI,    1800, 1800, 0.03f, 0.10f, .curve = 3 },
     [SFX_MENU_OK]       = { W_SQUARE, 880,  880,  0.12f, 0.14f, .jump_t = 0.4f, .jump = 1.5f, B(W_TRI, 1760, 1760, 0.12f, 0.05f) },
+    /* B23 C77: a car horn, two squares a major third apart, held flat, slightly dark */
+    [SFX_HORN]          = { W_SQUARE, 400,  400,  0.32f, 0.16f, .curve = 1, .att = 0.01f, .lp = 0.5f, B(W_SQUARE, 500, 500, 0.32f, 0.13f) },
 };
 #undef B
 

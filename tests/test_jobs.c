@@ -219,6 +219,7 @@ TEST(jobs_board_screen_moves_accepts_and_closes) {
     EXPECT(strstr(s, "50") != NULL);
     jobs_kind_text(J_BETA, s, sizeof(s));
     EXPECT(strstr(s, "INFIL") != NULL);
+    EXPECT(strstr(s, "LEVEL 2") != NULL && strstr(s, "DATA") != NULL);   /* level 1 is the second floor: shown 1-based like FLOOR n */
     jobs_kind_text(J_ALPHA, s, sizeof(s));
     EXPECT(strstr(s, "RUN") != NULL && strstr(s, "3") != NULL);
 }

@@ -16,7 +16,9 @@ enum { OP_WAIT, OP_PRESS, OP_HOLD, OP_STICK, OP_BOT, OP_SHOT, OP_UNTIL, OP_SET, 
        OP_INFIL, OP_ST_PLACE,
        OP_SPAWN,                                /* B20b: debug spawn of AiKind a in front of the player */
        OP_HUB,                                  /* B21: the hideout with seed a, the player between the stations */
-       OP_CITY };                               /* B23: city scene a (0 plaza, 1 alley, 2 docks, 3 behind a building) at minute b */                                /* B21: the hideout with seed a, the player between the stations */                 /* B20: Infiltration with seed a; player near guard 0 (a = 0) or camera 0 (a = 1) */
+       OP_CITY,                                 /* B23: city scene a (0 plaza, 1 alley, 2 docks, 3 behind a building, 4 Brick, 5 Vex) at minute b */
+       OP_CITY_UI };                            /* B23 polish: city UI a (CityUi) on top of the scene, set up through the game's own calls */
+enum { UI_DIALOGUE, UI_JOBCARD, UI_JOBBOARD, UI_PAUSE_MAP, UI_JOURNAL, UI_VENDOR };
 /* conditions for OP_UNTIL / OP_CHECK */
 enum { C_LOCKED, C_PLAYER_ACTIVE, C_ENEMY_SIGNAL, C_PARRY_BANNER, C_OD_ACTIVE, C_STAGGER_NEAR,
        C_FINISHERS, C_KILLS, C_WAVE, C_DEAD, C_WAVE1_FRESH, C_PAUSED, C_NOT_PAUSED, C_PARRIES,
@@ -71,6 +73,15 @@ static const Step k_script[] = {
     { OP_CITY, 1, 22 * 60, 0 }, { OP_WAIT, 20, 0, 0 }, { OP_CITY, 1, 22 * 60, 0 }, { OP_WAIT, 2, 0, 0 }, { OP_SHOT, 0, 0, "s22_city_alley" },
     { OP_CITY, 2, 18 * 60 + 40, 0 }, { OP_WAIT, 20, 0, 0 }, { OP_CITY, 2, 18 * 60 + 40, 0 }, { OP_WAIT, 2, 0, 0 }, { OP_SHOT, 0, 0, "s23_city_docks" },
     { OP_CITY, 3, 12 * 60, 0 }, { OP_WAIT, 20, 0, 0 }, { OP_CITY, 3, 12 * 60, 0 }, { OP_WAIT, 2, 0, 0 }, { OP_SHOT, 0, 0, "s24_city_seethrough" },
+    /* B23 polish: the city's talk and menu screens (dialogue, job card, board, pause map, journal, vendor) */
+    { OP_CITY, 5, 21 * 60, 0 }, { OP_WAIT, 10, 0, 0 }, { OP_CITY, 5, 21 * 60, 0 }, { OP_CITY_UI, UI_DIALOGUE, 0, 0 },
+    { OP_WAIT, 70, 0, 0 }, { OP_SHOT, 0, 0, "s25_city_dialogue" },
+    { OP_CITY, 5, 12 * 60, 0 }, { OP_CITY_UI, UI_JOBCARD, 0, 0 }, { OP_WAIT, 6, 0, 0 }, { OP_SHOT, 0, 0, "s26_city_jobcard" },
+    { OP_CITY, 0, 12 * 60, 0 }, { OP_CITY_UI, UI_JOBBOARD, 0, 0 }, { OP_WAIT, 6, 0, 0 }, { OP_SHOT, 0, 0, "s27_city_jobboard" },
+    { OP_CITY, 0, 20 * 60, 0 }, { OP_CITY_UI, UI_PAUSE_MAP, 0, 0 }, { OP_WAIT, 6, 0, 0 }, { OP_SHOT, 0, 0, "s28_city_pause_map" },
+    { OP_CITY, 0, 20 * 60, 0 }, { OP_CITY_UI, UI_JOURNAL, 0, 0 }, { OP_WAIT, 6, 0, 0 }, { OP_SHOT, 0, 0, "s29_city_journal" },
+    { OP_CITY, 4, 14 * 60, 0 }, { OP_WAIT, 10, 0, 0 }, { OP_CITY, 4, 14 * 60, 0 }, { OP_CITY_UI, UI_VENDOR, 0, 0 },
+    { OP_WAIT, 6, 0, 0 }, { OP_SHOT, 0, 0, "s30_city_vendor" },
     { OP_END, 0, 0, 0 },
 };
 #else
@@ -324,7 +335,10 @@ static void city_scene(int which, int minute) {
     g_g->dbg.open = 0;
     g_g->city.screen = CITY_SCR_NONE;
     g_g->city.dlg.active = 0;
+    g_g->city.dlg.card = 0;
     g_g->city.jobboard = 0;
+    g_g->pf.screen = PF_NONE;
+    city_say(g_g, NULL);
     g_g->run.meta.city.minute = (uint16_t)minute;
     g_g->run.meta.city.frac = 0;
     float px = 0, py = 0;
@@ -332,6 +346,8 @@ static void city_scene(int which, int minute) {
     if (which == 0) { e = ent_by_id(m, "board_plaza"); if (e < 0) e = ent_by_id(m, "vex"); }
     if (which == 1) { e = ent_by_id(m, "rook"); if (e < 0) e = ent_by_id(m, "alley_gate"); }
     if (which == 2) e = ent_by_id(m, "warehouse_dock");
+    if (which == 4) e = ent_by_id(m, "brick");
+    if (which == 5) e = ent_by_id(m, "vex");
     if (e >= 0) {   /* the first free spot around the entity (Build 23: s22 stood inside a building) */
         static const float k_off[8][2] = { { 22, 30 }, { -22, 30 }, { -8, 30 }, { 30, -22 }, { -8, -30 }, { 0, 36 }, { 36, 0 }, { -36, 0 } };
         px = m->ent[e].x + k_off[0][0]; py = m->ent[e].y + k_off[0][1];
@@ -369,6 +385,41 @@ static void city_scene(int which, int minute) {
         { "car_b", px - 90, py + 60, 0, 1.5708f, 1, 1 },
     };
     draw_city_test_life(l, 6);
+}
+
+/* B23 polish: a city screen on top of the scene, through the same calls the game makes */
+static void city_ui(int ui) {
+    Game *g = g_g;
+    CityWorld *w = &g->run.meta.city;
+    const CityMap *m = g->city.map;
+    if (w->job >= 0) { jobs_drop(g); city_say(g, NULL); }
+    g->paused = 0;                               /* the UI screens need city_update (typing, menus) */
+    int vex = m ? ent_by_id(m, "vex") : -1, brick = m ? ent_by_id(m, "brick") : -1;
+    switch (ui) {
+    case UI_DIALOGUE: if (!dlg_start(g, "vex", vex)) logf_("%d city %s %d %d\n", "no dialogue vex", 0, 0); break;
+    case UI_JOBCARD:  dlg_show_card(g, jobs_find("dock_codes"), -1); break;
+    case UI_JOBBOARD: jobs_board_open(g); logf_("%d city %s %d %d\n", "board rows", g->city.board_n, 0); break;
+    case UI_PAUSE_MAP:
+    case UI_JOURNAL:
+        jobs_accept(g, jobs_find("dock_codes"));
+        world_rep_add(w, FAC_FIXERS, 25 - w->rep[FAC_FIXERS]);
+        world_rep_add(w, FAC_STREET, 10 - w->rep[FAC_STREET]);
+        world_rep_add(w, FAC_JACKALS, -40 - w->rep[FAC_JACKALS]);
+        world_rep_add(w, FAC_MACHINE, -5 - w->rep[FAC_MACHINE]);
+        world_flag_put(w, 0, 1); world_flag_put(w, 5, 1); world_flag_put(w, 8, 1);
+        world_add_credits(w, 180 - (int)w->credits);
+        world_set_shard(w, 0); world_set_shard(w, 2);
+        city_say(g, NULL);
+        g->city.screen = CITY_SCR_PAUSE;
+        g->city.pause_tab = ui == UI_JOURNAL ? CITY_PAUSE_JOURNAL : CITY_PAUSE_MAP;
+        g->city.title_armed = 0;
+        break;
+    case UI_VENDOR:
+        world_add_credits(w, 260 - (int)w->credits);
+        if (!city_open_vendor(g, "weapons")) logf_("%d city %s %d %d\n", "no vendor weapons", brick, 0);
+        break;
+    default: break;
+    }
 }
 #endif
 
@@ -477,8 +528,9 @@ int autotest_input(unsigned *held, unsigned *pressed, int *lx, int *ly) {
     }
 #ifdef SHOTS
     case OP_CITY: city_scene(s->a, s->b); g_pc++; break;
+    case OP_CITY_UI: city_ui(s->a); g_pc++; break;
 #else
-    case OP_CITY: g_pc++; break;
+    case OP_CITY: case OP_CITY_UI: g_pc++; break;
 #endif
     case OP_SPAWN:
         game_debug_spawn(g_g, (AiKind)s->a);

@@ -619,7 +619,6 @@ static void hud(const Game *g, const CityMap *m, const CvCam *cam, int lights) {
     if (rmax > 16) rmax = 16;
     float pw = 80.0f / (float)rmax;
     for (int k = 0; k < rmax; k++) gfx_rect(34 + (float)k * pw, 28, pw - 2, 7, k < p->ram ? C_RAM : col_a(C_RAM, 50));
-    if (p->ram < rmax && g->city.ram_frac > 0) gfx_rect(34 + (float)p->ram * pw, 36, (pw - 2) * g->city.ram_frac, 1, C_WHITE);
     if (w->heat > 0) {
         gfx_text(10, 42, "HEAT", C_RED, 1);
         gfx_rect(40, 42, 74, 6, RGBA(60, 10, 20, 200));
@@ -670,6 +669,7 @@ static void hud(const Game *g, const CityMap *m, const CvCam *cam, int lights) {
 #define PZ_X 8
 #define PZ_W 228
 #define PZ_CELL 4                    /* tiles per map cell */
+#define PZ_MAP  176.0f               /* the map's size in pixels (y 58..234, the footer is at 242) */
 static void pause_panel(const Game *g, const CityMap *m) {
     static const char *const k_tab[CITY_PAUSE_TABS] = { "MAP", "JOURNAL", "CONTROLS" };
     const CityState *c = &g->city;
@@ -684,7 +684,8 @@ static void pause_panel(const Game *g, const CityMap *m) {
     }
     gfx_text(PZ_X + PZ_W - 8 - gfx_text_w("L/R", 1), 42, "L/R", C_DIM, 1);
     if (c->pause_tab == CITY_PAUSE_MAP && m) {
-        float s = 200.0f / (CITY_TW / PZ_CELL), x0 = PZ_X + 14, y0 = 56;
+        /* PZ_MAP px square: ends above the footer line (B23 polish: at 200 px the footer sat on the map) */
+        float s = PZ_MAP / (CITY_TW / PZ_CELL), x0 = PZ_X + (PZ_W - PZ_MAP) / 2, y0 = 58;
         for (int cy = 0; cy < CITY_TH / PZ_CELL; cy++)
             for (int cx = 0; cx < CITY_TW / PZ_CELL; cx++) {
                 int gr = m->g[cy * PZ_CELL + PZ_CELL / 2][cx * PZ_CELL + PZ_CELL / 2];
@@ -793,7 +794,10 @@ void draw_city(const Game *g, const DrawStats *st) {
     gfx_depth_test(1);
     gfx_end3d();
 
-    hud(g, m, &cam, lights);
+    /* full-screen menus (pause, vendor, job board) cover the HUD: it would peek out around their
+     * panels (B23 polish, s28-s30); the street behind them is dimmed instead */
+    if (g->city.screen == CITY_SCR_PAUSE || g->pf.screen != PF_NONE || g->city.jobboard) gfx_rect(0, 0, SCR_W, SCR_H, RGBA(0, 0, 0, 110));
+    else hud(g, m, &cam, lights);
     if (g->city.screen == CITY_SCR_SUMMARY) summary(g);
     if (g->city.screen == CITY_SCR_PAUSE) pause_panel(g, m);
     if (g->pf.screen != PF_NONE) ui_progress_screens(g);   /* the city's vendors (C67) */

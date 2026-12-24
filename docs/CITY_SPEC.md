@@ -345,8 +345,9 @@ parts should do with them. They wait for approval like C41 and up.
 - **C76 RAM in the city.** `life_ram_tick` (+1 per 2 s, from `life_update`) stands down on frames
   where combat's own RAM timer moved. If CORE runs `combat_step` in the city, combat's refill
   (1 per 120 frames) already is C30's rate, and the two never add up.
-- **C77 Horn.** Cars count their honks (`LifeState.honks`, once per stop), but there is no horn
-  effect. SFX_HORN (a short two-tone square) would make it audible.
+- **C77 Horn.** Cars count their honks (`LifeState.honks`, once per stop). Done (B23 polish):
+  SFX_HORN (two squares a major third apart, 0.32 s) plays with the honk when the car is inside the
+  480 x 272 picture of the city camera (`cv_project` from `g->cam_x / cam_y`); off screen it only counts.
 - **C78 Density.** Pedestrians near the screen by hour: 4 (23–04), 6 (05), 12 (06), 18 (07),
   24 (08–17), 20 (18), 14 (19), 8 (20), 6 (21), 5 (22). Cars: 6 (02–17), 7 (18 and 01), 8 (19–00). Pedestrians walk 0.45–0.80 E per frame, cars
   drive 2.0–2.8 E per frame. Spawning happens 260–340 E from the player, despawning beyond 480 E;

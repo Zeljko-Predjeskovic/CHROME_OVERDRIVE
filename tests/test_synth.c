@@ -201,3 +201,15 @@ TEST(sfx_new_ids_sound_different_from_each_other) {
             EXPECT(d * 10 > e * 6);
         }
 }
+
+/* C77: the city's car horn is a short two-tone square chord, steady in pitch, and it sounds */
+TEST(sfx_horn_is_a_short_two_tone_square) {
+    const SfxDef *h = &g_sfx[SFX_HORN];
+    EXPECT(h->wave == W_SQUARE && h->vol2 > 0 && h->wave2 == W_SQUARE);   /* two layers, two tones */
+    EXPECT(h->dur >= 0.15f && h->dur <= 0.5f);                            /* short */
+    EXPECT(h->f1 >= h->f0 * 0.9f && h->f1 <= h->f0 * 1.1f);               /* no sweep: a horn holds its note */
+    float r = h->g0 / h->f0;
+    EXPECT(r > 1.15f && r < 1.35f);                                       /* a third apart, like a car horn */
+    EXPECT(h->f0 >= 250 && h->f0 <= 600);
+    EXPECT(render_one(SFX_HORN, frames_max(SFX_HORN)) > 2000);
+}
