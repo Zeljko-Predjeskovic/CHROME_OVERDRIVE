@@ -149,6 +149,8 @@ CHROME//OVERDRIVE (Neon Row, Machine Division, HALCYON, Chrome Jackals).
   in einem Schritt), die PSP nicht (0 `madd.s` im ELF); die Tests bauen jetzt ohne FMA. Bleibende
   Abweichung: die libm (`sinf`, `atan2f`) von Mac und PSP runden im letzten Bit anders, in PPSSPP ist
   der Digest daher anders als auf dem Mac (T37).
+  **Hardware (PSP-3000, ARK, Build 25, 2026-12-24): Selbsttest OK** – die PSP wiederholt sich Bit für Bit.
+  Die Kosten-Zahl (T31) und der Digest kommen mit dem nächsten Log.
 - **T28 Determinismus-Gate:** Ein Test spielt einen Abschnitt mit Bot-Eingaben, zeichnet auf, setzt
   zurück, spielt die Aufzeichnung neu ein und vergleicht den Zustand Bit für Bit, alle 60 Frames. Er
   läuft für Kampf, Infiltration und Stadt. Ohne grünes Gate wird nichts aus Abschnitt 5 gebaut.
