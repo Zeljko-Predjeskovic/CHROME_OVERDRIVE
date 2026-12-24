@@ -102,3 +102,37 @@ int talk_rep_fill(int rep, int w) {
     if (rep > WORLD_REP_MAX) rep = WORLD_REP_MAX;
     return (rep - WORLD_REP_MIN) * w / (WORLD_REP_MAX - WORLD_REP_MIN);
 }
+
+/* one axis of a 9-slice: the source spans [0,c) [c,s-c) [s-c,s); the box [0,c) [c,b-c) [b-c,b) */
+static int slice_axis(int b, int s, int c, short *src, short *dst, short *len, int max) {
+    int n = 0, mid = s - 2 * c;
+    if (b < 2 * c || mid <= 0) return -1;
+    src[n] = 0; dst[n] = 0; len[n] = (short)c; n++;
+    for (int d = c; d < b - c; d += mid) {
+        if (n >= max - 1) return -1;
+        int l = b - c - d < mid ? b - c - d : mid;
+        src[n] = (short)c; dst[n] = (short)d; len[n] = (short)l; n++;
+    }
+    src[n] = (short)(s - c); dst[n] = (short)(b - c); len[n] = (short)c; n++;
+    return n;
+}
+
+int talk_nine_slice(int bw, int bh, int sw, int sh, int c, int centre, TalkSlice *out, int max) {
+    short xs[64], xd[64], xl[64], ys[64], yd[64], yl[64];
+    int nx = slice_axis(bw, sw, c, xs, xd, xl, 64), ny = slice_axis(bh, sh, c, ys, yd, yl, 64);
+    if (nx < 0 || ny < 0) return 0;
+    int need = centre ? nx * ny : 2 * nx + 2 * ny - 4;
+    if (need > max) return 0;
+    int n = 0;
+    /* the corners first (the box's top-left is out[0]), then everything else */
+    int cx[2] = { 0, nx - 1 }, cy[2] = { 0, ny - 1 };
+    for (int j = 0; j < 2; j++)
+        for (int i = 0; i < 2; i++) out[n++] = (TalkSlice){ xs[cx[i]], ys[cy[j]], xd[cx[i]], yd[cy[j]], xl[cx[i]], yl[cy[j]] };
+    for (int j = 0; j < ny; j++)
+        for (int i = 0; i < nx; i++) {
+            if ((i == 0 || i == nx - 1) && (j == 0 || j == ny - 1)) continue;
+            if (!centre && i > 0 && i < nx - 1 && j > 0 && j < ny - 1) continue;
+            out[n++] = (TalkSlice){ xs[i], ys[j], xd[i], yd[j], xl[i], yl[j] };
+        }
+    return n;
+}

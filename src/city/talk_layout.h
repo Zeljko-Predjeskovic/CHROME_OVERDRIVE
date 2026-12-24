@@ -49,6 +49,14 @@ TalkRect talk_choice_rect(int k, int n, int has_portrait);
 TalkRect talk_card_rect(void);
 TalkRect talk_board_rect(int rows);
 TalkRect talk_board_row(int k);
+
+/* B24: one piece of a 9-slice frame: source rect (sx, sy, w, h) drawn 1:1 at (dx, dy) in the box */
+typedef struct { short sx, sy, dx, dy, w, h; } TalkSlice;
+#define TALK_SLICE_MAX 128
+/* fills out[] with the pieces that cover a bw x bh box from a sw x sh source with corner c; corners
+ * once, edges (and with centre=1 the centre) repeated 1:1, the last piece cropped. Returns the count,
+ * 0 if max is too small. centre=0 leaves the inner rect to the caller (one flat quad instead of ~260) */
+int  talk_nine_slice(int bw, int bh, int sw, int sh, int c, int centre, TalkSlice *out, int max);
 TalkRect talk_board_row_of(int k, int rows);   /* row k of a board sized for `rows` */
 
 /* C16: the speaker's name colour, 0xRRGGBB: jackals red, machine cyan, fixers amber, street green */

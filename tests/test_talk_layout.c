@@ -144,3 +144,39 @@ TEST(talk_board_fits_its_rows_and_journal_text_fits_its_panel) {
     EXPECT(8 + TALK_JOURNAL_COLS * TALK_CHAR_W <= TALK_JOURNAL_W - 4);
     EXPECT(TALK_JOURNAL_COLS >= 30);
 }
+
+/* B24: the dialogue box draws ui_dialogue_frame as a 9-slice: corners once, edges and centre repeated
+ * 1:1 (no stretching), the last piece of each run cropped. Every box pixel is covered exactly once. */
+TEST(talk_nine_slice_covers_the_box_once_with_whole_pieces) {
+    static TalkSlice s[512];
+    int n = talk_nine_slice(TALK_BOX_W, TALK_BOX_H, 32, 32, 10, 1, s, 512);
+    EXPECT(n > 9 && n <= 512);
+    static unsigned char hit[TALK_BOX_H][TALK_BOX_W];
+    memset(hit, 0, sizeof(hit));
+    int ok_src = 1, ok_dst = 1;
+    for (int i = 0; i < n; i++) {
+        if (s[i].sx < 0 || s[i].sy < 0 || s[i].sx + s[i].w > 32 || s[i].sy + s[i].h > 32 || s[i].w <= 0 || s[i].h <= 0) ok_src = 0;
+        if (s[i].dx < 0 || s[i].dy < 0 || s[i].dx + s[i].w > TALK_BOX_W || s[i].dy + s[i].h > TALK_BOX_H) { ok_dst = 0; continue; }
+        for (int y = 0; y < s[i].h; y++)
+            for (int x = 0; x < s[i].w; x++) hit[s[i].dy + y][s[i].dx + x]++;
+    }
+    EXPECT(ok_src);
+    EXPECT(ok_dst);
+    int once = 1;
+    for (int y = 0; y < TALK_BOX_H; y++)
+        for (int x = 0; x < TALK_BOX_W; x++) once &= hit[y][x] == 1;
+    EXPECT(once);
+    /* the four corners come from the four source corners */
+    EXPECT_EQ(s[0].sx, 0); EXPECT_EQ(s[0].sy, 0); EXPECT_EQ(s[0].dx, 0); EXPECT_EQ(s[0].dy, 0);
+    int far = 0;
+    for (int i = 0; i < n; i++) far |= s[i].sx == 22 && s[i].sy == 22 && s[i].dx == TALK_BOX_W - 10 && s[i].dy == TALK_BOX_H - 10;
+    EXPECT(far);
+    /* too small a buffer draws nothing rather than half a frame */
+    EXPECT_EQ(talk_nine_slice(TALK_BOX_W, TALK_BOX_H, 32, 32, 10, 1, s, 8), 0);
+    /* centre=0 (the game): only the ring, inside TALK_SLICE_MAX, nothing in the inner rect */
+    int m = talk_nine_slice(TALK_BOX_W, TALK_BOX_H, 32, 32, 10, 0, s, TALK_SLICE_MAX);
+    EXPECT(m > 4 && m <= TALK_SLICE_MAX);
+    int ring = 1;
+    for (int i = 0; i < m; i++) ring &= s[i].dx < 10 || s[i].dy < 10 || s[i].dx + s[i].w > TALK_BOX_W - 10 || s[i].dy + s[i].h > TALK_BOX_H - 10;
+    EXPECT(ring);
+}

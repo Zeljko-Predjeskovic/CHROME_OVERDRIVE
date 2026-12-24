@@ -72,7 +72,16 @@ static void dialogue_box(const Game *g) {
     uint32_t fc = rgb(talk_faction_rgb(d->faction));
     TalkRect box = talk_box();
     int fw = 0, fh = 0;
-    if (draw_ui_size("ui_dialogue_frame", &fw, &fh) && fw >= box.w - 32) draw_ui("ui_dialogue_frame", 0, (float)box.x, (float)box.y, C_WHITE);
+    static TalkSlice sl[TALK_SLICE_MAX];   /* B24: the frame's ring as a 9-slice (1:1), the inside one quad */
+    int ns = draw_ui_size("ui_dialogue_frame", &fw, &fh) ? talk_nine_slice(box.w, box.h, fw, fh, 10, 0, sl, TALK_SLICE_MAX) : 0;
+    if (ns > 0) {
+        gfx_rect((float)(box.x + 10), (float)(box.y + 10), (float)(box.w - 20), (float)(box.h - 20), RGBA(8, 10, 26, 236));
+        for (int y = box.y + 12; y < box.y + box.h - 10; y += 4)   /* the frame's scanlines, period 4 */
+            gfx_rect((float)(box.x + 10), (float)y, (float)(box.w - 20), 1, RGBA(20, 26, 54, 160));
+    }
+    if (ns > 0)
+        for (int i = 0; i < ns; i++)
+            draw_ui_crop("ui_dialogue_frame", 0, sl[i].sx, sl[i].sy, sl[i].w, sl[i].h, (float)(box.x + sl[i].dx), (float)(box.y + sl[i].dy), C_WHITE);
     else panel(box, C_CYAN);
     gfx_line((float)box.x, (float)box.y, (float)(box.x + 120), (float)box.y, 2, fc);
     gfx_text((float)(box.x + TALK_PAD), (float)(box.y + 6), d->speaker, fc, 1);
