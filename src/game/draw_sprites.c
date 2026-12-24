@@ -107,6 +107,7 @@ void draw_sprites_init(void) {
         return;
     }
     int added = 0;
+    if (s_pak.npages > GFX_PAGES_MAX) LOG_I("chrome.pak: %d pages, only %d load (GFX_PAGES_MAX)", s_pak.npages, GFX_PAGES_MAX);
     for (int i = 0; i < s_pak.npages && i < GFX_PAGES_MAX; i++) {
         const PakPage *p = &s_pak.pages[i];
         s_page[i] = gfx_page_add(p->fmt, p->w, p->h, pak_pixels(&s_pak, i), p->pixel_bytes, pak_clut(&s_pak, i),

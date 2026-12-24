@@ -79,3 +79,14 @@ class CityPackTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PageLimitTest(unittest.TestCase):
+    """C80: the engine drops every pak page past GFX_PAGES_MAX without a sound, so the built pak
+    (run + city pages) has to fit the limit as a whole."""
+    def test_the_built_pak_fits_gfx_pages_max(self):
+        p = os.path.join(ROOT, "assets", "build", "chrome.pak")
+        if not os.path.exists(p):
+            self.skipTest("no assets/build/chrome.pak (make assets)")
+        pk = pak.read(open(p, "rb").read())
+        self.assertLessEqual(len(pk.pages), gfx_pages_max())

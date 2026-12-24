@@ -59,7 +59,7 @@ void gfx3d_line(float x0, float y0, float x1, float y1, float h, float w, uint32
 /* ---- textures from chrome.pak (B18): pages are T4/T8 swizzled with a 32-bit CLUT. A page goes
  * to VRAM while it fits (in the order added), else the GE reads it from RAM. Pixels and CLUT must
  * stay alive and unchanged (the pak buffer). Binding is tracked: the same page twice costs nothing. */
-#define GFX_PAGES_MAX 96
+#define GFX_PAGES_MAX 160   /* B23 C80: run pages + city pages (129 in Build 23) */
 enum { GFX_SPR_OPAQUE, GFX_SPR_BLEND, GFX_SPR_FLASH, GFX_SPR_ADD };
 int  gfx_page_add(int fmt, int w, int h, const void *pixels, uint32_t bytes, const uint32_t *clut, int clut_entries, int repeat);
 typedef struct { int pages, vram_pages; uint32_t vram_fixed, vram_pages_bytes, vram_free, ram_bytes; } GfxTexStats;
