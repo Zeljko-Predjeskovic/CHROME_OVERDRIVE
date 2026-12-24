@@ -9,7 +9,7 @@ OBJS   = src/main.o src/core/log.o src/core/log_file.o src/core/arena.o src/core
          src/game/hub.o src/game/draw_hub.o src/run/meta_store.o \
          src/game/city_view.o src/game/draw_city.o
 
-CFLAGS   = -Isrc -MMD -MP -O2 -G0 -Wall -Wextra -Wdouble-promotion -Wno-unused-parameter -std=gnu11 $(CFLAGS_EXTRA)
+CFLAGS   = -Isrc -MMD -MP -O2 -G0 -ffp-contract=off -Wall -Wextra -Wdouble-promotion -Wno-unused-parameter -std=gnu11 $(CFLAGS_EXTRA)
 CXXFLAGS = $(CFLAGS) -fno-exceptions -fno-rtti
 ASFLAGS  = $(CFLAGS)
 LIBS     = -lpspgu -lpsppower -lpspaudiolib -lpspaudio -lm
@@ -32,6 +32,7 @@ endif
 OBJS += $(patsubst %.c,%.o,$(wildcard src/gen/*.c))
 # B23 open city (docs/CITY_SPEC.md)
 OBJS += $(patsubst %.c,%.o,$(wildcard src/city/*.c))
+OBJS += $(patsubst %.c,%.o,$(wildcard src/time/*.c))   # TIME_SPEC Z0/Z1
 OBJS += src/game/city_flow.o
 OBJS += src/game/draw_talk.o
 
@@ -62,11 +63,11 @@ endif
 
 # ---- native unit tests: everything under test is pure C (combat rules, core utilities)
 HOSTCC ?= cc
-TEST_SRC = $(wildcard tests/*.c) $(wildcard src/combat/*.c) $(wildcard src/progress/*.c) $(wildcard src/run/*.c) src/game/run_flow.c src/game/progress_flow.c src/input.c src/game/game.c src/game/bot.c src/game/bot_build.c src/game/stats.c src/core/log.c src/core/arena.c src/core/budget.c src/core/sleep_save.c src/core/save_queue.c src/core/framerate.c src/audio/synth.c src/audio/music_engine.c src/audio/music_tracks.c src/game/music_pick.c src/core/pak.c src/game/anim.c src/game/decor.c src/game/hud_names.c src/game/stealth_flow.c src/game/hub.c src/game/boss.c src/game/city_view.c $(wildcard src/stealth/*.c) $(wildcard src/gen/*.c) $(wildcard src/city/*.c) src/game/city_flow.c src/time/determinism.c
+TEST_SRC = $(wildcard tests/*.c) $(wildcard src/combat/*.c) $(wildcard src/progress/*.c) $(wildcard src/run/*.c) src/game/run_flow.c src/game/progress_flow.c src/input.c src/game/game.c src/game/bot.c src/game/bot_build.c src/game/stats.c src/core/log.c src/core/arena.c src/core/budget.c src/core/sleep_save.c src/core/save_queue.c src/core/framerate.c src/audio/synth.c src/audio/music_engine.c src/audio/music_tracks.c src/game/music_pick.c src/core/pak.c src/game/anim.c src/game/decor.c src/game/hud_names.c src/game/stealth_flow.c src/game/hub.c src/game/boss.c src/game/city_view.c $(wildcard src/stealth/*.c) $(wildcard src/gen/*.c) $(wildcard src/city/*.c) src/game/city_flow.c src/time/determinism.c src/time/recorder.c src/time/selftest.c
 .PHONY: test sounds music test-tools test-editor assets data editor infil-export
 test:
 	@mkdir -p build
-	$(HOSTCC) -std=c11 -O1 -Wall -Wextra -Werror -Wdouble-promotion -Wimplicit-fallthrough -Isrc -Itests $(TEST_SRC) -lm -o build/unit_tests
+	$(HOSTCC) -std=c11 -O1 -ffp-contract=off -Wall -Wextra -Werror -Wdouble-promotion -Wimplicit-fallthrough -Isrc -Itests $(TEST_SRC) -lm -o build/unit_tests
 	@./build/unit_tests
 
 # Python tools (pixgen, sprite_pack): unit tests on the Mac

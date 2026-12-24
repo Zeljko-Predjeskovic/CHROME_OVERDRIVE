@@ -82,11 +82,12 @@ TEST(neutral_data_keeps_the_recorded_bench_hashes) {
     EXPECT_EQ(gm, bench_game());
 #ifdef __APPLE__
     /* the recorded values come from the Mac's libm: Linux glibc rounds sinf/cosf/atan2f differently in
-     * the last bit and a long fight drifts (CI, B21) - so the exact hashes are a Mac-only regression check */
-    EXPECT_EQ(a, 0x63f4c2bdu);   /* katana vs two punks, random pads incl. overdrive */
-    EXPECT_EQ(b, 0x1e4348eau);   /* + pistol, lock-on and a Gunslinger */
-    EXPECT_EQ(gm, 0xe5eec24au);  /* the whole game with random buttons, incl. the switch button */
+     * the last bit and a long fight drifts (CI, B21) - so the exact hashes are a Mac-only regression check.
+     * Recorded again for Z1: the tests build with -ffp-contract=off now (no fused multiply-add, like the PSP) */
+    EXPECT_EQ(a, 0x98c7976eu);   /* katana vs two punks, random pads incl. overdrive */
+    EXPECT_EQ(b, 0x7c019defu);   /* + pistol, lock-on and a Gunslinger */
+    EXPECT_EQ(gm, 0xcd8380c8u);  /* the whole game with random buttons, incl. the switch button */
 #else
-    printf("  bench hashes on this platform: %08x %08x %08x (Mac golden: 63f4c2bd 1e4348ea e5eec24a)\n", a, b, gm);
+    printf("  bench hashes on this platform: %08x %08x %08x (Mac golden: 98c7976e 7c019def cd8380c8)\n", a, b, gm);
 #endif
 }

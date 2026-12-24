@@ -284,6 +284,7 @@ static Item item(Game *g, int i) {
     case DBG_STATUS:        return (Item){ "STATUS ON LOCK (X)", &g->dbg.status, 0, ST_COUNT - 2, 1 };
     case DBG_MODE:          return (Item){ "MODE", &g->mode, GAME_MODE_WAVES, GAME_MODE_RUN, 1 };
     case DBG_RULES:         return (Item){ "UPGRADE RULES", &g->dbg.rules, 0, 7, 1 };
+    case DBG_TIMETEST:      return (Item){ "TIME SELFTEST (X)", &g->dbg.timetest, g->dbg.timetest, g->dbg.timetest, 1 };
     default:                return (Item){ "RESET VALUES (X)", 0, 0, 0, 0 };
     }
 }
@@ -301,6 +302,7 @@ void game_menu_line(int i, const Game *g, char *out, int n) {
     else if (i == DBG_STATUS) snprintf(v, sizeof(v), "%s", g_status[*it.v + 1].name);
     else if (i == DBG_MODE) snprintf(v, sizeof(v), "%s", *it.v == GAME_MODE_RUN ? "RUN" : "WAVES");
     else if (i == DBG_RULES) snprintf(v, sizeof(v), "%s", k_dbg_rules_name[*it.v]);
+    else if (i == DBG_TIMETEST) snprintf(v, sizeof(v), "%s", *it.v == DBG_TT_ASKED ? "RUNNING" : *it.v == DBG_TT_OK ? "OK" : *it.v == DBG_TT_FAIL ? "FAIL" : "-");
     else snprintf(v, sizeof(v), "%d", *it.v);
     snprintf(out, (size_t)n, "%-18s %s", it.name, v);
 }
@@ -321,6 +323,7 @@ static void menu(Game *g, unsigned pressed) {
     } else if (pressed & (PAD_CROSS | PAD_RIGHT)) {
         combat_tuning_reset();
     }
+    if (d->sel == DBG_TIMETEST && (pressed & PAD_CROSS)) d->timetest = DBG_TT_ASKED;   /* Z1: main.c runs it */
     if (d->sel == DBG_SPAWN && (pressed & PAD_CROSS)) game_debug_spawn(g, k_spawn_kind[d->spawn]);
     if ((d->sel == DBG_MELEE2 || d->sel == DBG_GUN) && (pressed & (PAD_LEFT | PAD_RIGHT))) apply_loadout(g);
     if (d->sel == DBG_RULES && (pressed & (PAD_LEFT | PAD_RIGHT))) apply_debug_rules(g);

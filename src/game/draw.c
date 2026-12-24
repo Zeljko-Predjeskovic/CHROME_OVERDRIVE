@@ -355,14 +355,14 @@ static void draw_info(const Game *g) {
 }
 
 static void draw_menu(const Game *g) {
-    const float x = SCR_W - 186, y = 34, w = 182, h = 26 + DBG_COUNT * 11;
+    const float x = SCR_W - 186, y = 4, w = 182, h = 24 + DBG_COUNT * 11;   /* Z1: 22 lines fit 272 px */
     char s[48];
     gfx_rect(x, y, w, h, RGBA(6, 8, 20, 220));
     gfx_frame(x, y, w, h, 1, C_NEON_PINK);
     gfx_text(x + 6, y + 5, "DEBUG", C_NEON_PINK, 1);
     gfx_text(x + 44, y + 5, "SELECT CLOSE  R STEP", RGBA(150, 150, 180, 255), 1);
     for (int i = 0; i < DBG_COUNT; i++) {
-        float ly = y + 20 + (float)i * 11;
+        float ly = y + 19 + (float)i * 11;
         if (i == g->dbg.sel) gfx_rect(x + 2, ly - 2, w - 4, 11, RGBA(255, 60, 200, 70));
         game_menu_line(i, g, s, sizeof(s));
         gfx_text(x + 6, ly, s, i == g->dbg.sel ? C_WHITE : RGBA(190, 190, 210, 255), 1);

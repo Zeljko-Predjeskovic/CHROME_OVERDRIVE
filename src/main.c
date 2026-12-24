@@ -28,11 +28,12 @@
 #include "game/music_pick.h"
 #include "game/draw_hub.h"
 #include "game/draw_city.h"
+#include "time/selftest.h"
 #ifdef AUTOTEST
 #include "autotest.h"
 #endif
 
-#define BUILD_NUMBER 24
+#define BUILD_NUMBER 25
 
 PSP_MODULE_INFO("CHROME", 0, 1, 0);
 PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER | THREAD_ATTR_VFPU);
@@ -101,6 +102,36 @@ static int meta_save_offer(const MetaState *m) {
     sceKernelSignalSema(g_saveSema, 1);
     return 1;
 }
+
+
+#ifndef RELEASE
+/* TIME_SPEC Z1 (T36): debug menu TIME SELFTEST. One frame shows RUNNING, then the test blocks for a
+ * few seconds (one minute of a run, simulated twice) and writes OK or FAIL back into the menu */
+static int time_selftest_log(void) {
+    LOG_I("time selftest: start (run seed %u, %d frames twice, melee bot)", TIME_SELFTEST_SEED, TIME_SELFTEST_FRAMES);
+    unsigned t0 = sceKernelGetSystemTimeLow();
+    TimeSelftest r;
+    time_selftest(&r, sceKernelGetSystemTimeLow);
+    unsigned ms = (sceKernelGetSystemTimeLow() - t0) / 1000u;
+    if (r.ok)
+        LOG_I("time selftest: OK - the PSP repeats itself; digest %08x, Mac %08x (%s), %u ms", (unsigned)r.hash,
+              (unsigned)TIME_GOLDEN, r.same_as_mac ? "same" : "different", ms);
+    else
+        LOG_E("time selftest: FAIL at frame %d (%s); digest %08x, Mac %08x, %u ms", r.bad_frame,
+              r.bad_field ? r.bad_field : "?", (unsigned)r.hash, (unsigned)TIME_GOLDEN, ms);
+    LOG_I("time recorder: %d frames in %u bytes (%u.%02u a frame), 3 figures backwards %u ns a frame (T31: <= 300000)",
+          r.rec_frames, (unsigned)r.rec_bytes, r.rec_frames ? (unsigned)(r.rec_bytes * 100u / (unsigned)r.rec_frames) / 100u : 0u,
+          r.rec_frames ? (unsigned)(r.rec_bytes * 100u / (unsigned)r.rec_frames) % 100u : 0u, r.back3_ns);
+    return r.ok;
+}
+static __attribute__((unused)) void time_selftest_poll(Game *g) {
+    static int shown;
+    if (g->dbg.timetest != DBG_TT_ASKED) { shown = 0; return; }
+    if (!shown++) return;
+    g->dbg.timetest = time_selftest_log() ? DBG_TT_OK : DBG_TT_FAIL;
+    shown = 0;
+}
+#endif
 
 static void meta_save_poll(void) {
     int n;
@@ -262,6 +293,9 @@ int main(int argc, char **argv) {
     draw_init();
     draw_sprites_init();   /* B18: chrome.pak; graybox without it */
     game_init(&g_game);
+#if defined(AUTOTEST) && !defined(RELEASE)
+    time_selftest_log();   /* Z1: the picture test logs it once (PPSSPP: does it run - yes/no) */
+#endif
 #ifdef AUTOTEST
     autotest_init(&g_game);
 #else
@@ -333,6 +367,9 @@ int main(int argc, char **argv) {
 
         unsigned t0 = sceKernelGetSystemTimeLow();
         game_update(&g_game, held, pressed, lx, ly);
+#ifndef RELEASE
+        time_selftest_poll(&g_game);   /* Z1: a debug-menu request, between two frames */
+#endif
         unsigned t1 = sceKernelGetSystemTimeLow();
         if (g_game.mode == GAME_MODE_HUB) draw_hub(&g_game, &st);   /* B21 */
         else { draw_frame(&g_game, &st); draw_hub_overlay(&g_game); }

@@ -115,3 +115,26 @@ TEST(debug_settings_survive_a_restart) {
     EXPECT_EQ(g_tune.walk_x10, 25);
     combat_tuning_reset();
 }
+
+/* Z1 (T36): X on TIME SELFTEST asks for the test; main.c runs it and writes OK or FAIL back */
+TEST(time_selftest_item_asks_for_the_test) {
+    fresh();
+    tap(PAD_SELECT);
+    while (s_g.dbg.sel != DBG_TIMETEST) tap(PAD_DOWN);
+    tap(PAD_RIGHT);                                   /* not a value: left/right change nothing */
+    tap(PAD_LEFT);
+    EXPECT_EQ(s_g.dbg.timetest, DBG_TT_NONE);
+    tap(PAD_CROSS);
+    EXPECT_EQ(s_g.dbg.timetest, DBG_TT_ASKED);
+    char line[48];
+    game_menu_line(DBG_TIMETEST, &s_g, line, sizeof(line));
+    EXPECT(strstr(line, "TIME SELFTEST") != 0);
+    EXPECT(strstr(line, "RUNNING") != 0);
+    s_g.dbg.timetest = DBG_TT_OK;
+    game_menu_line(DBG_TIMETEST, &s_g, line, sizeof(line));
+    EXPECT(strstr(line, "OK") != 0);
+    s_g.dbg.timetest = DBG_TT_FAIL;
+    game_menu_line(DBG_TIMETEST, &s_g, line, sizeof(line));
+    EXPECT(strstr(line, "FAIL") != 0);
+    EXPECT(g_tune.walk_x10 == 18);                    /* X here is not RESET VALUES */
+}

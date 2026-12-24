@@ -25,7 +25,12 @@ typedef struct {
 
 /* the Game member at a byte offset (diagnostics) */
 const char *det_field_at(size_t off);
+/* FNV-1a of the whole Game: for checks inside one process (it hashes pointers too, and their values
+ * differ from process to process and from Mac to PSP) */
 uint32_t det_hash(const Game *g);
+/* FNV-1a of the values that matter, without pointers or padding: the same on every machine that
+ * computes the same game (Mac against PSP, T36) */
+uint32_t det_digest(const Game *g);
 /* checkpoints of a section: frame 0 (after start) and after every `every` frames */
 int det_snap_count(int frames, int every);
 /* pass 1 (record): plays with `in`, fills inputs[frames] and snaps[det_snap_count]; returns its hash */
@@ -34,4 +39,10 @@ uint32_t det_record(Game *g, DetStartFn start, uint32_t seed, DetInputFn in, voi
 /* pass 2 (replay): starts again, feeds `inputs`, compares with `snaps` */
 DetResult det_replay(Game *g, DetStartFn start, uint32_t seed, const DetInput *inputs, int frames,
                      int every, const Game *snaps);
+
+/* the same with a hash per checkpoint instead of a copy (4 bytes instead of 30 KB: for the PSP) */
+uint32_t det_record_hashes(Game *g, DetStartFn start, uint32_t seed, DetInputFn in, void *st,
+                           int frames, int every, DetInput *inputs, uint32_t *hashes);
+DetResult det_replay_hashes(Game *g, DetStartFn start, uint32_t seed, const DetInput *inputs, int frames,
+                            int every, const uint32_t *hashes);
 #endif

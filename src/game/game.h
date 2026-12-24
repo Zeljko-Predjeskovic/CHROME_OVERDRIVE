@@ -35,7 +35,8 @@ typedef struct { float x, y; int age; } Ghost;
 /* debug tools (ROADMAP 1a): Select opens the menu and freezes the fight; D-pad picks and changes
  * values, R steps one frame, X on RESET restores the spec values */
 enum { DBG_HITBOXES, DBG_INFO, DBG_SPEED, DBG_PERFECT_PARRY, DBG_PARRY, DBG_DASH_FROM, DBG_DASH_TO,
-       DBG_PERFECT_DODGE, DBG_HITSTOP, DBG_WALK, DBG_OD_DRAIN, DBG_REACT, DBG_TOKENS, DBG_SPAWN, DBG_MELEE2, DBG_GUN, DBG_STATUS, DBG_MODE, DBG_RULES, DBG_RESET, DBG_COUNT };
+       DBG_PERFECT_DODGE, DBG_HITSTOP, DBG_WALK, DBG_OD_DRAIN, DBG_REACT, DBG_TOKENS, DBG_SPAWN, DBG_MELEE2, DBG_GUN, DBG_STATUS, DBG_MODE, DBG_RULES, DBG_TIMETEST, DBG_RESET, DBG_COUNT };
+enum { DBG_TT_NONE, DBG_TT_ASKED, DBG_TT_OK, DBG_TT_FAIL };
 typedef struct {
     int open, sel;
     int hitboxes, info;
@@ -45,6 +46,7 @@ typedef struct {
     int slow;                      /* 0..3: the fight runs every 1, 2, 4 or 8 frames */
     int slow_tick;
     unsigned acc_pressed;          /* presses during skipped frames are kept for the next step */
+    int timetest;                  /* Z1 TIME SELFTEST: DBG_TT_* (main.c runs it between two frames) */
 } DebugState;
 
 enum { GAME_MODE_WAVES, GAME_MODE_RUN, GAME_MODE_STEALTH, GAME_MODE_HUB, GAME_MODE_CITY };   /* B23: CITY = the open city (city_flow.h, CITY_SPEC C1) */   /* debug menu MODE (B14); STEALTH from the hub (S1); B21: HUB = the hideout (hub.h) */

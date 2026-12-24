@@ -1,6 +1,6 @@
 # CHROME//OVERDRIVE – Zeit-Spezifikation „Inversion“
 
-**Version 0.2** · 2026-12-24 · Status: **Entwurf**, Z0 gebaut. Das Grundmodell (T7–T11, T13, T14) hat der Nutzer
+**Version 0.3** · 2026-12-24 · Status: **Entwurf**, Z0 und Z1 gebaut. Das Grundmodell (T7–T11, T13, T14) hat der Nutzer
 am 2026-12-24 im Gespräch festgelegt. Alle anderen Punkte sind Vorschläge und warten auf Freigabe.
 
 Diese Spezifikation beschreibt die Zeitumkehr als Kernmechanik für das ganze Spiel, auf lange Sicht.
@@ -14,6 +14,7 @@ CHROME//OVERDRIVE (Neon Row, Machine Division, HALCYON, Chrome Jackals).
 |---|---|---|
 | 0.1 | 2026-12-24 | Erste Fassung: Grundmodell vom Nutzer (T7–T11, T13, T14), technischer Plan, Vorschläge T1–T6, T12, T15–T35 |
 | 0.2 | 2026-12-24 | Z0 gebaut (Auftrag Nutzer „Z0 starten“): Determinismus-Gate T28, Abschnitt 4.2 ergänzt |
+| 0.3 | 2026-12-24 | Z1 gebaut (Auftrag Nutzer „Z1 starten“): Rekorder, PSP-Selbsttest T36; Vorschläge T37–T39 |
 
 ## 1. Das Grundmodell (vom Nutzer festgelegt)
 
@@ -110,6 +111,26 @@ CHROME//OVERDRIVE (Neon Row, Machine Division, HALCYON, Chrome Jackals).
 - **T27 Wiedergabe:** Eine Aufzeichnung wird Frame für Frame gezeigt, vorwärts oder rückwärts. Es wird
   nichts neu simuliert, das kostet fast nichts.
 
+- **Stand Z1 (gebaut, Build 25):** `src/time/recorder.c`, Tests in `tests/test_recorder.c`. Eine Figur
+  kostet **2,2–2,5 Byte pro Frame** (gemessen über 10 Minuten Run, Infiltration und Stadt), roh 18 Byte:
+  Position, Blick, Aktion, Aktions-Frame und -Länge, Leben, Waffen, Hack, Flags, Parade. Alle 64 Frames
+  ein Schlüsselbild, dazwischen nur Abweichungen von der Vorhersage. Vorwärts, rückwärts und springend
+  exakt; eine nachgebaute Figur zeigt dieselbe Animation wie die echte. Eine Stunde Spiel mit 4 Figuren
+  sind damit rund 2,2 MB.
+  Abweichung von T25: Die Ereignis-Bits (Schuss, Treffer, Hack, Tür) und T26 (Projektile als Ereignisse)
+  sind noch nicht drin, sie kommen mit Z2, wenn der Testraum Schüsse braucht.
+  Kosten (T31): 3 Figuren an 3 Stellen rückwärts lesen kostet 0,5 µs pro Frame auf dem Mac, 52 µs in
+  PPSSPP (keine Hardware-Zahl). Die echte Zahl schreibt der Selbsttest ins Log.
+- **T37 (Vorschlag):** Eigene Mathematik für `sinf`/`cosf`/`atan2f` (Tabellen oder feste Formeln). Dann
+  rechnen Mac und PSP Bit für Bit gleich, und der Mac könnte Aufzeichnungen der PSP nachprüfen. Für das
+  Spiel selbst nicht nötig: dort rechnet nur die PSP.
+- **T38 (Vorschlag):** Jede Figur bekommt ihren eigenen Lese-Cache (Abspielkopf). Drei Figuren an
+  verschiedenen Stellen entpacken sich heute gegenseitig den Block weg; mit eigenem Cache wäre Lesen
+  etwa 40-mal billiger. Erst nötig, falls die PSP-Messung über ~100 µs liegt.
+- **T39 (Vorschlag):** Der Selbsttest läuft auch in der Release-Version einmal still beim ersten Start
+  einer Inversions-Mission und schreibt nur ins Log. So sieht man in fremden Logs, ob eine Konsole
+  abweicht.
+
 ### 4.2 Determinismus
 
 - Die Simulation ist schon deterministisch (feste 60-Hz-Schritte, Seeds, Golden-Hashes in den Tests,
@@ -121,9 +142,13 @@ CHROME//OVERDRIVE (Neon Row, Machine Division, HALCYON, Chrome Jackals).
   Tasten, ohne START und △) laufen je 10 Minuten. Der Vergleich nimmt das ganze `Game` (30 KB) jede
   Sekunde und ist auf Anhieb Bit für Bit gleich. Ein Fehler nennt Frame, Byte und Feld. Eingaben kosten
   4 Byte pro Frame (`DetInput`), die Grundlage für den Rekorder in Z1.
-- **T36 (Vorschlag):** Das Gate prüft nur auf dem Mac. Ob die PSP mit demselben Seed und denselben
-  Eingaben genau dasselbe rechnet (anderer Compiler, andere Gleitkomma-Einheit), braucht in Z1 einen
-  eigenen Test: Hashes vom PSP-Lauf ins Log schreiben und auf dem Mac nachrechnen.
+- **T36 (gebaut in Z1):** Selbsttest auf der PSP: Debug-Menü „TIME SELFTEST (X)“ (nicht im Release).
+  Eine Minute Run wird zweimal gerechnet, jede Sekunde ein Hash; OK heißt, die PSP wiederholt sich
+  selbst, und das ist alles, was die Inversion braucht. Zusätzlich vergleicht er einen zeigerfreien
+  Digest mit dem Mac-Wert `TIME_GOLDEN`. Befund: Der Mac rechnete mit FMA (Multiplizieren und Addieren
+  in einem Schritt), die PSP nicht (0 `madd.s` im ELF); die Tests bauen jetzt ohne FMA. Bleibende
+  Abweichung: die libm (`sinf`, `atan2f`) von Mac und PSP runden im letzten Bit anders, in PPSSPP ist
+  der Digest daher anders als auf dem Mac (T37).
 - **T28 Determinismus-Gate:** Ein Test spielt einen Abschnitt mit Bot-Eingaben, zeichnet auf, setzt
   zurück, spielt die Aufzeichnung neu ein und vergleicht den Zustand Bit für Bit, alle 60 Frames. Er
   läuft für Kampf, Infiltration und Stadt. Ohne grünes Gate wird nichts aus Abschnitt 5 gebaut.
