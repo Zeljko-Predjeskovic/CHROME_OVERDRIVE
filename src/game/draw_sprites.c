@@ -190,6 +190,7 @@ static AnimSet set_of(const Game *g, int i) {
     case AI_RAZOR: return ANIM_SET_RAZOR;
     case AI_SWARM: return ANIM_SET_DRONE;   /* B20: the drone's animation, drawn small (draw_swarm) */
     case AI_BOSS: return ANIM_SET_BOSS;     /* B21: boss_p1/p2/p3 by phase (anim.c) */
+    case AI_ENFORCER: return ANIM_SET_MINIBOSS;   /* B24 (V83): miniboss_*, 128 x 128 cells like the boss */
     default: return a->hover ? ANIM_SET_DRONE : ANIM_SET_PUNK;
     }
 }

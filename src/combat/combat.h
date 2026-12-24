@@ -107,6 +107,7 @@ extern const ActionDef g_arm_blade; /* B16, V55: the Scythe arm lunge, the same 
 extern const Moveset g_boss_p1;     /* coat: cleaver chain, shoulder charge */
 extern const Moveset g_boss_p2;     /* coat off: shorter chain, jump slam (shock ring) */
 extern const Moveset g_boss_p3;     /* overdrive: fast chain, charge, spin slam from the chain */
+extern const Moveset g_enforcer;     /* B24 miniboss (V79): white 2-hit combo, red charge, red ground slam from the combo */
 
 /* ---- stat modifiers (B12, V44): the one place upgrades and cyberware change an actor's numbers.
  * Every field is a percent or a flat bonus ADDED to the base; all zero (what combat_add sets) means

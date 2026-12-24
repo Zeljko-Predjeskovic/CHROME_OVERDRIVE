@@ -1,6 +1,6 @@
 # CHROME//OVERDRIVE – Combat-Spezifikation
 
-**Version 1.14** · 2026-12-23 · gehört zu GDD v0.3 · Status: **freigegeben** (F1–F6, V1–V60; V61–V67 Auftrag Nutzer 2026-12-23, umgesetzt)
+**Version 1.15** · 2026-12-24 · gehört zu GDD v0.3 · Status: **freigegeben** (F1–F6, V1–V60; V61–V67 Auftrag Nutzer 2026-12-23, umgesetzt; V78–V84 Auftrag Nutzer 2026-12-24, umgesetzt)
 
 Diese Spezifikation beschreibt den Kampf von Prototyp 1a und 1b so genau, dass er ohne Rückfragen
 umgesetzt und getestet werden kann. Alle Zahlen sind **Startwerte** zum Ausprobieren auf der PSP; sie
@@ -27,6 +27,7 @@ Markierungen wie im GDD: **[B]** bestätigt, **[V]** Vorschlag, **[F]** frühere
 | 1.12 | 2026-12-22 | Abschnitte 20–22 neu: Quickhacks und HUD (V24–V33), Waffen und Statuseffekte (V34–V45), Regeln für Upgrades und Cyberware (V46–V60). Freigegebene Regeln unverändert |
 | 1.13 | 2026-12-22 | V24–V60 freigegeben, ohne Änderung; dazu Abschnitt 6 korrigiert: Upload im eigenen Overdrive viermal statt fünfmal schneller (V32) |
 | 1.14 | 2026-12-23 | Abschnitt 23 neu: Spieltest des Nutzers. Fairere Wachdrohne (V61–V63), Dauerfeuer durch Halten (V64), Drohnenschwarm (V65–V67). Auftrag Nutzer 2026-12-23, umgesetzt in Build 20 |
+| 1.15 | 2026-12-24 | Abschnitt 25 neu: Miniboss „Enforcer“ (V78–V84). Auftrag Nutzer 2026-12-24 (Roadmap), umgesetzt in Build 24 |
 
 ---
 
@@ -601,3 +602,30 @@ Frame-Daten (alle Signale nach Abschnitt 9: weiß ≥ 14, rot ≥ 24, rote Fläc
 | 2, 3 | Armkanone | Laser 36 + 3 | 3 × 3 Kugeln, Abstand 10 | 30 | 7 je Kugel | 6 | 320 | Fächer 20° | Laser |
 
 Debug-Menü (keine Regel): **SPAWN ENEMY** hat als sechsten Eintrag **BOSS**.
+
+## 25. Festlegungen aus Build 24 (Miniboss „Enforcer“), Auftrag Nutzer 2026-12-24 (Roadmap), umgesetzt
+
+Der Nutzer will den Miniboss aus ROADMAP Phase 3 („Enforcer“, Grafik `miniboss_*` aus ASSETS 5.3). Er
+ist ein neuer Gegner `AI_ENFORCER` (in `AiKind` nach `AI_BOSS`) und benutzt dasselbe System wie alle.
+Wo er im Run steht und was er bringt, steht in RUN_SPEC 17 (R101–R105). Code: `src/combat/movesets.c`
+(`g_enforcer`), `src/combat/ai.c` (`step_boss` für beide), `src/game/boss.c` (`miniboss_setup`,
+`miniboss_active`, Leiste), Zahlen in `data/enemies.json` (`enforcer`), Zeichnen in `anim.c`,
+`draw_sprites.c`, `draw.c`, `hud_art.c`. Tests in `tests/test_enforcer.c` und `tests/test_run_gate.c`.
+
+| ID | Frage | Entscheidung |
+|---|---|---|
+| V78 | Wer ist er, welche Werte hat er? | **ENFORCER**, ein massiger Schläger der Chrome Jackals mit Chrom-Arm (ASSETS 5.3). **400 HP** (im Elite-Raum mit den HP der Stufe, R102: ×2,0 oder ×2,5), Haltung **120**, Reaktion **16** Frames, Trefferfläche **+6 E** (großer Körper, Regel V61). **Eine Phase**: keine HP-Grenze, kein Brüllen, keine Bande, kein Overdrive, keine Waffe, kein Dash. Auftrag Nutzer 2026-12-24 (Roadmap), umgesetzt. |
+| V79 | Welche Angriffe hat er? | Ein Moveset `g_enforcer`: **Kombo** aus 2 Schlägen (Überkopf-Faust, Rückhand), **weiß** und parierbar. **Schulter-Ansturm** (schwer): **rot**, Superrüstung, `AF_LUNGE` (V70): steht 30 Frames still, dann 140 E in 14 Frames. **Bodenschlag mit Schockring** (schwer aus der Kombo): **rote Fläche** 360°, 64 E, Superrüstung, 42 Frames Anlauf. Alle Signale halten Abschnitt 9 ein (weiß ≥ 14, rot ≥ 24, rote Fläche ≥ 40). Frame-Daten in der Tabelle unten. Auftrag Nutzer 2026-12-24 (Roadmap), umgesetzt. |
+| V80 | Wie kämpft er? | Die KI des Bosses (`step_boss`, V72) mit **einer** Zeile `enforcer.phases[0]`: Er hält immer eine der 2 Nahkampf-Marken (seine Begleiter teilen sich die andere). Nah (38 E) eine Kette aus **1–2** Schlägen, die mit **50 %** im Bodenschlag endet; aus **80–180 E** mit **45 %** der Ansturm, höchstens alle **240** eigenen Frames, der erste nicht vor 60 Frames. Danach wartet er **40–80** Frames und hält dabei 50–85 E Abstand. Er läuft **15 %** langsamer als normal. Auftrag Nutzer 2026-12-24 (Roadmap), umgesetzt. |
+| V81 | Haltung, Stagger und Finisher? | Bricht seine Haltung (120), steht er **60 Frames** gestaggert (wie der Boss, V69). Der Finisher geht wie immer nur gegen eine gestaggerte Figur und nimmt **10 %** seiner HP (`finisher_pct`, V71; Elite sonst 20 %, Boss 3 %); er tötet nie sofort (`elite`). Superrüstung bei Ansturm und Bodenschlag (gelber Rand, Abschnitt 5): Treffer im Anlauf brechen sie nicht ab, der Haltungsschaden ist dort halbiert. Auftrag Nutzer 2026-12-24 (Roadmap), umgesetzt. |
+| V82 | Kann man ihn hacken? | Ja, jeder Quickhack wirkt **halb** (`hack_resist` 50, wie der Boss, V75): Kurzschluss 10 statt 20 Schaden und halbe Haltung, Statuseffekte laufen halb so lange. Auftrag Nutzer 2026-12-24 (Roadmap), umgesetzt. |
+| V83 | Wie sieht und hört man ihn? | Grafik `miniboss_*` in 128 × 128 wie der Boss: `idle`, `walk`, die Kombo spielt **`attack_a`** (Überkopf-Schlag), der Ansturm **`attack_b`**, der Bodenschlag **`attack_c`** (dafür hat der schwere Angriff aus der Kombo einen eigenen Animations-Schlüssel `AK_HEAVY_COMBO`, der ohne eigene Grafik wie der schwere Angriff aussieht); `hit`, `stagger`, `death`. Ohne Grafik: Graubox, breiter Körper in braunem Leder, grauer Flat-Top, Chrom-Arm rechts, rotes Cyber-Auge. Die **rote Bodenfläche** (Signal 9) zeichnet sich wie beim Boss von selbst. Beim Erscheinen: Banner **„ENFORCER“** und `SFX_BOSS_ROAR`; beim Fall Banner **„ENFORCER DOWN“** und `SFX_BOSS_PHASE`. Solange er lebt, zeigt die **Boss-Leiste** oben in der Mitte seinen Namen und seine HP, ohne Phasen-Punkte und Striche; die Anzeige „WAVE x/y“ weicht ihr. Debug-Menü (keine Regel): **SPAWN ENEMY** hat als siebten Eintrag **ENFORCER**. Auftrag Nutzer 2026-12-24 (Roadmap), umgesetzt. |
+| V84 | Wie lang ist der Kampf? | Ein Miniboss-Kampf, kein zweiter Bosskampf: im Gate-Test im Mittel **10–90 Bot-Sekunden** (gemessen 37 s Nahkampf, 41 s Fernkampf, mit den Begleitern seiner Welle), beim Menschen also etwa 1–1,5 Minuten. Auftrag Nutzer 2026-12-24 (Roadmap), umgesetzt. |
+
+Frame-Daten (Signale nach Abschnitt 9):
+
+| Angriff | Anlauf | aktiv | Erholung | Schaden | Haltung | Reichweite | Winkel | Signal |
+|---|---|---|---|---|---|---|---|---|
+| Kombo 1 / 2 | 18 / 16 | 4 / 4 | 24 / 30 | 12 / 14 | 18 / 22 | 40 | 120 / 140 | weiß |
+| Schulter-Ansturm (schwer) | 30 | 14 | 44 | 20 | 40 | 30, Schritt 140 | 100 | rot, Superrüstung |
+| Bodenschlag mit Schockring (schwer aus der Kombo) | 42 | 6 | 46 | 22 | 40 | 64 | 360 | rote Fläche, Superrüstung |

@@ -225,11 +225,13 @@ int hud_art_boss_bar(const Game *g) {
     char s[24];
     hud_panel(x, y, w + 12, 25);
     gfx_text(bx, y + 5, h.name, RGBA(255, 60, 200, 255), 1);
-    for (int k = 0; k < BOSS_PHASES; k++)          /* phase pips: done, now, to come */
+    for (int k = 0; k < h.nphases; k++)            /* phase pips: done, now, to come (B24: the Enforcer has none) */
         gfx_rect(bx + bw - 30 + (float)k * 11, y + 6, 8, 4,
                  k < h.phase ? C_DIM : k == h.phase ? C_WHITE : alpha(C_WHITE, 50));
-    snprintf(s, sizeof(s), "P%d", h.phase + 1);
-    gfx_text(bx + bw - 48, y + 4, s, C_WHITE, 1);
+    if (h.nphases > 1) {
+        snprintf(s, sizeof(s), "P%d", h.phase + 1);
+        gfx_text(bx + bw - 48, y + 4, s, C_WHITE, 1);
+    }
     trough(bx, by, bw, 5);
     uint32_t c = h.roar && (g->frame / 4) % 2 ? C_WHITE : h.phase == 2 ? RGBA(255, 60, 200, 255) : C_HP;
     gfx_rect(bx, by, bw * h.hp, 5, c);

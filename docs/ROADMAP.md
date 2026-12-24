@@ -102,7 +102,8 @@ Phasen nicht: Gates und Phase 5 (Polish, Veröffentlichung) bleiben.
 - [x] Chromeklinik (Cyberdoc), Waffenhändler, Black Market (B21: R76–R95, 1–2 Händler-Räume pro Run als Umweg; auf der PSP noch nicht getestet)
 - [ ] Miniboss und Boss (Gang-Anführer, 2–3 Phasen)
   - [x] Boss „JACKAL KING“ mit 3 Phasen im Ausgang (Build 21, COMBAT_SPEC 24 V69–V77, RUN_SPEC 14 R76–R80)
-  - [ ] Miniboss („Enforcer“, Grafik `miniboss_*` liegt bereit), Beute und XP für den Boss (R80), Test auf der PSP, Musik im Bosskampf (anderer Agent)
+  - [x] Miniboss „ENFORCER“ bewacht den Elite-Raum ab Stufe 2, Beute und XP für Boss und Enforcer (Build 24, COMBAT_SPEC 25 V78–V84, RUN_SPEC 17 R101–R105; R104 ersetzt R80)
+  - [ ] Test von Boss und Enforcer auf der PSP, Musik im Bosskampf (anderer Agent)
 - [ ] Musik und Soundeffekte, HUD-Gestaltung nach den Konzeptbildern
 - [x] Minimal-Hub, Speichern, permanente Progression (Build 21: Versteck mit Missions-Terminal, Fixer und Rekord-Wand, DATA, 12 Upgrades, Speicherformat 2 mit Sicherung; `docs/HUB_SPEC.md` H1–H24; auf der PSP noch nicht getestet)
 - **Gate:** Externe Testspieler spielen den Slice dreimal hintereinander freiwillig.

@@ -93,7 +93,7 @@ class Validate(unittest.TestCase):
     def test_kinds_out_of_order(self):
         def swap(d):
             k = d["kinds"]
-            d["kinds"] = {n: k[n] for n in ["gunslinger", "punk", "drone", "razor", "swarm", "boss"]}
+            d["kinds"] = {n: k[n] for n in ["gunslinger", "punk", "drone", "razor", "swarm", "boss", "enforcer"]}
         self.bad(swap, "order")
 
     def test_unknown_kind_and_unknown_field(self):
@@ -116,6 +116,12 @@ class Validate(unittest.TestCase):
         self.bad(lambda d: d["kinds"]["boss"]["phases"][1].__setitem__("hp_pct", 70), "descend")
         self.bad(lambda d: d["kinds"]["boss"]["phases"][2].__setitem__("hp_pct", 10), "must be 0")
         self.bad(lambda d: d["kinds"]["boss"]["phases"].pop(), "3 phases")
+
+    def test_enforcer_has_one_row_without_gun_or_gang(self):
+        """B24 (V80): one decision row, running to death; no barrage, no adds."""
+        self.bad(lambda d: d["kinds"]["enforcer"]["phases"].append(copy.deepcopy(d["kinds"]["enforcer"]["phases"][0])), "one row")
+        self.bad(lambda d: d["kinds"]["enforcer"]["phases"][0].__setitem__("shoot_pct", 20), "no gun")
+        self.bad(lambda d: d["kinds"]["enforcer"]["phases"][0].__setitem__("hp_pct", 50), "must be 0")
 
     def test_ranges_are_ordered(self):
         self.bad(lambda d: d["kinds"]["punk"]["drop"].__setitem__("credits_min", 15), "credits_min")

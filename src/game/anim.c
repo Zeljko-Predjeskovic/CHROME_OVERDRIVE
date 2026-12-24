@@ -29,16 +29,20 @@ static const AnimRow k_rows[] = {
     { ANIM_SET_DRONE,    AK_MOVE,        M_LOOP,   0, 0, 4,  "fly" },
     { ANIM_SET_DRONE,    AK_AIM,         M_LOOP,   0, 0, 4,  "fly" },
     { ANIM_SET_DRONE,    AK_STAGGER,     M_SPREAD, 0, 0, 0,  "hit|low" },
+    /* B24 (V83): the Enforcer: the white combo swings attack_a (overhead), the red charge is attack_b,
+     * the red ground slam from the combo attack_c (ASSETS 5.3) */
     { ANIM_SET_MINIBOSS, AK_MOVE,        M_LOOP,   0, 0, 6,  "walk|run" },
     { ANIM_SET_MINIBOSS, AK_LIGHT1,      M_SPREAD, 2, 2, 0,  "attack_a" },
-    { ANIM_SET_MINIBOSS, AK_LIGHT2,      M_SPREAD, 2, 2, 0,  "attack_b|attack_a" },
-    { ANIM_SET_MINIBOSS, AK_LIGHT3,      M_SPREAD, 2, 2, 0,  "attack_b|attack_a" },
-    { ANIM_SET_MINIBOSS, AK_HEAVY,       M_SPREAD, 2, 2, 0,  "attack_c|attack_a" },
+    { ANIM_SET_MINIBOSS, AK_LIGHT2,      M_SPREAD, 2, 2, 0,  "attack_a" },
+    { ANIM_SET_MINIBOSS, AK_LIGHT3,      M_SPREAD, 2, 2, 0,  "attack_a" },
+    { ANIM_SET_MINIBOSS, AK_HEAVY,       M_SPREAD, 2, 2, 0,  "attack_b|attack_a" },
+    { ANIM_SET_MINIBOSS, AK_HEAVY_COMBO, M_SPREAD, 2, 2, 0,  "attack_c|attack_a" },
     { ANIM_SET_BOSS,     AK_MOVE,        M_LOOP,   0, 0, 6,  "walk|run" },   /* boss_p1_* (prefix) */
     { ANIM_SET_BOSS,     AK_LIGHT1,      M_SPREAD, 2, 2, 0,  "attack_a" },
     { ANIM_SET_BOSS,     AK_LIGHT2,      M_SPREAD, 2, 2, 0,  "attack_b|attack_a" },
     { ANIM_SET_BOSS,     AK_LIGHT3,      M_SPREAD, 2, 2, 0,  "attack_b|attack_a" },
     { ANIM_SET_BOSS,     AK_HEAVY,       M_SPREAD, 2, 2, 0,  "attack_c|attack_a" },
+    { ANIM_SET_BOSS,     AK_HEAVY_COMBO, M_SPREAD, 2, 2, 0,  "attack_c|attack_a" },
     { ANIM_SET_BOSS,     AK_HIT,         M_SPREAD, 0, 0, 0,  "hit|phase|idle" },     /* no boss hit art */
     { ANIM_SET_BOSS,     AK_STAGGER,     M_SPREAD, 0, 0, 0,  "stagger|phase|idle" },
     { ANIM_SET_BOSS,     AK_DEATH,       M_HOLD,   0, 0, 6,  "death|phase" },
@@ -50,6 +54,7 @@ static const AnimRow k_rows[] = {
     { ANY, AK_LIGHT2,      M_SPREAD, 1, 1, 0,  "{w}_light2|{w}_light1|light2|attack" },
     { ANY, AK_LIGHT3,      M_SPREAD, 1, 1, 0,  "{w}_light3|{w}_light2|light3|attack" },
     { ANY, AK_HEAVY,       M_SPREAD, 2, 2, 0,  "{w}_heavy|heavy|attack" },   /* 2 charge frames held */
+    { ANY, AK_HEAVY_COMBO, M_SPREAD, 2, 2, 0,  "{w}_heavy|heavy|attack" },   /* B24: as the heavy */
     { ANY, AK_DASH_ATTACK, M_SPREAD, 1, 1, 0,  "{w}_dash_attack|{w}_light2|{w}_light1|attack" },
     { ANY, AK_GUARD,       M_HOLD,   0, 0, 3,  "guard|block" },
     { ANY, AK_PARRY,       M_HOLD,   0, 0, 5,  "parry|guard|block" },
@@ -140,7 +145,8 @@ void anim_timing(const Actor *a, const AnimCtx *c, AnimTiming *t) {
     case ACT_LIGHT1: t->key = AK_LIGHT1; break;
     case ACT_LIGHT2: t->key = AK_LIGHT2; break;
     case ACT_LIGHT3: t->key = AK_LIGHT3; break;
-    case ACT_HEAVY: case ACT_HEAVY_COMBO: t->key = AK_HEAVY; break;
+    case ACT_HEAVY: t->key = AK_HEAVY; break;
+    case ACT_HEAVY_COMBO: t->key = AK_HEAVY_COMBO; break;   /* B24: its own key, the same art unless a set has one */
     case ACT_DASH_ATTACK: t->key = AK_DASH_ATTACK; break;
     case ACT_DASH: t->key = AK_DASH; break;
     case ACT_ARM_BLADE: t->key = AK_ARM_BLADE; break;

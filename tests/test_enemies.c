@@ -17,7 +17,7 @@ TEST(enemy_table_has_a_row_per_ai_kind) {
     EXPECT(g_enemy[AI_NONE].id == 0);                   /* AI_NONE: an all-zero row */
     EXPECT_EQ(g_enemy[AI_NONE].body.hp, 0);
     EXPECT_EQ(g_enemy[AI_NONE].rewards.xp, 0);
-    static const char *const ids[AI_KIND_COUNT] = { 0, "punk", "gunslinger", "drone", "razor", "swarm", "boss" };
+    static const char *const ids[AI_KIND_COUNT] = { 0, "punk", "gunslinger", "drone", "razor", "swarm", "boss", "enforcer" };
     for (int k = AI_STREET_PUNK; k < AI_KIND_COUNT; k++) {
         EXPECT(g_enemy[k].id && strcmp(g_enemy[k].id, ids[k]) == 0);
         EXPECT(g_enemy[k].name && g_enemy[k].name[0]);
@@ -51,14 +51,17 @@ TEST(enemy_table_holds_the_spec_values) {
     EXPECT_EQ(g_enemy[AI_BOSS].phases[0].hp_pct, 66);
     EXPECT_EQ(g_enemy[AI_BOSS].phases[1].hp_pct, 33);
     EXPECT_EQ(g_enemy[AI_BOSS].phases[2].hp_pct, 0);
-    static const int xp[AI_KIND_COUNT] = { 0, 10, 14, 12, 60, 24, 0 };
-    static const int cost[AI_KIND_COUNT] = { 0, 1, 2, 2, 5, 2, 0 };
+    static const int xp[AI_KIND_COUNT] = { 0, 10, 14, 12, 60, 24, 250, 120 };   /* R104: boss and Enforcer pay */
+    static const int cost[AI_KIND_COUNT] = { 0, 1, 2, 2, 5, 2, 0, 5 };    /* R101: the Enforcer takes the Razor's place */
     for (int k = 0; k < AI_KIND_COUNT; k++) {
         EXPECT_EQ(g_enemy[k].rewards.xp, xp[k]);
         EXPECT_EQ(g_enemy[k].rewards.run_cost, cost[k]);
     }
     EXPECT_EQ(g_enemy[AI_RAZOR].drop.weapon_pct, 25);
-    EXPECT_EQ(g_enemy[AI_BOSS].drop.credits_max, 0);     /* R80: the boss drops nothing */
+    EXPECT_EQ(g_enemy[AI_BOSS].drop.credits_min, 150);   /* R104 (was R80: nothing) */
+    EXPECT_EQ(g_enemy[AI_BOSS].drop.implant_pct, 100);
+    EXPECT_EQ(g_enemy[AI_ENFORCER].body.hp, 400);
+    EXPECT_EQ(g_enemy[AI_ENFORCER].phases[0].hp_pct, 0);
 }
 
 /* the game reads the table, not its own copy */

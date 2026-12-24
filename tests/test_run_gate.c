@@ -43,6 +43,7 @@ typedef struct {
     int hammer, shotgun;           /* in hand at the end */
     int melee_stacks, gun_stacks;  /* upgrades of each build's signature set */
     int boss_reached, boss_frames, boss_phase, boss_kills;   /* B21: the boss fight in the exit room */
+    int enf_reached, enf_beaten, enf_frames;                 /* R105: the Enforcer in the elite room */
 } RunResult;
 
 /* signature upgrades of the two builds (R68) */
@@ -63,13 +64,17 @@ static RunResult play_run(uint32_t seed, int policy) {
     b.policy = policy;
     unsigned prev = 0;
     uint32_t sig = 0;
-    int same = 0;
+    int same = 0, enf = 0;
     for (int f = 0; f < GATE_MAX_FRAMES; f++) {
         int lx, ly;
         unsigned h = bot_play(&b, &s_g, &lx, &ly);
         int kills0 = s_g.kills;
         game_update(&s_g, h, h & ~prev, lx, ly);
         prev = h;
+        int enf_now = miniboss_active(&s_g) >= 0;          /* R105: the Enforcer's fight */
+        if (enf_now) { r.enf_reached = 1; r.enf_frames++; }
+        if (enf && !enf_now && s_g.cb.a[s_g.player].alive) r.enf_beaten = 1;
+        enf = enf_now;
         if (s_g.run.room == runmap_exit(&s_g.run.map) && s_g.run.phase != RP_FADE_IN) {   /* B21: the boss fight */
             r.boss_reached = 1;
             r.boss_frames += s_g.run.phase == RP_FIGHT;
@@ -286,5 +291,30 @@ TEST(gate_boss_is_beatable_by_both_builds_and_never_stalls) {
         EXPECT_EQ(last_phase, won);                       /* every beaten boss went through all three phases */
         EXPECT(frames / 60.0 / w >= 60.0 && frames / 60.0 / w <= 240.0);   /* R78: 1-4 bot minutes */
         EXPECT((double)kills / w >= 15.0);                /* its gang: about the exit's old waves */
+    }
+}
+
+/* R105: the Enforcer guarding the elite room is beatable by both builds in at least half of the
+ * runs that meet it, no fight with it stalls, and it lasts a miniboss's time (V84) */
+TEST(gate_enforcer_is_beatable_by_both_builds_and_never_stalls) {
+    play_all();
+    for (int k = 0; k < 2; k++) {
+        int reached = 0, beaten = 0, frames = 0, stalled = 0;
+        for (int s = 0; s < GATE_SEEDS; s++) {
+            const RunResult *r = &s_res[k][s];
+            if (!r->enf_reached) continue;
+            reached++;
+            stalled += r->stalled;
+            if (!r->enf_beaten) continue;
+            beaten++;
+            frames += r->enf_frames;
+        }
+        int w = beaten ? beaten : 1;
+        printf("  gate enforcer: %s build: met it in %d of %d runs, beat it %d times; won fights avg %.0f s (bot)\n",
+               k ? "gun" : "melee", reached, GATE_SEEDS, beaten, frames / 60.0 / w);
+        EXPECT(reached >= GATE_SEEDS / 4);               /* the runs get there (as R79) */
+        EXPECT_EQ(stalled, 0);
+        EXPECT(beaten * 100 >= reached * 50);             /* beatable: at least half of the fights */
+        EXPECT(frames / 60.0 / w >= 10.0 && frames / 60.0 / w <= 90.0);   /* V84: 10-90 bot seconds */
     }
 }

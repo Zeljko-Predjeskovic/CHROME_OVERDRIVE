@@ -17,6 +17,7 @@ typedef enum { AK_IDLE, AK_MOVE, AK_DASH, AK_LIGHT1, AK_LIGHT2, AK_LIGHT3, AK_HE
                AK_GUARD, AK_PARRY, AK_SHOOT, AK_AIM, AK_HACK, AK_ARM_BLADE, AK_SWITCH, AK_HIT,
                AK_STAGGER, AK_FINISHER, AK_DEATH, AK_FLY_LOW, AK_OD,
                AK_PHASE,              /* B21: the boss's roar between two phases */
+               AK_HEAVY_COMBO,        /* B24: the heavy from the combo (the Enforcer's slam); else as AK_HEAVY */
                AK_COUNT } AnimKey;
 
 /* what the actor struct alone does not say (drawing state, AI) */

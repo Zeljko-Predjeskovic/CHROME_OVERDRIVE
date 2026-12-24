@@ -206,6 +206,18 @@
         "poise": 180,
         "react": 14
       },
+      "rewards": {
+        "xp": 250,
+        "run_cost": 0
+      },
+      "drop": {
+        "credits_min": 150,
+        "credits_max": 250,
+        "ram_pct": 100,
+        "hp_pct": 100,
+        "weapon_pct": 0,
+        "implant_pct": 100
+      },
       "boss": {
         "stagger_frames": 60,
         "hurt": 8.0,
@@ -299,6 +311,67 @@
           "cool_min": 24,
           "cool_spread": 20,
           "hang_back": true
+        }
+      ]
+    },
+    "enforcer": {
+      "name": "Enforcer",
+      "body": {
+        "hp": 400,
+        "poise": 120,
+        "react": 16
+      },
+      "rewards": {
+        "xp": 120,
+        "run_cost": 5
+      },
+      "drop": {
+        "credits_min": 100,
+        "credits_max": 150,
+        "ram_pct": 100,
+        "hp_pct": 100,
+        "weapon_pct": 30,
+        "implant_pct": 30
+      },
+      "boss": {
+        "stagger_frames": 60,
+        "hurt": 6.0,
+        "hack_resist": 50,
+        "finisher_pct": 10,
+        "roar_frames": 1,
+        "first_cooldown": 60,
+        "charge_cooldown": 240,
+        "shoot_cooldown": 0,
+        "wait_near": 50.0,
+        "wait_far": 85.0,
+        "back_near": 120.0,
+        "back_far": 180.0,
+        "wall_margin": 28.0
+      },
+      "phases": [
+        {
+          "hp_pct": 0,
+          "move_pct": -15,
+          "adds": 0,
+          "add_guns": 0,
+          "refill_below": 0,
+          "refill_every": 0,
+          "refill_n": 0,
+          "gang": 0,
+          "reach": 38.0,
+          "chain_min": 1,
+          "chain_max": 2,
+          "combo_heavy_pct": 50,
+          "near_heavy_pct": 0,
+          "charge_min": 80.0,
+          "charge_max": 180.0,
+          "charge_pct": 45,
+          "shoot_min": 0.0,
+          "shoot_max": 0.0,
+          "shoot_pct": 0,
+          "cool_min": 40,
+          "cool_spread": 40,
+          "hang_back": false
         }
       ]
     }

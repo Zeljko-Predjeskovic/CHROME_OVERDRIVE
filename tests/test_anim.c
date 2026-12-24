@@ -26,7 +26,8 @@ static const FakeSprite k_all_e[] = {
     { "gunslinger_aim", PAK_DIR_E, 2 }, { "gunslinger_shoot", PAK_DIR_E, 3 }, { "gunslinger_idle", PAK_DIR_E, 4 },
     { "drone_fly", PAK_DIR_E, 4 }, { "drone_low", PAK_DIR_E, 2 }, { "drone_shoot", PAK_DIR_E, 3 },
     { "razor_idle", PAK_DIR_E, 4 }, { "razor_od", PAK_DIR_E, 2 },
-    { "miniboss_attack_a", PAK_DIR_E, 6 }, { "miniboss_attack_c", PAK_DIR_E, 6 }, { "miniboss_walk", PAK_DIR_E, 6 },
+    { "miniboss_attack_a", PAK_DIR_E, 6 }, { "miniboss_attack_b", PAK_DIR_E, 6 }, { "miniboss_attack_c", PAK_DIR_E, 6 },
+    { "miniboss_walk", PAK_DIR_E, 6 },
     { "boss_p1_attack_b", PAK_DIR_E, 6 }, { "boss_p1_phase", PAK_DIR_E, 8 }, { "boss_p1_idle", PAK_DIR_E, 4 },
     { 0, 0, 0 },
 };
@@ -118,7 +119,7 @@ TEST(anim_timing_maps_every_action) {
     AnimTiming t;
     actor(&g_katana, ACT_LIGHT1, 3); anim_timing(&s_a, &s_c, &t);
     EXPECT_EQ(t.key, AK_LIGHT1); EXPECT_EQ(t.startup, 5); EXPECT_EQ(t.active, 3); EXPECT_EQ(t.total, 22); EXPECT_EQ(t.frame, 3);
-    actor(&g_katana, ACT_HEAVY_COMBO, 1); anim_timing(&s_a, &s_c, &t); EXPECT_EQ(t.key, AK_HEAVY); EXPECT_EQ(t.startup, 10);
+    actor(&g_katana, ACT_HEAVY_COMBO, 1); anim_timing(&s_a, &s_c, &t); EXPECT_EQ(t.key, AK_HEAVY_COMBO); EXPECT_EQ(t.startup, 10);   /* B24: its own key */
     actor(&g_katana, ACT_LIGHT3, 1); anim_timing(&s_a, &s_c, &t); EXPECT_EQ(t.key, AK_LIGHT3);
     actor(&g_katana, ACT_DASH, 1); anim_timing(&s_a, &s_c, &t); EXPECT_EQ(t.key, AK_DASH); EXPECT_EQ(t.total, 20);
     actor(&g_katana, ACT_DASH_ATTACK, 1); anim_timing(&s_a, &s_c, &t); EXPECT_EQ(t.key, AK_DASH_ATTACK);
@@ -207,7 +208,8 @@ TEST(anim_pick_enemy_sets) {
     EXPECT(pick()); EXPECT(strcmp(s_p.name, "razor_od") == 0);
     actor(&g_katana, ACT_LIGHT1, 1); s_a.is_player = 0; s_c.set = ANIM_SET_MINIBOSS;
     EXPECT(pick()); EXPECT(strcmp(s_p.name, "miniboss_attack_a") == 0);
-    s_a.act = ACT_HEAVY; pick(); EXPECT(strcmp(s_p.name, "miniboss_attack_c") == 0);
+    s_a.act = ACT_HEAVY; pick(); EXPECT(strcmp(s_p.name, "miniboss_attack_b") == 0);         /* B24 (V83): the charge */
+    s_a.act = ACT_HEAVY_COMBO; pick(); EXPECT(strcmp(s_p.name, "miniboss_attack_c") == 0);   /* ... the ground slam */
     s_a.act = ACT_IDLE; s_c.moving = 1; pick(); EXPECT(strcmp(s_p.name, "miniboss_walk") == 0);
     actor(&g_katana, ACT_LIGHT2, 1); s_a.is_player = 0; s_c.set = ANIM_SET_BOSS;          /* phase 1 names */
     EXPECT(pick()); EXPECT(strcmp(s_p.name, "boss_p1_attack_b") == 0);

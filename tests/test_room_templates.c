@@ -303,6 +303,12 @@ static void ref_build_waves(Room *r, int ncombat, uint32_t *s) {
     for (int w = 0; w < r->nwaves; w++)
         ref_fill_wave(&r->wave[w], runmap_wave_budget((RoomType)r->type, r->tier, w, r->nwaves), r->tier,
                       runmap_wave_razors((RoomType)r->type, w, r->nwaves), &drones, &swarm, s);
+    /* R101 (B24): from tier 2 the Enforcer takes the elite Razor's place, after the draws */
+    for (int w = 0; w < r->nwaves; w++)
+        if (runmap_wave_enforcers((RoomType)r->type, r->tier, w, r->nwaves) && r->wave[w].n[AI_RAZOR]) {
+            r->wave[w].n[AI_RAZOR]--;
+            r->wave[w].n[AI_ENFORCER]++;
+        }
 }
 static void ref_add_door(Room *r, RoomWall wall, int to) {
     if (r->ndoors >= RUN_DOORS_MAX) return;

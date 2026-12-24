@@ -328,7 +328,8 @@ TEST(arena_waves_bring_one_drone_at_most) {
 
 TEST(swarm_kind_is_appended_after_razor) {
     EXPECT_EQ(AI_SWARM, AI_RAZOR + 1);
-    EXPECT_EQ(AI_KIND_COUNT, AI_BOSS + 1);      /* B21: the boss comes after the swarm */
+    EXPECT_EQ(AI_BOSS, AI_SWARM + 1);            /* B21: the boss comes after the swarm */
+    EXPECT_EQ(AI_KIND_COUNT, AI_ENFORCER + 1);   /* B24: the Enforcer after the boss (V78) */
     EXPECT_EQ((int)sizeof(((RoomWave *)0)->n), AI_KIND_COUNT);
 }
 

@@ -156,7 +156,7 @@ typedef struct {
     EnemyRazor razor;
     EnemySwarm swarm;
     EnemyBoss boss;
-    EnemyPhase phases[ENEMY_BOSS_PHASES];   /* the boss's phases, by HP */
+    EnemyPhase phases[ENEMY_BOSS_PHASES];   /* the boss's phases by HP; the Enforcer's one row */
 } EnemyDef;
 extern const EnemyDef g_enemy[AI_KIND_COUNT];   /* indexed by AiKind */
 
@@ -196,6 +196,9 @@ extern const EnemyDef g_enemy[AI_KIND_COUNT];   /* indexed by AiKind */
 #define ENEMY_BOSS_GUN_BURST 3
 #define ENEMY_BOSS_GUN_BURST_GAP 10
 #define ENEMY_BOSS_GUN_DAMAGE 7
+#define ENEMY_ENFORCER_BODY_HP 400
+#define ENEMY_ENFORCER_BODY_POISE 120
+#define ENEMY_ENFORCER_BODY_REACT 16
 #define ENEMY_BOSS_PHASE0_HP_PCT 66
 #define ENEMY_BOSS_PHASE0_MOVE_PCT -10
 #define ENEMY_BOSS_PHASE0_ADDS 0
