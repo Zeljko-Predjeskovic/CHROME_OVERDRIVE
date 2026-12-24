@@ -268,3 +268,15 @@ Shared headers (contract; append-only for anyone but their owner):
 | `src/city/life.h` | LIFE | |
 | `src/game/city_flow.h` | CORE | |
 | `src/city/city_stubs.c` | — | weak stand-ins, so every part builds alone; each owner replaces their part with strong definitions |
+
+## 8.5 Proposals (ART)
+
+| Id | Proposal |
+|---|---|
+| C80 | **Page limit.** The city adds 49 pages (pak 80 → 129 pages, 3894 → 4353 KB). `GFX_PAGES_MAX` is 96, so `draw_sprites.c` drops pages 96–128 silently. The build keeps the run safe: city pages are packed after every run page (`build.py`: `priority()` puts `spec.is_city` names last, city T8 sprites get their own atlas group), so pages 0–79 are byte-for-byte what the run had. Inside the city block the order is `spec.CITY_ORDER`: ground, dialogue/job UI, the five NPCs, portraits, props, day facades, civilians, cars, roofs, night facades. Today only the first 16 load (ground, UI, NPCs, `portrait_brick`, props). Fix, pick one: (a) raise `GFX_PAGES_MAX` to 160 (one line, ~64 more `s_page` slots; pages beyond VRAM are already read from RAM), or (b) two page sets: run pages always, city pages loaded only while in the city (frees RAM in a run). (a) is enough for B23. |
+| C81 | **VRAM.** VRAM is full with run pages (41 pages, 1168 KB, 0 KB free) before and after; the whole city draws from RAM (448 KB). If the city frame rate suffers, swap: in the city, upload the 8 ground textures and the day or night facade set (8 × 4 KB) instead of combat pages (effects, weapons). |
+| C82 | **Portrait pages.** Each portrait is its own T4 page (own 15-colour CLUT), 8 tiny pages. A "portrait" family with shared CLUT bins, or packing portraits T8, would cut 6–7 pages. |
+| C83 | **Road line orientation.** `tex_city_road_line` has the dashed line on the TOP edge (rows 0–2), running along u; turn the tile in quarter turns for the side it belongs to. It repeats along u only (its v wrap is not seamless by design). |
+| C84 | **Lamp glow.** `prop_lamp_glow` (64 × 32, warm dithered ellipse) is meant to be drawn under each street lamp at night only, additive or as a plain sprite behind figures. |
+| C85 | **Job arrow.** `hud_job_arrow` frame = `round(angle / 45°) & 7`, angle measured clockwise from screen east (screen y down). |
+| C86 | **Night facades by time.** Facades swap `_day` → `_night` at 20:00 (C14); since both share the window grid, a cross-fade (draw night with rising alpha 19:30–20:30) needs no extra art. |

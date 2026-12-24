@@ -60,10 +60,13 @@ UI_FAMILY = ("icon", "hud", "minimap", "font", "portrait", "card", "shop", "logo
 
 def family(name):
     f = name.split("_")[0]
-    return "ui" if f in UI_FAMILY else f
+    f = "ui" if f in UI_FAMILY else f
+    return "city_" + f if spec.is_city(name) else f      # B23: city art never shares a run page
 
 
 def priority(name):
+    if spec.is_city(name):                               # B23 (CITY_SPEC C80): city pages come last
+        return len(PRIORITY) + 1 + spec.city_rank(name)
     f = family(name)
     return PRIORITY.index(f) if f in PRIORITY else len(PRIORITY)
 
@@ -334,8 +337,10 @@ def build_pak(items, warn=None):
             groups.append((8, pak.PAGE_TEXTURE, [it], MASTER))
     # 2. T8 sprites share pages and the master CLUT
     t8 = [it for it in order if it.spec.kind != "texture" and it.spec.fmt == 8]
-    if t8:
-        groups.append((8, pak.PAGE_ATLAS, t8, MASTER))
+    for city in (False, True):                           # B23: city T8 sprites on their own pages
+        part = [it for it in t8 if spec.is_city(it.name) == city]
+        if part:
+            groups.append((8, pak.PAGE_ATLAS, part, MASTER))
     # 3. T4 sprites: per family, greedy bins of at most 15 colours (one CLUT per bin)
     for it in order:
         if it.spec.kind == "texture" or it.spec.fmt != 4:
