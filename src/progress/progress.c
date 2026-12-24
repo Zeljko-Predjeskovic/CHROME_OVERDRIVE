@@ -5,18 +5,18 @@
 
 /* R5: the upgrade pool. Values per stack are applied in progress_mods(). */
 const UpgradeDef g_upgrades[UP_COUNT] = {
-    [UP_PARRY_HEAL]     = {"Blutspiegel",    "Perfekte Parade heilt 5 HP",                 RAR_RARE,   2},
-    [UP_SHOCK_TRAIL]    = {"Funkenspur",     "Dash hinterlaesst eine Schockspur (8 Schaden)", RAR_RARE, 2},
-    [UP_FINISHER_RAM]   = {"Datenernte",     "Finisher gibt +2 RAM extra",                 RAR_COMMON, 2},
-    [UP_EXT_MAG]        = {"Trommelmagazin", "Pistole +4 Schuss",                          RAR_COMMON, 3},
-    [UP_LONG_OD]        = {"Kuehlkreislauf", "Overdrive verbraucht 20 % weniger",           RAR_COMMON, 2},
-    [UP_BULLET_REFLECT] = {"Bullet Reflection", "Parierte Kugeln fliegen zurueck",         RAR_EPIC,   1},
-    [UP_KILL_EXTEND]    = {"Blutrausch",     "Kill im Overdrive: +10 Energie extra",        RAR_RARE,   2},
-    [UP_HEAVY_WAVE]     = {"Bodenbrecher",   "Voll geladener Schwerer: Schockwelle",        RAR_EPIC,   1},
-    [UP_SHARP_EDGE]     = {"Monoschliff",    "+15 % Schaden",                               RAR_COMMON, 3},
-    [UP_POISE_BREAKER]  = {"Brecher",        "+20 % Haltungsschaden",                       RAR_COMMON, 3},
-    [UP_EXTRA_DASH]     = {"Zweiter Puls",   "+1 Dash-Ladung",                              RAR_EPIC,   1},
-    [UP_PLATING]        = {"Chromhaut",      "+20 max. HP",                                 RAR_COMMON, 3},
+    [UP_PARRY_HEAL]     = {"Blood Mirror",    "Perfect parry heals 5 HP",                 RAR_RARE,   2},
+    [UP_SHOCK_TRAIL]    = {"Spark Trail",     "Dash leaves a shock trail (8 damage)", RAR_RARE, 2},
+    [UP_FINISHER_RAM]   = {"Data Harvest",     "Finisher gives +2 extra RAM",                 RAR_COMMON, 2},
+    [UP_EXT_MAG]        = {"Drum Magazine", "Pistol +4 rounds",                          RAR_COMMON, 3},
+    [UP_LONG_OD]        = {"Coolant Loop", "Overdrive drains 20 % less",           RAR_COMMON, 2},
+    [UP_BULLET_REFLECT] = {"Bullet Reflection", "Parried bullets fly back",         RAR_EPIC,   1},
+    [UP_KILL_EXTEND]    = {"Bloodlust",     "Kill in overdrive: +10 extra energy",        RAR_RARE,   2},
+    [UP_HEAVY_WAVE]     = {"Groundbreaker",   "Fully charged heavy: shockwave",        RAR_EPIC,   1},
+    [UP_SHARP_EDGE]     = {"Mono Edge",    "+15 % damage",                               RAR_COMMON, 3},
+    [UP_POISE_BREAKER]  = {"Breaker",        "+20 % poise damage",                       RAR_COMMON, 3},
+    [UP_EXTRA_DASH]     = {"Second Pulse",   "+1 dash charge",                              RAR_EPIC,   1},
+    [UP_PLATING]        = {"Chrome Skin",      "+20 max HP",                                 RAR_COMMON, 3},
 };
 
 uint32_t progress_rand(uint32_t *s) {

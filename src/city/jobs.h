@@ -49,7 +49,7 @@ uint32_t jobs_seed(int day, const char *id);
 int  jobs_board_list(const struct Game *g, int *out, int max);
 /* "DATA 60  CR 0  FIXERS +10" */
 void jobs_reward_text(int job, char *out, int n);
-/* "INFIL L1 DATA" / "RUN T3" */
+/* "INFIL  LEVEL 1  DATA" (level 0 shown as 1, like FLOOR n) / "RUN  TIER 3" */
 void jobs_kind_text(int job, char *out, int n);
 /* the pause journal (C4, C18): X twice drops the active job; returns 1 when it used the press */
 int  jobs_journal_input(struct Game *g, unsigned pressed);

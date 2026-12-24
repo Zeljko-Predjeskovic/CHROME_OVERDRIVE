@@ -6,18 +6,18 @@
 
 /* R87 */
 const VendorWare g_wmods[WM_COUNT] = {
-    [WM_EDGE]        = { "Keramik-Schliff",   "+10 % Schaden (Klinge und Kugel)",       110 },
-    [WM_IMPACT]      = { "Wuchtkern",         "+20 % Haltungsschaden",                   100 },
-    [WM_DRUM]        = { "Trommelmagazin XL", "+4 Schuss im Magazin",                     90 },
-    [WM_SPEEDLOADER] = { "Schnelllader",      "Nachladen dauert 40 % kuerzer",               100 },
-    [WM_HOLLOW]      = { "Hohlspitz",         "+10 % Krit-Chance",                       120 },
+    [WM_EDGE]        = { "Ceramic Edge",   "+10 % damage (blade and bullet)",       110 },
+    [WM_IMPACT]      = { "Impact Core",         "+20 % poise damage",                   100 },
+    [WM_DRUM]        = { "Drum Magazine XL", "+4 rounds in the magazine",                     90 },
+    [WM_SPEEDLOADER] = { "Speedloader",      "Reloading takes 40 % less time",               100 },
+    [WM_HOLLOW]      = { "Hollow Point",         "+10 % crit chance",                       120 },
 };
 
 /* R89: strong, with a drawback that stays for the run */
 const VendorWare g_curses[CU_COUNT] = {
-    [CU_BERSERK]    = { "Berserker-Chip", "+30 % Schaden, aber -20 max. HP",                       120 },
-    [CU_ADRENALINE] = { "Adrenalin-Pumpe", "+15 % Tempo, +1 Dash; Overdrive verbraucht 30 % mehr", 110 },
-    [CU_BLOODCODE]  = { "Blutcode",        "Fehlt RAM, zahlt der Hack mit HP (4 HP je RAM)",          90 },
+    [CU_BERSERK]    = { "Berserker Chip", "+30 % damage, but -20 max HP",                       120 },
+    [CU_ADRENALINE] = { "Adrenaline Pump", "+15 % speed, +1 dash; overdrive drains 30 % more", 110 },
+    [CU_BLOODCODE]  = { "Bloodcode",        "Short on RAM, a hack costs HP (4 HP per RAM)",          90 },
 };
 
 static int pay(Progress *p, int price) {

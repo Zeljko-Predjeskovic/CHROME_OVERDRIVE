@@ -23,7 +23,7 @@
 
 static const uint32_t k_rarity_col[3] = { RGBA(170, 170, 190, 255), RGBA(80, 140, 255, 255), RGBA(255, 60, 200, 255) };
 static const char *const k_rarity_name[3] = { "COMMON", "RARE", "EPIC" };
-static const char *const k_slot_name[SLOT_COUNT] = { "OPTIK", "KOERPER", "NERVEN" };
+static const char *const k_slot_name[SLOT_COUNT] = { "OPTICS", "BODY", "NERVES" };
 
 /* ------------------------------------------------------------------ world */
 

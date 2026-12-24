@@ -70,11 +70,13 @@ TalkRect talk_board_rect(int rows) {
     return r;
 }
 
-TalkRect talk_board_row(int k) {
-    TalkRect b = talk_board_rect(5);
+TalkRect talk_board_row_of(int k, int rows) {
+    TalkRect b = talk_board_rect(rows < 1 ? 1 : rows);
     TalkRect r = { b.x + 8, b.y + 30 + k * TALK_BOARD_ROW_H, b.w - 16, TALK_BOARD_ROW_H - 2 };
     return r;
 }
+
+TalkRect talk_board_row(int k) { return talk_board_row_of(k, 5); }
 
 uint32_t talk_faction_rgb(int f) {
     switch (f) {

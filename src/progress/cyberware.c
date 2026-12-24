@@ -3,12 +3,12 @@
 #include "progress/progress.h"
 
 const ImplantDef g_implants[IMP_COUNT] = {
-    [IMP_WEAKSPOT_OPTIK] = {"Schwachstellen-Optik", "Zeigt Schwachstellen (Treffer dort immer kritisch), +10 % Krit", SLOT_OPTIK,   3, 140},
-    [IMP_DATA_OPTIK]     = {"Daten-Optik",          "+4 max. RAM, RAM laedt 50 % schneller",                         SLOT_OPTIK,   3, 120},
-    [IMP_SCYTHE_ARMS]    = {"Scythe-Arme",          "Armklingen als Faehigkeit, +15 % Haltungsschaden",              SLOT_KOERPER, 5, 200},
-    [IMP_SUBDERMAL]      = {"Subdermal-Panzerung",  "+20 Panzerung, +10 max. HP, 5 % langsamer",                     SLOT_KOERPER, 4, 160},
-    [IMP_OD_PHANTOM]     = {"Overdrive-Kern Phantom", "Welt im Overdrive 0,15 statt 0,25; Verbrauch +25 %",         SLOT_NERVEN,  6, 220},
-    [IMP_REFLEX_TUNER]   = {"Reflex-Tuner",         "Parier-Fenster je 1 Frame laenger",                             SLOT_NERVEN,  4, 160},
+    [IMP_WEAKSPOT_OPTIK] = {"Weakspot Optics", "Shows weak spots (hits there always crit), +10 % crit", SLOT_OPTIK,   3, 140},
+    [IMP_DATA_OPTIK]     = {"Data Optics",          "+4 max RAM, RAM refills 50 % faster",                         SLOT_OPTIK,   3, 120},
+    [IMP_SCYTHE_ARMS]    = {"Scythe Arms",          "Arm blades as a skill, +15 % poise damage",              SLOT_KOERPER, 5, 200},
+    [IMP_SUBDERMAL]      = {"Subdermal Armor",  "+20 armor, +10 max HP, 5 % slower",                     SLOT_KOERPER, 4, 160},
+    [IMP_OD_PHANTOM]     = {"Phantom Overdrive Core", "World in overdrive 0.15 instead of 0.25; drain +25 %",         SLOT_NERVEN,  6, 220},
+    [IMP_REFLEX_TUNER]   = {"Reflex Tuner",         "Parry windows 1 frame longer each",                             SLOT_NERVEN,  4, 160},
 };
 
 int progress_capacity_used(const Progress *p) {

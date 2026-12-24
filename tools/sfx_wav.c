@@ -8,8 +8,8 @@ static const char *k_name[SFX_COUNT] = { "none", "hit_light", "hit_heavy", "hit_
     "perfect_parry", "perfect_ring", "dodge", "perfect_dodge", "stagger", "finisher", "finisher_low", "od_on",
     "od_off", "player_hurt", "death", "danger", "wave_clear", "shot", "reload", "laser",
     "hack_up", "hack_done", "hack_abort", "hack_warn",
-    "boss_phase", "boss_roar", "alarm", "cam_off", "takedown", "buy", "door", "menu_move", "menu_ok" };
-_Static_assert(SFX_MENU_OK == 34 && SFX_COUNT == 35, "a new effect id needs its name above");
+    "boss_phase", "boss_roar", "alarm", "cam_off", "takedown", "buy", "door", "menu_move", "menu_ok", "horn" };
+_Static_assert(SFX_HORN == 35 && SFX_COUNT == 36, "a new effect id needs its name above");
 /* what the game plays together for one event */
 static const int k_layer[SFX_COUNT] = { [SFX_HIT_HEAVY] = SFX_HIT_HEAVY_LOW, [SFX_PERFECT_PARRY] = SFX_PERFECT_RING,
                                         [SFX_FINISHER] = SFX_FINISHER_LOW };

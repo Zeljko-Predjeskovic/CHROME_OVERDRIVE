@@ -30,10 +30,10 @@ static void panel(TalkRect r, uint32_t edge) {
     gfx_line((float)r.x + 2, (float)r.y + 2, (float)(r.x + r.w - 2), (float)r.y + 2, 1, col_a(edge, 120));
 }
 
-/* draws text wrapped at TALK_COLS; `typed` characters visible (-1 = all); returns lines drawn */
-static int text_block(const char *s, int x, int y, int typed, int max_lines, uint32_t c) {
+/* draws text wrapped at `cols` (<= TALK_COLS); `typed` characters visible (-1 = all); returns lines drawn */
+static int text_block(const char *s, int cols, int x, int y, int typed, int max_lines, uint32_t c) {
     TalkLine l[8];
-    int n = talk_wrap(s, TALK_COLS, l, 8);
+    int n = talk_wrap(s, cols, l, 8);
     if (n > max_lines) n = max_lines;
     if (n > 8) n = 8;
     char buf[TALK_COLS + 1];
@@ -78,12 +78,17 @@ static void dialogue_box(const Game *g) {
     gfx_text((float)(box.x + TALK_PAD), (float)(box.y + 6), d->speaker, fc, 1);
     portrait(d, talk_portrait_rect(), fc);
     TalkRect tr = talk_text_rect(1);
-    text_block(n->text, tr.x, tr.y, st->typed, TALK_LINES, C_WHITE);
+    text_block(n->text, TALK_COLS, tr.x, tr.y, st->typed, TALK_LINES, C_WHITE);
     if (dlg_typing(g)) return;
     if (st->card > 0) return;                          /* the card is on top */
     if (st->nvis == 0) {
         if ((g->frame / 20) & 1) gfx_text((float)(box.x + box.w - 20), (float)(box.y + box.h - 12), "X", C_PINK, 1);
         return;
+    }
+    {   /* the choice column above the box gets its own panel: it reads over any street */
+        TalkRect a = talk_choice_rect(0, st->nvis, 1), z = talk_choice_rect(st->nvis - 1, st->nvis, 1);
+        TalkRect col = { a.x - 3, a.y - 3, a.w + 3, z.y + z.h - a.y + 5 };
+        panel(col, fc);
     }
     for (int k = 0; k < st->nvis; k++) {
         const DlgChoiceDef *c = dlg_choice(g, k);
@@ -107,7 +112,7 @@ static void job_card(const Game *g, int job) {
     gfx_text((float)(r.x + 10), (float)(r.y + 20), d->title, C_YELLOW, 2);
     jobs_kind_text(job, s, sizeof(s));
     gfx_text((float)(r.x + 10), (float)(r.y + 40), s, C_CYAN, 1);
-    text_block(d->brief, r.x + 10, r.y + 54, -1, 4, C_WHITE);
+    text_block(d->brief, TALK_COLS, r.x + 10, r.y + 54, -1, 4, C_WHITE);
     jobs_reward_text(job, s, sizeof(s));
     gfx_text((float)(r.x + 10), (float)(r.y + r.h - 30), s, C_YELLOW, 1);
     gfx_text((float)(r.x + 10), (float)(r.y + r.h - 14), "X ACCEPT   O DECLINE", C_PINK, 1);
@@ -116,7 +121,8 @@ static void job_card(const Game *g, int job) {
 
 static void job_board(const Game *g) {
     const CityState *c = &g->city;
-    TalkRect b = talk_board_rect(5);
+    int rows = c->board_n < 1 ? 1 : c->board_n > JOBS_BOARD_MAX ? JOBS_BOARD_MAX : c->board_n;
+    TalkRect b = talk_board_rect(rows);
     panel(b, C_PINK);
     gfx_text((float)(b.x + 10), (float)(b.y + 10), "JOB BOARD", C_PINK, 2);
     if (c->board_n == 0) gfx_text((float)(b.x + 10), (float)(b.y + 40), "NO WORK TODAY. COME BACK TOMORROW.", C_DIM, 1);
@@ -124,7 +130,7 @@ static void job_board(const Game *g) {
     for (int k = 0; k < c->board_n && k < JOBS_BOARD_MAX; k++) {
         int j = c->board_jobs[k];
         const JobDef *d = jobs_def(j);
-        TalkRect r = talk_board_row(k);
+        TalkRect r = talk_board_row_of(k, rows);
         int sel = k == c->board_sel;
         gfx_rect((float)r.x, (float)r.y, (float)r.w, (float)r.h, sel ? C_SEL : C_ROW);
         if (sel) gfx_rect((float)r.x, (float)r.y, 2, (float)r.h, C_PINK);
@@ -152,7 +158,7 @@ static void journal(const Game *g) {
     if (d) {
         gfx_text((float)(x + 8), (float)yy, d->title, C_YELLOW, 1);
         yy += 11;
-        yy += text_block(d->brief, x + 8, yy, -1, 4, C_WHITE) * TALK_LINE_H;
+        yy += text_block(d->brief, TALK_JOURNAL_COLS, x + 8, yy, -1, 4, C_WHITE) * TALK_LINE_H;
         gfx_text((float)(x + 8), (float)yy, g->city.dlg.drop_armed ? "X AGAIN: DROP THE JOB" : "X X  DROP JOB",
                  g->city.dlg.drop_armed ? C_PINK : C_DIM, 1);
     } else {

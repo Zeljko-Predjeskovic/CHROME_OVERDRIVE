@@ -123,6 +123,8 @@ haben einen tiefen Körper.
 - BUY: Münz-Zweiklang nach oben.
 - DOOR: Zischen + tiefer Schlag.
 - MENU_MOVE: kurzes Ticken (30 ms). MENU_OK: Zweiklang nach oben.
+- HORN (B23, C77): Autohupe, zwei Rechtecke eine große Terz auseinander (400 + 500 Hz), flach gehalten, leicht
+  gedämpft, 0,32 s. Kommt, wenn ein Auto für den Spieler anhält (einmal pro Halt), nur wenn das Auto im Bild ist.
 
 **E5 – Grenzen.** Jeder Effekt ist allein hörbar und bleibt unter `SYNTH_PEAK`. Dauer ≤ 1,5 s,
 Lautstärke je Schicht ≤ 0,6, beide zusammen ≤ 0,8. Die neuen Effekte klingen alle verschieden.

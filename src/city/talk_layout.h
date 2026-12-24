@@ -27,6 +27,7 @@
 /* the journal (right half of the pause screen) */
 #define TALK_JOURNAL_X   244
 #define TALK_JOURNAL_W   228
+#define TALK_JOURNAL_COLS 35        /* characters per journal line (8 px margin, fits TALK_JOURNAL_W) */
 
 typedef struct { int start, len; } TalkLine;   /* a substring of the text */
 typedef struct { int x, y, w, h; } TalkRect;
@@ -48,6 +49,7 @@ TalkRect talk_choice_rect(int k, int n, int has_portrait);
 TalkRect talk_card_rect(void);
 TalkRect talk_board_rect(int rows);
 TalkRect talk_board_row(int k);
+TalkRect talk_board_row_of(int k, int rows);   /* row k of a board sized for `rows` */
 
 /* C16: the speaker's name colour, 0xRRGGBB: jackals red, machine cyan, fixers amber, street green */
 uint32_t talk_faction_rgb(int faction);

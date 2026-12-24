@@ -44,6 +44,7 @@ enum {
     SFX_DOOR,           /* a door opens */
     SFX_MENU_MOVE,
     SFX_MENU_OK,
+    SFX_HORN,           /* B23 C77: a car stops for the player (on screen only) */
     SFX_COUNT
 };
 

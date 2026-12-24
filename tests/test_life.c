@@ -4,6 +4,7 @@
 #include <time.h>
 #include "test.h"
 #include "life_util.h"
+#include "audio/synth.h"
 
 static Game s_g, s_h;
 
@@ -187,7 +188,10 @@ TEST(life_pedestrians_walk_their_lane_with_pauses_and_turn_at_the_end) {
     free(m);
 }
 
-/* one car on the east lane; returns the closest it came to the player standing at px, py */
+/* one car on the east lane; returns the closest it came to the player standing at px, py.
+ * The camera sits on the player plus s_cam_dx/dy; s_horns counts frames that asked for SFX_HORN. */
+static float s_cam_dx, s_cam_dy;
+static int s_horns;
 static float car_run(float px, float py, int frames, int *honks, float *v_end) {
     CityMap *m = lu_map(1);
     lu_game(&s_g, m, 13, 12);
@@ -204,8 +208,11 @@ static float car_run(float px, float py, int frames, int *honks, float *v_end) {
     L->ncar = 1;
     lu_player(&s_g)->x = px; lu_player(&s_g)->y = py;
     float best = 1e9f;
+    s_horns = 0;
     for (int f = 0; f < frames; f++) {
+        s_g.cam_x = px + s_cam_dx; s_g.cam_y = py + s_cam_dy;
         lu_step(&s_g);
+        s_horns += lu_has_sfx(&s_g, SFX_HORN);
         if (!c->on) break;
         float d = lu_d(c->x, c->y, px, py);
         if (d < best) best = d;
@@ -334,4 +341,21 @@ TEST(life_update_cost_with_32_pedestrians_and_10_cars) {
     double slack = getenv("CI") ? 4.0 : 1.0;
     EXPECT(us < 10.0 * slack);
     free(m);
+}
+
+/* C77: a car that stops for the player honks (SFX_HORN) once, but only when it is on screen */
+TEST(life_horn_only_when_the_car_is_on_screen) {
+    int honks;
+    float v;
+    s_cam_dx = s_cam_dy = 0;                                            /* the camera on the player */
+    car_run(1300, LU_ROAD_Y - 14, 600, &honks, &v);
+    EXPECT_EQ(honks, 1);
+    EXPECT_EQ(s_horns, 1);
+    s_cam_dx = 0; s_cam_dy = 900;                                       /* the camera far away */
+    car_run(1300, LU_ROAD_Y - 14, 600, &honks, &v);
+    EXPECT_EQ(honks, 1);                                                /* it still stops and counts */
+    EXPECT_EQ(s_horns, 0);                                              /* but nobody hears it */
+    s_cam_dx = s_cam_dy = 0;
+    car_run(1300, 1246, 400, &honks, &v);                               /* no stop: no horn */
+    EXPECT_EQ(s_horns, 0);
 }

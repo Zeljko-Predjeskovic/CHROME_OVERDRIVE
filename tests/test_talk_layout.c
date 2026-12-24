@@ -128,3 +128,19 @@ TEST(talk_every_generated_text_fits_its_box) {
     EXPECT_EQ(g_lore_count, 12);
     for (int i = 0; i < g_lore_count; i++) EXPECT(talk_wrap(g_lore[i], TALK_COLS, l, 16) <= 3);
 }
+
+/* B23 polish (picture test s27, s29): the board is as tall as its rows, and the journal's text
+ * wraps inside the journal panel (it ran 6 px past the right edge at 38 columns) */
+TEST(talk_board_fits_its_rows_and_journal_text_fits_its_panel) {
+    for (int n = 1; n <= 5; n++) {
+        TalkRect b = talk_board_rect(n);
+        for (int k = 0; k < n; k++) EXPECT(inside(talk_board_row_of(k, n), b));
+        if (n > 1) EXPECT(talk_board_rect(n).h > talk_board_rect(n - 1).h);
+    }
+    for (int k = 0; k < 5; k++) {
+        TalkRect a = talk_board_row(k), b = talk_board_row_of(k, 5);
+        EXPECT(a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h);
+    }
+    EXPECT(8 + TALK_JOURNAL_COLS * TALK_CHAR_W <= TALK_JOURNAL_W - 4);
+    EXPECT(TALK_JOURNAL_COLS >= 30);
+}
