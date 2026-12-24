@@ -167,7 +167,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(m["infil_missions"], ["codes", "rescue", "data"])
         self.assertEqual(m["objective_kinds"], ["terminal", "vault", "hostage", "server", "keycard", "cache"])
         self.assertEqual(m["guard_kinds"], ["punk", "gunslinger"])
-        self.assertEqual(m["ai_kinds"], ["punk", "gunslinger", "drone", "razor", "swarm", "boss"])
+        self.assertEqual(m["ai_kinds"], ["punk", "gunslinger", "drone", "razor", "swarm", "boss", "enforcer"])
         self.assertEqual(m["props"], ["prop_big_thing", "prop_crate_a", "prop_gaudy", "prop_hand_only"])
         self.assertEqual(len(m["palette"]), len(PALETTE))
         self.assertEqual(m["palette"][0], "#%02x%02x%02x" % PALETTE[0])
