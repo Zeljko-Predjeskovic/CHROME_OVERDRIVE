@@ -15,7 +15,7 @@ CHROME//OVERDRIVE (Neon Row, Machine Division, HALCYON, Chrome Jackals).
 | 0.1 | 2026-12-24 | Erste Fassung: Grundmodell vom Nutzer (T7–T11, T13, T14), technischer Plan, Vorschläge T1–T6, T12, T15–T35 |
 | 0.2 | 2026-12-24 | Z0 gebaut (Auftrag Nutzer „Z0 starten“): Determinismus-Gate T28, Abschnitt 4.2 ergänzt |
 | 0.3 | 2026-12-24 | Z1 gebaut (Auftrag Nutzer „Z1 starten“): Rekorder, PSP-Selbsttest T36; Vorschläge T37–T39 |
-| 0.4 | 2026-12-24 | Z2 gebaut (Auftrag Nutzer „Z2 starten“): Zeitraum, Abschnitt 6.1; Vorschläge T40–T42 |
+| 0.4 | 2026-12-24 | Z2 gebaut (Auftrag Nutzer „Z2 starten“): Zeitraum, Abschnitt 5.1; Vorschläge T40–T42 |
 
 ## 1. Das Grundmodell (vom Nutzer festgelegt)
 
@@ -203,19 +203,7 @@ CHROME//OVERDRIVE (Neon Row, Machine Division, HALCYON, Chrome Jackals).
 | Z6 | Erste Story-Mission mit gesetzten Fixpunkten (T13 A) | Durchspielbar vom Bot und vom Nutzer auf der PSP |
 | Z7 | Rückblende in zufälligen Runs (T13 B), Schnappschüsse (T29, T30) | Rückblende ruckelfrei auf der PSP |
 
-## 6. Einbau ins Spiel (Vorschläge vom 2026-12-24, noch offen)
-
-- **T1 Umkehr-Tor (Story):** Ein Prototyp der Machine Division dreht Dinge um. Er hängt an HALCYON und
-  Unit 7 und wird über einen Auftrag in Neon Row freigeschaltet.
-- **T2 Invertierte Gegner** mit rückwärts laufenden Telegraphen (T17).
-- **T3 Zangen-Mission:** derselbe Einsatz einmal vorwärts, dann invertiert vom Ende her.
-- **T4 Invertierte Objekte** (T19).
-- **T5** (ersetzt durch T18).
-- **T6 Aufbau über die Spieldauer:** erst kurzes Zurückspulen am Overdrive, dann invertierte Gegner,
-  dann invertierte Abschnitte, am Ende die volle Zangen-Mission. Die Inversion trägt das ganze Spiel.
-- **T12 Die Stadt:** Neon Row kann in einem späten Kapitel invertiert laufen (Uhr, Passanten, Autos).
-
-### 6.1 Stand Z2: der Zeitraum (Build 26)
+### 5.1 Stand Z2: der Zeitraum (Build 26)
 
 - **Einstieg:** Debug-Menü „TIME ROOM (X)“ (nicht im Release). Ein Arena-Kampf (Wellen) wird
   **20 Sekunden** aufgezeichnet (`REC` rot oben in der Mitte). Dann dreht sich die Uhr (`INVERTED`,
@@ -244,6 +232,18 @@ CHROME//OVERDRIVE (Neon Row, Machine Division, HALCYON, Chrome Jackals).
   zurückläuft, bevor die Inversion beginnt; heute schaltet sie hart um.
 - **T42 (Vorschlag):** Gegner-Signale rückwärts (Rest von T17): die Ringe aus `draw_action` auch für
   aufgezeichnete Gegner, in umgekehrter Reihenfolge.
+
+## 6. Einbau ins Spiel (Vorschläge vom 2026-12-24, noch offen)
+
+- **T1 Umkehr-Tor (Story):** Ein Prototyp der Machine Division dreht Dinge um. Er hängt an HALCYON und
+  Unit 7 und wird über einen Auftrag in Neon Row freigeschaltet.
+- **T2 Invertierte Gegner** mit rückwärts laufenden Telegraphen (T17).
+- **T3 Zangen-Mission:** derselbe Einsatz einmal vorwärts, dann invertiert vom Ende her.
+- **T4 Invertierte Objekte** (T19).
+- **T5** (ersetzt durch T18).
+- **T6 Aufbau über die Spieldauer:** erst kurzes Zurückspulen am Overdrive, dann invertierte Gegner,
+  dann invertierte Abschnitte, am Ende die volle Zangen-Mission. Die Inversion trägt das ganze Spiel.
+- **T12 Die Stadt:** Neon Row kann in einem späten Kapitel invertiert laufen (Uhr, Passanten, Autos).
 
 ## 7. Offene Fragen
 
