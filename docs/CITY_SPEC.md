@@ -359,3 +359,57 @@ These wait for approval; the code already does what each one says, so a "no" is 
 | C84 | **Lamp glow.** `prop_lamp_glow` (64 × 32, warm dithered ellipse) is meant to be drawn under each street lamp at night only, additive or as a plain sprite behind figures. |
 | C85 | **Job arrow.** `hud_job_arrow` frame = `round(angle / 45°) & 7`, angle measured clockwise from screen east (screen y down). |
 | C86 | **Night facades by time.** Facades swap `_day` → `_night` at 20:00 (C14); since both share the window grid, a cross-fade (draw night with rising alpha 19:30–20:30) needs no extra art. |
+## 8.6 Proposals (WORKSHOP)
+
+What the CITY, DIALOGUE and JOBS editor tabs assume where C5–C32 leave room. They wait for approval;
+the JS mirrors (`tools/editor/web/js/lib/{city,dialogue,jobs}_model.js`) follow them today, and the
+Python validators should match them or the mirrors get adjusted.
+
+- **C90 Editor routes.** `/api/maps/city/<name>` (data/city) and `/api/maps/dialogue/<id>`
+  (data/dialogue; the file name is the doc's `id`, not `name`) validate through
+  `tools.mapgen.kind_module("city" | "dialogue")` and write with the module's `dumps(doc)` when it
+  has one (501 while the module is missing). `/api/data/jobs` and `/api/data/lore` read and write
+  data/jobs.json and data/lore.json (validated by `tools.mapgen.jobs` / `lore` when present; their
+  `dumps` writes too). `/api/meta` adds `city` (tile, map size, limits, ground legend, entity kinds,
+  targets, vendor types, lane kinds, read from `src/city/city.h`), `factions` (world.h),
+  `dialogue_ids`, `job_ids`, `npc_ids`, `city_ents` (`{id, kind, target, dialogue, city}`), `flags`
+  (every flag named in city, dialogue and jobs data), `city_maps` and `lore_count`.
+- **C91 City file keys.** `{format: 1, name, ground: [160 strings], buildings: [{x, y, w, h, height,
+  style, roof, sign?}], entities: [{id, kind, x, y, dir, sprite?, dialogue?, faction?, hours?, target?,
+  a?, b?, lore?, hack?, flag?}], lanes: [{kind, loop, points: [[x, y] E …]}], note?}`. Optional
+  fields are left out when unset. If CORE's city.py names them differently, `CITY_KEYS` /
+  `ENT_KEYS` in city_model.js follow.
+- **C92 Byte-identical files.** The editor never reorders keys and keeps unknown ones: load → save
+  gives the same text (2-space JSON + newline, D101); a key added in the editor goes to its place in
+  C91's order.
+- **C93 Reachability details (C11).** Body centres on the 8 E grid (multiples of 8 E), body = a
+  10 E box against blocked ground and buildings, 4-neighbour BFS from the free point nearest the
+  spawn. Entrances and doors with `warp:<id>` continue the search at their target once their own
+  spot is in reach. "Reached" = a reached point within `CITY_REACH` (36 E). An unreachable npc,
+  entrance, vendor, jobboard or terminal is an error; with a `flag` it is a warning; unreachable doors
+  and shards are warnings. The spawn more than 96 E from the hideout door is a warning.
+- **C94 Entity rules the mirror checks.** Ids `[a-z0-9_]+`, dir 0..7, hours `[from, to]` 0..24
+  (from > to wraps midnight, `[0, 24]` = always), run tier 0..4, infil level 0..2, mission b 0..2,
+  RAM cost 0..9, lore index 0..31, npc and prop need a sprite, a door's target is `warp:<id>`, a
+  vendor's is `vendor:<type>`. "An entity on a blocked tile" holds for every kind, props and cameras
+  too. A drive point may lie on road **or crosswalk**. Issue `at` is in E.
+- **C95 Dialogue details.** Text wraps at words to 38 columns (`\n` breaks a line); a word over 38 is
+  an error. A choice is one line of at most 38. `end` is not a node id. Unreachable nodes, a last
+  start node with conditions and a node whose every choice has `if` are warnings. Conditions and
+  effects follow C15 exactly (`credits>=n` only, `time:+n` only); unknown job ids are errors once
+  data/jobs.json exists. Graph positions live in an optional `_layout: {node: [x, y]}` key — if the
+  validator refuses unknown keys, it should ignore keys starting with `_` (or we move them to a sidecar).
+- **C96 Preview assumptions.** Ground textures `tex_city_<ground name>` cover 32 E per image, facades
+  `tex_facade_<style>_day|_night` 48 E per image across; signs `neon_sign_*` with their `_off`
+  variant by day; entities without a sprite use `prop_terminal`, `prop_jobboard`, `prop_camera`,
+  `prop_door_locked`, `prop_shard`. Missing images are drawn as grayboxes and listed. RENDER's real
+  numbers replace these constants in tabs/city.js.
+- **C97 Job limits.** Title at most 20 characters (one board line), brief at most 3 lines of 38
+  (the job card), at most 64 jobs (`WORLD_JOBS_MAX`), reward rep −100..100 per known faction, data
+  and credits ≥ 0. A `place:` giver should be its own `at`; an infil job at a run entrance (or the
+  reverse) is a warning.
+- **C98 Story order.** A job depends on another when its `if` has `flag:<x>` with x = the other's
+  `reward.flag`, or `job:done:<id>`. Negated flags are not dependencies. A cycle is a warning (no job
+  on it can ever be offered).
+- **C99 Lore.** Each shard text at most 6 lines of 38; more than 32 shards (`WORLD_SHARDS_MAX`) is an
+  error, any count other than 12 a warning.

@@ -19,8 +19,11 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 PORT = 8765
 LAYERS = ("hand", "fix", "src")                 # D16: first wins
-MAP_KINDS = ("rooms", "infil")
-DATA_NAMES = ("enemies",)
+MAP_KINDS = ("rooms", "infil", "city", "dialogue")
+MAP_DIRS = {"rooms": ("data", "maps", "rooms"), "infil": ("data", "maps", "infil"),     # CITY_SPEC C6, C15
+            "city": ("data", "city"), "dialogue": ("data", "dialogue")}
+MAP_NAME_KEY = {"dialogue": "id"}               # the key that must equal the file name (default "name")
+DATA_NAMES = ("enemies", "jobs", "lore")        # data/<name>.json (CITY_SPEC C17, C32)
 BUILD_TARGETS = ("data", "assets")
 NAME_RE = re.compile(r"^[a-z0-9_]+$")
 SEG_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
@@ -115,6 +118,13 @@ LIMIT_KEYS = {   # meta key -> (header, define); view ranges and half angles liv
 }
 AI_NAMES = {"AI_STREET_PUNK": "punk"}           # D17 record names; the rest is the enum name lowercased
 GUARD_KINDS = ["punk", "gunslinger"]            # D12
+# CITY_SPEC C6, C8, C12: fallbacks while the headers do not say (the headers win)
+CITY_GROUND_CHARS = " =.#:,\"~"
+CITY_GROUND_NAMES = ("void", "road", "sidewalk", "crosswalk", "plaza", "alley", "park", "water")
+CITY_ENT_KINDS = ("npc", "entrance", "terminal", "jobboard", "vendor", "camera", "door", "shard", "prop", "spawn")
+CITY_TARGETS = ("hideout", "run", "infil", "vendor", "warp")
+CITY_VENDOR_TYPES = ("clinic", "weapons", "blackmarket", "shop")
+CITY_FACTIONS = ("jackals", "machine", "fixers", "street")
 
 
 def _enum_names(members, prefix, skip=()):
@@ -197,6 +207,101 @@ class Editor(object):
             "props": self.props(),
             "palette": ["#%02x%02x%02x" % c for c in PALETTE],
             "limits": self.limits(),
+            **self.city_meta(),
+        }
+
+    # -- city meta (CITY_SPEC C5-C17; docs/CITY_SPEC.md 8.6 C90)
+    def _json_files(self, *parts):
+        d = self.path(*parts)
+        if not os.path.isdir(d):
+            return []
+        out = []
+        for f in sorted(os.listdir(d)):
+            if not f.endswith(".json") or not NAME_RE.match(f[:-5]):
+                continue
+            try:
+                with open(os.path.join(d, f), encoding="utf-8") as fh:
+                    out.append((f[:-5], json.load(fh)))
+            except (OSError, ValueError):
+                out.append((f[:-5], None))
+        return out
+
+    def _json_file(self, rel):
+        try:
+            with open(self.path(rel), encoding="utf-8") as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            return None
+
+    def city_meta(self):
+        city_h, world_h = self.read("src/city/city.h"), self.read("src/city/world.h")
+        defs = parse_defines(city_h)
+        g = lambda k, dflt: defs.get(k) if defs.get(k) is not None else dflt
+        ground = _enum_names(parse_enum(city_h, "CityGround"), "CG_") or list(CITY_GROUND_NAMES)
+        city = {
+            "tile": g("CITY_TILE", 16), "tw": g("CITY_TW", 160), "th": g("CITY_TH", 160),
+            "limits": {"blocks": g("CITY_BLOCKS_MAX", 160), "ents": g("CITY_ENTS_MAX", 192),
+                       "lanes": g("CITY_LANES_MAX", 48), "lane_pts": g("CITY_LANE_PTS", 16)},
+            "reach": g("CITY_REACH", 36), "hack_reach": g("CITY_HACK_REACH", 48),
+            "ground": [{"ch": CITY_GROUND_CHARS[i] if i < len(CITY_GROUND_CHARS) else "?", "name": n,
+                        "blocked": n in ("void", "water")} for i, n in enumerate(ground)],
+            "ent_kinds": _enum_names(parse_enum(city_h, "CityEntKind"), "CE_") or list(CITY_ENT_KINDS),
+            "targets": [t for t in _enum_names(parse_enum(city_h, "CityTarget"), "CT_", skip=("CT_NONE",))] or list(CITY_TARGETS),
+            "vendor_types": list(CITY_VENDOR_TYPES),
+            "infil_missions": ["codes", "rescue", "data"],
+            "lane_kinds": [n for n in _enum_names(parse_enum(city_h, "CityLaneKind"), "CL_")] or ["walk", "drive"],
+        }
+        factions = _enum_names(parse_enum(world_h, "Faction"), "FAC_") or list(CITY_FACTIONS)
+        maps = self._json_files("data", "city")
+        dialogues = self._json_files("data", "dialogue")
+        jobs = self._json_file("data/jobs.json")
+        lore = self._json_file("data/lore.json")
+        ents, npcs, flags = [], [], set()
+
+        def scan(items):
+            for s in items or []:
+                m = re.match(r"^!?flag:[+-]?([a-z0-9_]+)$", str(s))
+                if m:
+                    flags.add(m.group(1))
+        for name, doc in maps:
+            for e in (doc or {}).get("entities", []) if isinstance(doc, dict) else []:
+                if not isinstance(e, dict) or not isinstance(e.get("id"), str):
+                    continue
+                ents.append({"id": e["id"], "kind": e.get("kind"), "target": str(e.get("target", "")).split(":")[0] or None,
+                             "dialogue": e.get("dialogue") if isinstance(e.get("dialogue"), str) else None, "city": name})
+                if e.get("kind") == "npc":
+                    npcs.append(e["id"])
+                if isinstance(e.get("flag"), str):
+                    flags.add(e["flag"].lstrip("!"))
+        dlg_ids = []
+        for name, doc in dialogues:
+            dlg_ids.append(doc.get("id", name) if isinstance(doc, dict) and isinstance(doc.get("id"), str) else name)
+            nodes = doc.get("nodes") if isinstance(doc, dict) else None
+            for n in (nodes or {}).values() if isinstance(nodes, dict) else []:
+                if not isinstance(n, dict):
+                    continue
+                scan(n.get("if")); scan(n.get("do"))
+                for c in n.get("choices") or []:
+                    if isinstance(c, dict):
+                        scan(c.get("if")); scan(c.get("do"))
+        job_ids = []
+        for j in (jobs or {}).get("jobs", []) if isinstance(jobs, dict) else []:
+            if isinstance(j, dict) and isinstance(j.get("id"), str):
+                job_ids.append(j["id"])
+                scan(j.get("if"))
+                r = j.get("reward")
+                if isinstance(r, dict) and isinstance(r.get("flag"), str) and r["flag"]:
+                    flags.add(r["flag"])
+        return {
+            "city": city, "factions": factions,
+            "city_maps": [n for n, _ in maps],
+            "dialogue_ids": sorted(set(dlg_ids)),
+            "dialogue_files": [n for n, _ in dialogues],
+            "job_ids": job_ids,
+            "npc_ids": sorted(set(npcs)),
+            "city_ents": ents,
+            "flags": sorted(flags),
+            "lore_count": len(lore.get("lore", [])) if isinstance(lore, dict) and isinstance(lore.get("lore"), list) else 0,
         }
 
     def props(self):
@@ -405,11 +510,11 @@ class Editor(object):
     def _map_path(self, kind, name):
         if not NAME_RE.match(name or ""):
             raise HttpError(400, "map names are [a-z0-9_]+: %r" % name)
-        return self.safe_join(self.path("data", "maps", kind), name + ".json")
+        return self.safe_join(self.path(*MAP_DIRS[kind]), name + ".json")
 
     def map_list(self, kind):
         self.map_mod(kind)
-        d = self.path("data", "maps", kind)
+        d = self.path(*MAP_DIRS[kind])
         if not os.path.isdir(d):
             return []
         return sorted(f[:-5] for f in os.listdir(d) if f.endswith(".json") and NAME_RE.match(f[:-5]))
@@ -438,9 +543,10 @@ class Editor(object):
         if not isinstance(doc, dict):
             raise HttpError(400, "a map document is a JSON object")
         extra = []
-        if doc.get("name") not in (None, name):
-            extra.append(mapgen.issue("warn", "name %r in the document changed to the file name %r" % (doc.get("name"), name)))
-        doc = dict(doc, name=name)
+        key = MAP_NAME_KEY.get(kind, "name")
+        if doc.get(key) not in (None, name):
+            extra.append(mapgen.issue("warn", "%s %r in the document changed to the file name %r" % (key, doc.get(key), name)))
+        doc = dict(doc, **{key: name})
         issues = extra + self._issues(mod, doc)
         dumps = getattr(mod, "dumps", None)
         text = dumps(doc) if callable(dumps) else json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
@@ -452,7 +558,7 @@ class Editor(object):
         p = self._map_path(kind, name)
         if not os.path.isfile(p):
             raise HttpError(404, "no %s map %s" % (kind, name))
-        trash = self.path("data", ".trash", "maps", kind)
+        trash = self.path("data", ".trash", *MAP_DIRS[kind][1:])
         os.makedirs(trash, exist_ok=True)
         shutil.move(p, os.path.join(trash, "%s.%s.json" % (name, time.strftime("%Y%m%d-%H%M%S"))))
         return {"ok": True}
@@ -485,7 +591,9 @@ class Editor(object):
         if not isinstance(doc, dict):
             raise HttpError(400, "data/%s.json is a JSON object" % name)
         issues = self.validate_data(name, doc)
-        self._write_text(p, json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+        mod = self.kind_module(name)
+        dumps = getattr(mod, "dumps", None) if mod is not None else None
+        self._write_text(p, dumps(doc) if callable(dumps) else json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
         return {"ok": True, "issues": issues}
 
     # -- build (D19)
