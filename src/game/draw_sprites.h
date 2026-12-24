@@ -3,6 +3,7 @@
 #ifndef GAME_DRAW_SPRITES_H
 #define GAME_DRAW_SPRITES_H
 #include "game/game.h"
+#include "core/pak.h"
 
 void draw_sprites_init(void);                    /* after gfx_init: load the pak, pages, floor */
 int  draw_sprites_floor(void);                   /* textured floor; 1 = drawn (skip the graybox floor) */
@@ -20,4 +21,8 @@ void draw_sprites_stats(int *sprites, int *pages_bound);
 int  draw_ui_size(const char *name, int *w, int *h);
 /* B20: a world texture (tex_*) for static geometry: its page and u0 v0 u1 v1 (32768 = page width); 0 = missing */
 int  draw_sprites_tex(const char *name, int *page, uint16_t uv[4]);
+/* B23 city (draw_city.c draws its sprites itself, back to front): the loaded pak (NULL without one)
+ * and the gfx page of a pak page (-1) */
+const Pak *draw_sprites_pak(void);
+int  draw_sprites_gu_page(int pak_page);
 #endif

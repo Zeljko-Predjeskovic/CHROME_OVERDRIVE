@@ -411,3 +411,7 @@ int draw_sprites_tex_page(const char *name, int *w, int *h) {
     if (!f || f->w == 0 || !(s->flags & PAK_SF_TEXTURE) || s_page[f->page] < 0) return -1;
     *w = s_pak.pages[f->page].w; *h = s_pak.pages[f->page].h; return s_page[f->page];
 }
+
+/* B23 city: the pak and its gfx pages for draw_city.c */
+const Pak *draw_sprites_pak(void) { return s_ok ? &s_pak : 0; }
+int draw_sprites_gu_page(int pak_page) { return s_ok && pak_page >= 0 && pak_page < GFX_PAGES_MAX ? s_page[pak_page] : -1; }

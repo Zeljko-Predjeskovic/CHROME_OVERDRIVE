@@ -26,6 +26,7 @@
 #include "game/title.h"
 #include "game/music_pick.h"
 #include "game/draw_hub.h"
+#include "game/draw_city.h"
 #ifdef AUTOTEST
 #include "autotest.h"
 #endif
@@ -315,6 +316,12 @@ int main(int argc, char **argv) {
             int nspr, nbind;
             draw_sprites_stats(&nspr, &nbind);
             LOG_I("  sprites: %d drawn, %d texture binds in the last frame", nspr, nbind);
+            if (g_game.mode == GAME_MODE_CITY) {   /* B23 (C37): the city's budget in the last frame */
+                DrawCityStats cs;
+                draw_city_stats(&cs);
+                LOG_I("  city: %d tiles, %d boxes, %d sprites, %d binds, %d page changes, %d items", cs.tiles, cs.boxes,
+                      cs.sprites, cs.binds, cs.page_changes, cs.items);
+            }
             fr_reset_window(&fr_log);
             frames = sumU = sumD = sumG = worstU = worstD = 0;
         }

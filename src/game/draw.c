@@ -16,6 +16,7 @@
 #include "game/ui_progress.h"
 #include "game/draw_rules.h"
 #include "game/draw_stealth.h"
+#include "game/draw_city.h"
 
 #define ZOOM       1.45f
 #define PITCH_DEG  30.0f
@@ -732,6 +733,7 @@ static void draw_signals(const Game *g) {
 /* ------------------------------------------------------------------ frame */
 
 void draw_frame(const Game *g, const DrawStats *st) {
+    if (g->mode == GAME_MODE_CITY) { draw_city(g, st); return; }   /* B23: the open city (draw_city.c) */
     const Actor *p = &g->cb.a[g->player];
     int any_od = 0;
     for (int i = 0; i < g->cb.n; i++) any_od |= g->cb.a[i].alive && g->cb.a[i].od_active;
