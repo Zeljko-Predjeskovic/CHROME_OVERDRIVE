@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "han",
+  "speaker": "OLD HAN",
+  "faction": "street",
+  "portrait": "portrait_han",
+  "start": ["s_done", "greet"],
+  "nodes": {
+    "s_done": {"text": "They say the tower went quiet. My customers sleep better. Eat, eat. Tonight it's on the house.", "if": ["flag:halcyon_down"], "choices": [{"text": "Thanks, Han.", "goto": "end", "do": ["time:+15"]}]},
+    "greet": {"text": "Ah, you look hungry. Sit, sit. Ramen fixes everything except the government.", "choices": [{"text": "One bowl, please. (5 CR)", "goto": "ramen", "if": ["credits>=5"]}, {"text": "Any news?", "goto": "news"}, {"text": "Tell me about the Row.", "goto": "lore"}, {"text": "Not now, Han.", "goto": "end"}]},
+    "ramen": {"text": "Extra egg, extra chili. Eat slowly. The city can wait fifteen minutes.", "do": ["credits:-5", "time:+15", "rep:street+1"], "choices": [{"text": "Delicious.", "goto": "end"}]},
+    "news": {"text": "Vex is buying and selling again. The Jackals walk in pairs now. Nobody walks alone at night.", "choices": [{"text": "Why?", "goto": "news2"}, {"text": "Thanks.", "goto": "end"}]},
+    "news2": {"text": "People with MD chrome wander off at night. Come back empty. Glitch on the roof knows more.", "choices": [{"text": "I'll ask.", "goto": "end"}]},
+    "lore": {"text": "This was a port. Then the cranes learned to work alone. Now I sell noodles to the people they replaced.", "do": ["shard:5"], "choices": [{"text": "Thanks, Han.", "goto": "end"}]}
+  }
+}

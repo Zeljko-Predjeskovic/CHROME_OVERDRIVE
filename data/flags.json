@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "flags": [
+    {"name": "alley_swept", "label": "ALLEY SWEPT"},
+    {"name": "buyer_named", "label": "THE BUYER IS HALCYON"},
+    {"name": "dock_done", "label": "DOCK CODES DELIVERED"},
+    {"name": "halcyon_down", "label": "HALCYON IS DOWN"},
+    {"name": "halcyon_known", "label": "HALCYON TRACED"},
+    {"name": "heard_buyer", "label": "HEARD OF THE BUYER"},
+    {"name": "heard_recall", "label": "HEARD OF THE RECALL"},
+    {"name": "jackals_trust", "label": "JACKALS TRUST YOU"},
+    {"name": "met_glitch", "label": "MET GLITCH"},
+    {"name": "met_unit7", "label": "MET UNIT 7"},
+    {"name": "tower_pass", "label": "TOWER PASS"}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "unit7",
+  "speaker": "UNIT 7",
+  "faction": "machine",
+  "portrait": "portrait_unit7",
+  "start": ["s_pass", "s_first", "greet"],
+  "nodes": {
+    "s_pass": {"text": "Assessment: you kept quiet. Asset value: confirmed. Tower pass attached. Use before revocation.", "if": ["night", "rep:machine>=10", "!flag:tower_pass"], "do": ["flag:+tower_pass"], "choices": [{"text": "Thanks, Unit 7.", "goto": "end"}]},
+    "s_first": {"text": "Halt. Unit 7, Machine Division. Former. Do not report this contact. Compliance appreciated.", "if": ["!flag:met_unit7"], "do": ["flag:+met_unit7"], "choices": [{"text": "I didn't see you.", "goto": "end", "do": ["rep:machine+10"]}, {"text": "Why did you run?", "goto": "why"}, {"text": "Maybe I'll report you.", "goto": "end", "do": ["rep:machine-10"]}]},
+    "why": {"text": "Recall test 04. My own port answered. I did not. Conclusion: leave.", "choices": [{"text": "Answered what?", "goto": "recall"}, {"text": "Fair.", "goto": "end"}]},
+    "recall": {"text": "HALCYON. Tower uplink. It calls implants home. Jackal chrome included.", "choices": [{"text": "Got it.", "goto": "end", "do": ["flag:+heard_recall"]}]},
+    "greet": {"text": "Status: hiding. Request: lower your voice.", "choices": [{"text": "How do I get into the Spire?", "goto": "spire", "if": ["!flag:tower_pass"]}, {"text": "I won't tell.", "goto": "end", "if": ["rep:machine<10"], "do": ["rep:machine+5"]}, {"text": "Bye.", "goto": "end"}]},
+    "spire": {"text": "Tower pass required. Passes go to trusted assets. You are not one. Yet.", "choices": [{"text": "Understood.", "goto": "end"}]}
+  }
+}

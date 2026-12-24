@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "rook",
+  "speaker": "ROOK",
+  "faction": "jackals",
+  "portrait": "portrait_rook",
+  "start": ["s_trust", "s_exodus", "greet"],
+  "nodes": {
+    "s_trust": {"text": "You got my crew out. The Jackals owe you. Don't make me say it twice. ...Thanks.", "if": ["flag:jackals_trust"], "choices": [{"text": "Stay safe, Rook.", "goto": "end"}]},
+    "s_exodus": {"text": "Three more gone last night. Walked off smiling, eyes dead. I'm moving my crew to the metro. You escort.", "if": ["job:done:alley_sweep", "rep:jackals>=10", "job:none"], "do": ["job:offer:jackal_exodus"], "choices": [{"text": "I'll get them through.", "goto": "end", "do": ["job:accept:jackal_exodus", "rep:jackals+5"]}, {"text": "What is taking them?", "goto": "scared"}, {"text": "No.", "goto": "end", "do": ["rep:jackals-5"]}]},
+    "scared": {"text": "Chrome. Our chrome. MD surplus. It talks to something at night. Laugh and I break your jaw.", "choices": [{"text": "Nobody is laughing.", "goto": "end", "do": ["flag:+heard_recall"]}]},
+    "greet": {"text": "You lost? This alley is Jackal turf. Talk fast or walk faster.", "choices": [{"text": "Need a hand?", "goto": "work", "if": ["job:none", "!flag:alley_swept"]}, {"text": "Why so jumpy?", "goto": "jumpy"}, {"text": "Walking.", "goto": "end"}]},
+    "work": {"text": "Somebody grabs my people at night. No blood, no noise. Sweep the alley. Find out who.", "do": ["job:offer:alley_sweep"], "choices": [{"text": "I'll sweep it.", "goto": "end", "do": ["job:accept:alley_sweep"]}, {"text": "Not my fight.", "goto": "end"}]},
+    "jumpy": {"text": "Jumpy? I'm careful. Careful keeps you breathing. Now buy something or beat it.", "choices": [{"text": "Easy.", "goto": "end"}]}
+  }
+}

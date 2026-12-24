@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "vex",
+  "speaker": "VEX",
+  "faction": "fixers",
+  "portrait": "portrait_vex",
+  "start": ["s_done", "s_tower", "s_ledger", "s_wait", "greet"],
+  "nodes": {
+    "s_done": {"text": "The recall channel is dead. Machine Division is blind and furious. Good for business.", "if": ["flag:halcyon_down"], "choices": [{"text": "Any more work?", "goto": "end", "do": ["open:jobboard"]}, {"text": "Later.", "goto": "end"}]},
+    "s_tower": {"text": "You have a tower pass. HALCYON sits on the top floor of the Spire. I want it gone. Not for the money.", "if": ["flag:tower_pass", "job:done:scrap_ledger", "job:none"], "do": ["job:offer:halcyon"], "choices": [{"text": "I'll burn it.", "goto": "end", "do": ["job:accept:halcyon", "rep:fixers+5"]}, {"text": "Not yet.", "goto": "end"}]},
+    "s_ledger": {"text": "The code buyer paid in scrapyard chits. Nobody pays in chits. Get me the ledger from the yard.", "if": ["job:done:dock_codes", "job:none"], "do": ["job:offer:scrap_ledger"], "choices": [{"text": "Consider it done.", "goto": "end", "do": ["job:accept:scrap_ledger"]}, {"text": "Who is the buyer?", "goto": "buyer"}, {"text": "Not now.", "goto": "end"}]},
+    "buyer": {"text": "If I knew, I would charge for it. Somebody inside Machine Division. That is all I have.", "choices": [{"text": "I'll get the ledger.", "goto": "end", "do": ["job:accept:scrap_ledger"]}, {"text": "Later.", "goto": "end"}]},
+    "s_wait": {"text": "The ledger says HALCYON. The tower needs a pass. Glitch on the roof or Unit 7 under the overpass.", "if": ["job:done:scrap_ledger", "!flag:tower_pass"], "choices": [{"text": "On it.", "goto": "end"}]},
+    "greet": {"text": "Neon Row never sleeps. Neither do I. Work or small talk? Small talk costs extra.", "choices": [{"text": "Got work?", "goto": "work", "if": ["job:none", "!flag:dock_done"]}, {"text": "I have a job already.", "goto": "busy", "if": ["!job:none"]}, {"text": "Show me the board.", "goto": "end", "do": ["open:jobboard"]}, {"text": "Later.", "goto": "end"}]},
+    "work": {"text": "Warehouse on the docks. Machine Division keeps vault codes there. A buyer wants them. I want my cut.", "do": ["job:offer:dock_codes"], "choices": [{"text": "I'm in.", "goto": "end", "do": ["job:accept:dock_codes", "rep:fixers+5"]}, {"text": "Not now.", "goto": "end"}]},
+    "busy": {"text": "Then finish it. I don't pay for intentions.", "choices": [{"text": "Fair.", "goto": "end"}]}
+  }
+}
