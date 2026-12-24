@@ -462,3 +462,30 @@ assets/src/<gruppe>/<name>.png                    Einzelbild oder Referenz
 | A35 | Speicher (gemessen, `make assets`) | Vorher 470 Sprites, 1705 Frames, 77 Seiten, 3869 KB (T4 3129, T8 686). Nachher 509 Sprites, 1791 Frames, 80 Seiten, 3893 KB (T4 3134, T8 702): +24 KB. VRAM bleibt voll belegt (1168 KB); die Mini-Drohne und die Facility-Böden liegen im VRAM, Requisiten, UI und Geisel wie bisher im RAM |
 | A36 | Neue Requisiten aus Build 21 | `prop_weapon_rack` (64 × 64, Waffenhändler, `tools/art/prop_vendor.py`), `prop_hub_couch` und `prop_hub_records` (Versteck, `tools/art/prop_hub.py`, HUB_SPEC H24). Auftrag Nutzer 2026-12-23, umgesetzt. |
 | A37 | Minikarte und Händlerräume | `minimap_icons` hat nur 6 Bilder (Start, Kampf, Shop, Elite, Ausgang, Spielermarke). Händlerräume zeigen das Shop-Bild mit einem Buchstaben darüber: `+` Klinik, `W` Waffenhändler, `?` Black Market (`hud_minimap_icon`, `hud_minimap_letter`). Auftrag Nutzer 2026-12-23, umgesetzt. |
+
+## 11. City (B23)
+
+Erzeugt mit `python3 -m tools.art.city_world`, `city_prop`, `city_people` (inkl. `city_cars`, `city_portraits`) und `city_ui`; Liste und Zellen in `tools/sprite_pack/spec.py` (`CITY`, `CITY_PROPS`, `CITY_UI`). Vorschauen: `docs/previews/city_{world,prop,people,ui}.png`. Tests: `tools/art/test_city_{world,prop,people,ui,pack}.py`.
+
+| Name | Größe | Bilder | Hinweise |
+|---|---|---|---|
+| `tex_city_road`, `_road_line`, `_sidewalk`, `_crosswalk`, `_plaza`, `_alley`, `_park`, `_water` | 32 × 32 T8 | 1 | nahtlos in x und y (`axis_seam` ≤ 1,5). **`_road_line`: die gestrichelte Linie (18 px Farbe, 14 px Lücke) liegt an der OBEREN Kante (Zeilen 0–2) und läuft entlang u**; der Renderer dreht die Kachel in Vierteldrehungen auf die gewünschte Seite; sie wiederholt sich nur entlang u. Zebrastreifen alle 16 px quer zu u. |
+| `tex_facade_0..7_day`, `_night` | 64 × 64 T8 | 1 | 0 Beton, 1 Glas, 2 Ziegel, 3 Lagerhalle, 4 Ladenfront, 5 Megaturm, 6 Slum, 7 Konzern-Weiß. Ein Stockwerk = 32 px, kachelt in x und y. Tag und Nacht haben dasselbe Fensterraster; nachts dunklere Wand und beleuchtete Fenster (warm, Cyan, Magenta). |
+| `tex_roof_0..3` | 32 × 32 T8 | 1 | 0 Teer mit Klimagerät, 1 Kies, 2 Solar, 3 Hubschrauberlandeplatz |
+| `prop_hydrant` 16×32, `prop_bench` 64×32, `prop_busstop` 64×64, `prop_billboard` / `_b` 64×64, `prop_trashbags` 32×32, `prop_streetsign` 16×64, `prop_manhole` 32×16, `prop_lamp_glow` 64×32 | | 1 | Anker unten Mitte (`w/2, h-1`). `prop_lamp_glow`: nur warme Töne, additiv als Lichtkegel unter Laternen gedacht. |
+| `prop_traffic_light` 32×64 | | 2 | 0 Grün, 1 Rot |
+| `prop_jobboard` 32×64, `prop_city_terminal` 32×64, `prop_street_cam` 32×64 | | 2 | 0 Ruhe, 1 aktiv / blinkend |
+| `prop_door_city` 32×64 | | 2 | 0 verschlossen (rotes Licht), 1 offen (grünes Licht) |
+| `prop_entrance_marker` 32×16 | | 2 | Bodenmarke vor betretbaren Gebäuden, nur Blautöne, Puls |
+| `prop_shard` 16×32 | | 4 | schwebender Datensplitter, Drehung |
+| `npc_rook`, `_glitch`, `_unit7`, `_han`, `_moth` | 64 × 64 T4 | `_s`: 4 | Idle, Füße Zeile 58, Mitte Spalte 32 (Rig von Gegnern/Spieler) |
+| `civ_a..f` | 64 × 64 T4 | `walk_<s,se,e,ne,n>` 6, `idle_s` 4 | a Büro, b Punk, c Lieferfahrerin, d Rentner mit Stock, e Jogger, f Arbeiter mit Helm; Füße Zeile 58 |
+| `car_a..c_<s,se,e,ne,n>` | 96 × 64 T4 | 1 | a Taxi, b Lieferwagen, c Limousine; Räder auf Zeile 58, Anker (48, 58); Scheinwerfer vorn, Rücklichter hinten, Seitenmarker |
+| `portrait_vex`, `_rook`, `_glitch`, `_unit7`, `_han`, `_mara`, `_brick`, `_moth` | 64 × 64 T4 | 1 | Büste, rechter Neon-Randschein; Vex/Mara/Brick passen zu `npc_fixer`/`npc_cyberdoc`/`npc_merchant` |
+| `ui_dialogue_frame` | 32 × 32 T4 | 1 | 9-Slice-Quelle, Ecken **10 px** (`spec.CITY_UI_SLICE`), Kanten wiederholbar, Mitte flach; Ziel 440 × 80 (Referenz `city_ui.nine_slice`) |
+| `ui_job_card` | 192 × 96 T4 | 1 | Felder in `city_ui.JOB_CARD_LAYOUT` (Titel, Art-Icon, Gefahr, Text, Belohnung, Knopf) |
+| `hud_clock_sun`, `hud_clock_moon` | 16 × 16 T8 | 1 | Tag / Nacht neben der Uhr |
+| `hud_job_arrow` | 16 × 16 T8 | 8 | Bild k zeigt k × 45° im Uhrzeigersinn ab Bildschirm-Ost: 0 O, 1 SO, 2 S, 3 SW, 4 W, 5 NW, 6 N, 7 NO |
+| `icon_talk`, `icon_enter`, `icon_jobs`, `icon_hack` | 16 × 16 T4 | 1 | Aufforderungs-Icons über Dingen in Reichweite |
+
+Speicher (`make assets`): vorher 512 Sprites, 1795 Frames, 80 Seiten, 3894 KB; nachher 629 Sprites, 2111 Frames, 129 Seiten, 4353 KB (+459 KB, Stadt 49 Seiten). Die Stadtseiten liegen hinter allen Lauf-Seiten (Seiten 0–79 unverändert, `build.py` sortiert Stadt-Namen ans Ende). VRAM unverändert: 41 Seiten, 1168 KB, die Stadt liest aus dem RAM. **Mit `GFX_PAGES_MAX` 96 lädt die Engine nur die ersten 16 Stadtseiten** (Boden, UI, NPCs, ein Porträt, Requisiten); Fassaden, Dächer, Passanten, Autos und 7 Porträts fallen weg – siehe CITY_SPEC C80.
