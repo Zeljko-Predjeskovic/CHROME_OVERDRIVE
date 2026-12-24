@@ -47,12 +47,12 @@ def look(**kw):
 
 # ------------------------------------------------------------------ the cast (CITY_SPEC C38)
 NPCS = {
-    # Chrome Jackal lieutenant: red chrome jaw, black leather jacket with orange trim, slick hair
+    # Chrome Jackal lieutenant: chrome jaw (grey metal with a specular), black leather jacket with orange trim
     "rook": (look(torso=Mat(N(1), N(2), N(3), rim=GA(1)), upper_arm=Mat(N(1), N(2), N(3)),
                   fore_arm=Mat(N(1), N(2), N(3)), collar=Mat(GA(0), GA(0), GA(1)),
                   torso_decals=[((-2.6, 10.5, 2.7), GA(1)), ((2.6, 10.5, 2.7), GA(1)), ((0, 8.0, 2.9), M(3))],
                   back_patch=GA(1), armband=Mat(GA(0), GA(1), GA(1))),
-             dict(hair=("slick", Mat(N(0), N(1), N(2))), jaw=Mat(AC(0), AC(1), K(3), sel=N(1))), 1.04),
+             dict(hair=("slick", Mat(N(0), N(1), N(2))), jaw=Mat(M(1), M(2), M(3), sel=N(1))), 1.04),
     # netrunner: blue hoodie, goggles on the eyes, cables from the neck to a deck on the hip
     "glitch": (look(torso=Mat(B(0), B(1), B(2)), upper_arm=Mat(B(0), B(1), B(2)), fore_arm=Mat(B(0), B(1), B(2)),
                     pants=Mat(N(1), N(2), N(3)), boots=Mat(N(1), N(2), M(0)),
@@ -77,7 +77,7 @@ NPCS = {
     "moth": (look(torso=Mat(N(1), N(2), N(3)), upper_arm=Mat(N(1), N(2), N(3)), fore_arm=Mat(N(1), N(2), N(3)),
                   pants=Mat(N(0), N(1), N(2)), boots=Mat(N(0), N(1), N(2)), skin=Mat(W(0), W(1), W(2)),
                   head=Mat(W(0), W(1), W(2)), face="none"),
-             dict(hood=Mat(N(1), N(2), N(3), rim=K(1)), cloak=Mat(N(1), N(2), K(0), rim=K(1)),
+             dict(hood=Mat(N(1), N(2), N(3), rim=K(1)), cloak=Mat(N(2), K(0), K(1), rim=K(2)),
                   eyes=K(3), wing_spots=(K(1), W(3))), 1.0),
 }
 
@@ -180,10 +180,12 @@ def extras(sc, body, pose, G, X, J):
                 sc.sphere(HR((0, 3.3, 1.2)), 3.4, mat, "hair", bias=0.68, ry=1.5)
             if kind == "fringe":                                 # bald crown: the fringe is behind the head
                 pass
-    if X.get("jaw") is not None:                                 # red chrome jaw plate
+    if X.get("jaw") is not None:                                 # chrome jaw plate
         sc.sphere(HR((0, -2.3, 1.5)), R * 0.76, X["jaw"], "jaw", bias=0.64, ry=R * 0.55)
-        sc.decal(HR((0, -2.9, 4.1)), hfw, N(1), "jaw")
-        sc.decal(HR((-1.4, -2.6, 3.8)), hfw, N(1), "jaw")
+        sc.decal(HR((-1.2, -1.6, 4.0)), hfw, M(4), "jaw")        # specular glint, top left
+        sc.decal(HR((-2.2, -1.9, 3.6)), hfw, M(4), "jaw")
+        sc.decal(HR((0.0, -3.0, 4.1)), hfw, N(1), "jaw")         # vent slits
+        sc.decal(HR((1.4, -2.9, 3.9)), hfw, N(1), "jaw")
     if X.get("goggles"):
         frame, lens = X["goggles"]
         for sx in (-1, 1):
@@ -221,18 +223,25 @@ def extras(sc, body, pose, G, X, J):
     if X.get("eyes"):
         for sx in (-1, 1):
             sc.decal(HR((sx * 1.6, 0.0, 4.4)), hfw, X["eyes"], "head")
-    if X.get("cloak") is not None:                               # moth-wing cloak: wide, scalloped hem
-        mat = X["cloak"]
+    if X.get("cloak") is not None:                               # moth-wing cloak: two wings spread
+        mat = X["cloak"]                                         # from the shoulders, scalloped hem
+        spot, ring = X["wing_spots"]
+        sy = body.shoulder_y
         for side in (-1, 1):
-            sh = U((side * 6.0, body.shoulder_y - 0.5, -0.6))
-            pts = [sh, U((side * 2.0, body.shoulder_y + 0.6, -2.8)), U((side * 1.0, 2.0, -3.4)),
-                   v(side * 11.0, 3.4, -2.2), v(side * 12.0, 9.0, -1.2), v(side * 10.0, 15.0, 0.2),
-                   v(side * 5.0, 1.0, 0.8)]
-            sc.hull(pts, mat, "cloak_" + ("l" if side < 0 else "r"), bias=-0.9)
-            spot, ring = X["wing_spots"]
-            sc.decal(v(side * 8.6, 9.6, -0.6), v(0, 0, 1), ring, None, min_face=-0.5)
-            sc.decal(v(side * 8.6, 8.6, -0.6), v(0, 0, 1), spot, None, min_face=-0.5)
-            sc.decal(v(side * 8.6, 9.6, -2.4), v(0, 0, -1), ring, None, min_face=-0.5)
+            g = "cloak_" + ("l" if side < 0 else "r")
+            pts = [U((side * 5.0, sy + 0.4, -1.0)), U((side * 2.0, sy + 0.6, -2.8)), U((side * 1.0, -2.0, -3.4)),
+                   U((side * 11.0, sy + 3.6, -2.2)), U((side * 14.6, sy - 2.0, -2.0)),
+                   U((side * 14.0, 1.0, -1.6)), U((side * 9.0, -6.0, -1.2)), U((side * 3.0, -7.0, -1.4))]
+            sc.hull(pts, mat, g, bias=-0.9)
+            for (a, b_) in (((5.0, sy + 0.5), (13.6, sy - 1.5)), ((4.5, sy - 2.0), (13.4, 1.2)),
+                            ((4.0, sy - 4.0), (8.6, -5.4))):                 # wing veins
+                sc.line(U((side * a[0], a[1], -1.6)), U((side * b_[0], b_[1], -1.6)), K(0), g)
+            for (cx, cy) in ((11.8, sy - 4.4),):                             # eye spot: ring + centre
+                for dx_, dy_ in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1), (-1, 1), (1, -1)):
+                    sc.decal(U((side * cx + dx_, cy + dy_, -1.8)), v(0, 0, 1), ring, g, min_face=-1)
+                sc.decal(U((side * cx, cy, -1.8)), v(0, 0, 1), spot, g, min_face=-1)
+            for (cx, cy) in ((13.2, 1.6), (9.6, -4.4), (14.0, sy - 2.2)):     # scallop dots on the hem
+                sc.decal(U((side * cx, cy, -1.6)), v(0, 0, 1), ring, g, min_face=-1)
     if X.get("case") is not None:                                # briefcase in the right hand
         hand = J["hand_r"]
         obox(sc, hand + v(0.6, -3.0, 0), (0, 0, 1), (3.2, 2.4, 0.9), X["case"], "case", bias=0.8)

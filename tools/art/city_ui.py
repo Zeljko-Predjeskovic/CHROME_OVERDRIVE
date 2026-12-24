@@ -3,8 +3,11 @@
     python3 -m tools.art.city_ui     # assets/fix/ui/{ui_*,hud_clock_*,hud_job_arrow,icon_*}.png + docs/previews/city_ui.png
 
 - ui_dialogue_frame (32 x 32): a 9-slice source for the 440 x 80 dialogue box. Corners are
-  spec.CITY_UI_SLICE (10) px; the edges repeat along their length and the centre is one flat fill,
-  so the code may stretch or tile them (nine_slice() below is the reference).
+  spec.CITY_UI_SLICE (10) px with circuit traces; the edges repeat along their length (stretch or
+  tile), the centre is a faint scanline/dot texture with period PERIOD (4, divides the 12-px centre),
+  so the code TILES the centre (nine_slice() below is the reference).
+- ui_job_card: header scanlines with a dithered fall-off, the body darkens toward the bottom,
+  circuit traces in the chamfered corners.
 - ui_job_card (192 x 96): the job offer card; the code writes into JOB_CARD_LAYOUT.
 - hud_clock_sun / hud_clock_moon (16 x 16): day / night (20:00-06:00, C14) next to the clock.
 - hud_job_arrow (16 x 16, 8 frames): frame k points k * 45 degrees clockwise from screen east
@@ -15,7 +18,7 @@ import math
 import numpy as np
 from tools.pixgen.draw import Canvas
 from tools.pixgen.sheet import save, preview, strip
-from tools.art.ui_kit import (panel, chamfer_rect, fill_mask, tile, N0, N1, N2, N3, M1, M2, M3, M4,
+from tools.art.ui_kit import (BAYER4, panel, chamfer_rect, fill_mask, tile, N0, N1, N2, N3, M1, M2, M3, M4,
                               K0, K1, K2, K3, B0, B1, B2, W1, W2, W3, W4, G0, G1)
 from tools.sprite_pack import spec
 
@@ -27,24 +30,49 @@ JOB_CARD_LAYOUT = {"title": (40, 7, 144, 10), "kind": (8, 8, 24, 24), "danger": 
 
 
 # ------------------------------------------------------------------ dialogue frame (9-slice source)
+PERIOD = 4            # the centre texture repeats every 4 px (divides the 12-px centre: it tiles)
+RULE = 8              # inset of the thin inner rule that frames the textured screen
+
+
+def corner_mirror(cv, pts):
+    """Plot (x, y, colour) detail pixels in the top-left corner and mirror them to the other three."""
+    W, H = cv.w, cv.h
+    for x, y, c in pts:
+        for (xx, yy) in ((x, y), (W - 1 - x, y), (x, H - 1 - y), (W - 1 - x, H - 1 - y)):
+            cv.px(xx, yy, c)
+
+
 def dialogue_frame():
     cv = Canvas(32, 32)
     panel(cv, 0, 0, 31, 31, 4, B2, B0, fill=N1, bevel=N2)
-    # pink accent ticks inside the corners only (they must not repeat along the edges)
-    for (x, y, dx, dy) in ((1, 1, 1, 1), (30, 1, -1, 1), (1, 30, 1, -1), (30, 30, -1, -1)):
-        for i in range(3):
-            cv.px(x + dx * (5 + i), y + dy * 0, K2)
-            cv.px(x + dx * 0, y + dy * (5 + i), K2)
+    # inner light falloff: a second lit row/column under the bevel, a shade row/column bottom right
+    cv.rect(5, 4, 22, 1, N2); cv.rect(3, 5, 1, 22, N2)
+    cv.rect(5, 27, 22, 1, N0); cv.rect(28, 5, 1, 22, N0)
+    # the thin inner rule around the screen area (runs along the edges, so it stretches)
+    cv.rect(RULE, RULE, 32 - 2 * RULE, 1, B0); cv.rect(RULE, 31 - RULE, 32 - 2 * RULE, 1, B0)
+    cv.rect(RULE, RULE, 1, 32 - 2 * RULE, B0); cv.rect(31 - RULE, RULE, 1, 32 - 2 * RULE, B0)
+    # the centre: faint scanlines and a dot mesh, period 4 in both axes, only inside the slice centre
+    for y in range(SLICE, 32 - SLICE):
+        for x in range(SLICE, 32 - SLICE):
+            if (y - SLICE) % PERIOD == 3:
+                cv.px(x, y, N0)
+            elif (y - SLICE) % PERIOD == 1 and (x - SLICE) % PERIOD == 1:
+                cv.px(x, y, N2)
+    # pink accent ticks on the rim and circuit traces in the corners (they must not repeat)
+    corner_mirror(cv, [(1 + 5 + i, 1, K2) for i in range(3)] + [(1, 1 + 5 + i, K2) for i in range(3)])
+    corner_mirror(cv, [(5, 6, B1), (6, 5, B1), (7, 5, B1), (5, 7, B1),          # trace along the chamfer
+                       (8, 5, K2), (5, 8, K2),                                    # solder pads
+                       (6, 6, N2), (7, 7, B1), (RULE, RULE, B2),                  # via into the rule corner
+                       (9, 3, B1), (3, 9, B1)])                                   # stubs off the bevel
     return cv.a
 
 
 def nine_slice(src, w, h, s):
-    """Reference stretch of a 9-slice source to w x h (corners kept, edges and centre stretched)."""
+    """Reference 9-slice of the source to w x h: corners kept, edges and centre TILED (the edges are
+    uniform along their length, so tiling them is the same as stretching; the centre texture repeats)."""
     H, W = src.shape[:2]
-    xs = np.concatenate([np.arange(s), np.clip(s + (np.arange(w - 2 * s) * (W - 2 * s)) // max(1, w - 2 * s), s, W - s - 1),
-                         np.arange(W - s, W)])
-    ys = np.concatenate([np.arange(s), np.clip(s + (np.arange(h - 2 * s) * (H - 2 * s)) // max(1, h - 2 * s), s, H - s - 1),
-                         np.arange(H - s, H)])
+    xs = np.concatenate([np.arange(s), s + np.arange(w - 2 * s) % (W - 2 * s), np.arange(W - s, W)])
+    ys = np.concatenate([np.arange(s), s + np.arange(h - 2 * s) % (H - 2 * s), np.arange(H - s, H)])
     return src[ys][:, xs]
 
 
@@ -54,7 +82,25 @@ def job_card():
     inner = panel(cv, 0, 0, 191, 95, 8, W3, W1, fill=N1, bevel=N2)
     yy, xx = np.mgrid[0:96, 0:192]
     fill_mask(cv, inner & (yy < 34), N2)                       # header band
+    # header: a soft fall-off to the body (ordered dither N2 -> N1 over the last rows) and scanlines
+    t = np.clip((yy - 22) / 12.0, 0, 1)
+    fill_mask(cv, inner & (yy < 34) & (yy >= 22) & (t > BAYER4[yy % 4, xx % 4]), N1)
+    fill_mask(cv, inner & (yy < 22) & (yy % 3 == 2) & (yy > 3), N1)
+    # body: darkens toward the bottom (dither N1 -> N0) for depth
+    t = np.clip((yy - 60) / 40.0, 0, 1) * 0.5
+    fill_mask(cv, inner & (yy > 35) & (t > BAYER4[yy % 4, xx % 4]), N0)
     cv.rect(4, 34, 184, 1, W2)
+    # circuit traces in the four chamfered corners: a trace parallel to the cut, runs along the rim
+    # ending in solder pads, and a via
+    for (cx, cy, dx, dy) in ((0, 0, 1, 1), (191, 0, -1, 1), (0, 95, 1, -1), (191, 95, -1, -1)):
+        P_ = lambda x, y, c: cv.px(cx + dx * x, cy + dy * y, c)
+        for i in range(6):
+            P_(4 + i, 10 - i, W2)                                  # along the chamfer
+        for i in range(8):
+            P_(10 + i, 4, W2 if i < 5 else W1)                     # run along the top/bottom rim
+        P_(4, 11, W2); P_(4, 12, W2); P_(4, 13, W1)                # run down/up the side rim
+        P_(18, 4, K2); P_(4, 14, K2)                                # pads
+        P_(7, 8, K2); P_(8, 8, W1); P_(8, 9, W1)                    # via with a stub
     x, y, w, h = JOB_CARD_LAYOUT["kind"]                        # icon well for the job kind
     panel(cv, x - 2, y - 2, x + w + 1, y + h + 1, 3, K2, K0, fill=N0, bevel=N1)
     x, y, w, h = JOB_CARD_LAYOUT["title"]

@@ -32,6 +32,86 @@ def feet(fr):
     return low, (cols.min() + cols.max() + 1) / 2.0
 
 
+# ------------------------------------------------------------------ portrait / NPC detail rules (B24 art polish)
+FACE_BOX = (20, 14, 46, 44)          # x0, y0, x1, y1: eyes, nose and mouth of every portrait
+JAW_BOX = (18, 30, 46, 48)           # Rook's lower face
+HAT_BOX = (16, 0, 48, 24)            # Brick's beanie
+
+
+def box(img, b):
+    x0, y0, x1, y1 = b
+    return img[y0:y1, x0:x1]
+
+
+def count(img, names):
+    from tools.pixgen.palette import P
+    return sum(int((np.all(img[..., :3] == np.array(P[n], dtype=np.uint8), -1) & (img[..., 3] > 0)).sum())
+               for n in names)
+
+
+def face_problems(img):
+    """A portrait face reads at 1:1: eyes, brows, nose shadow, mouth and cyberware -> many colours."""
+    n = len(colours(box(img, FACE_BOX)))
+    return [] if n >= 10 else ["face area has %d colours (< 10)" % n]
+
+
+def rook_jaw_problems(img):
+    j = box(img, JAW_BOX)
+    out = []
+    if count(j, ["metal1", "metal2", "metal3", "metal4"]) < 150:
+        out.append("jaw is not grey metal")
+    if count(j, ["metal4"]) < 3:
+        out.append("jaw has no specular")
+    if count(j, ["accent0", "accent1", "pink2", "pink3"]) > 20:
+        out.append("jaw is still red")
+    return out
+
+
+def moth_face_problems(img):
+    f = box(img, FACE_BOX)
+    out = []
+    if count(f, ["pink2", "pink3"]) < 4:
+        out.append("no glowing eyes")
+    if count(f, ["metal0", "metal1", "metal2", "metal3"]) < 25:
+        out.append("no mask")
+    if count(f, ["warm0", "warm1", "warm2"]) < 10:
+        out.append("no face in the hood shadow")
+    return out
+
+
+def brick_hat_problems(img):
+    h = box(img, HAT_BOX)
+    out = []
+    if count(h, ["gang0", "gang1"]) < 20:
+        out.append("no orange cuff")
+    if count(h, ["warm3"]) < 6 or count(h, ["night0"]) < 10:
+        out.append("no logo patch on the beanie")
+    return out
+
+
+def npc_rook_problems(img):
+    out = []
+    if count(img, ["accent0", "accent1", "pink3"]) > 0:
+        out.append("red jaw")
+    if count(img, ["metal3", "metal4"]) < 8:
+        out.append("no chrome on the jaw")
+    return out
+
+
+def npc_moth_problems(img):
+    """The moth-wing cloak spreads past the arms: wide rows, pink wing colour, eye spots."""
+    out = []
+    op = img[..., 3] > 0
+    widths = [int(np.ptp(np.nonzero(r)[0])) + 1 if r.any() else 0 for r in op[20:40]]
+    if max(widths) < 28:
+        out.append("wings too narrow (%d px)" % max(widths))
+    if count(img, ["pink0", "pink1"]) < 40:
+        out.append("wings not pink")
+    if count(img, ["warm3"]) < 6:
+        out.append("no eye spots")
+    return out
+
+
 class CityPeopleTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -118,6 +198,21 @@ class CityPeopleTest(unittest.TestCase):
             op = img[..., 3] > 0
             self.assertGreater(op.mean(), 0.35, n)
             self.assertTrue(op[63].any(), n + " bust reaches the bottom edge")
+
+    def test_portrait_faces_have_features(self):
+        for n in spec.CITY_PORTRAITS:
+            self.assertEqual(face_problems(load("ui", "portrait_" + n)), [], n)
+
+    def test_portrait_details(self):
+        self.assertEqual(rook_jaw_problems(load("ui", "portrait_rook")), [])
+        self.assertEqual(moth_face_problems(load("ui", "portrait_moth")), [])
+        self.assertEqual(brick_hat_problems(load("ui", "portrait_brick")), [])
+
+    def test_npc_rook_jaw_and_moth_wings(self):
+        for f in cells(load("prop", "npc_rook_s"), 64):
+            self.assertEqual(npc_rook_problems(f), [])
+        for f in cells(load("prop", "npc_moth_s"), 64):
+            self.assertEqual(npc_moth_problems(f), [])
 
     def test_contact_sheet(self):
         self.assertTrue(os.path.exists(os.path.join(PREVIEW, "city_people.png")))
