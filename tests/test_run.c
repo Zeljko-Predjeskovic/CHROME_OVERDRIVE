@@ -255,16 +255,17 @@ TEST(meta_other_version_or_magic_is_rejected_even_with_a_good_checksum) {
     uint8_t buf[META_BYTES];
     meta_serialize(&a, buf, sizeof(buf));
     EXPECT(buf[0] == 'C' && buf[4] == META_VERSION && buf[8] == 77);
-    uint32_t h = fnv(buf, 60);                         /* B21 (v2): the checksum is FNV-1a of bytes 0..59 */
-    EXPECT(buf[60] == (uint8_t)h && buf[63] == (uint8_t)(h >> 24));
+    const int S = META_BYTES - 4;                      /* B23 (v3): the checksum is FNV-1a of every byte before it */
+    uint32_t h = fnv(buf, S);
+    EXPECT(buf[S] == (uint8_t)h && buf[S + 3] == (uint8_t)(h >> 24));
     buf[4] = META_VERSION + 1;
-    h = fnv(buf, 60);
-    buf[60] = (uint8_t)h; buf[61] = (uint8_t)(h >> 8); buf[62] = (uint8_t)(h >> 16); buf[63] = (uint8_t)(h >> 24);
+    h = fnv(buf, S);
+    buf[S] = (uint8_t)h; buf[S + 1] = (uint8_t)(h >> 8); buf[S + 2] = (uint8_t)(h >> 16); buf[S + 3] = (uint8_t)(h >> 24);
     EXPECT_EQ(meta_deserialize(&b, buf, META_BYTES), 0);
     EXPECT_EQ(b.total_kills, 0);
     buf[4] = META_VERSION; buf[0] = 'X';
-    h = fnv(buf, 60);
-    buf[60] = (uint8_t)h; buf[61] = (uint8_t)(h >> 8); buf[62] = (uint8_t)(h >> 16); buf[63] = (uint8_t)(h >> 24);
+    h = fnv(buf, S);
+    buf[S] = (uint8_t)h; buf[S + 1] = (uint8_t)(h >> 8); buf[S + 2] = (uint8_t)(h >> 16); buf[S + 3] = (uint8_t)(h >> 24);
     EXPECT_EQ(meta_deserialize(&b, buf, META_BYTES), 0);
 }
 

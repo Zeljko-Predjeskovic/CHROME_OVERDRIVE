@@ -55,15 +55,15 @@ static MetaState full_meta(void) {
 
 /* ------------------------------------------------------------------ save format (H14-H17) */
 
-TEST(hub_meta_v2_roundtrip_keeps_every_field) {
+TEST(hub_meta_v3_roundtrip_keeps_every_field) {   /* B23: version 3 (CITY_SPEC C23, tests/test_meta_v3.c) */
     MetaState a = full_meta(), b;
     uint8_t buf[META_BYTES];
-    EXPECT_EQ(META_BYTES, 64);
+    EXPECT_EQ(META_BYTES, 144);
     EXPECT_EQ(meta_serialize(&a, buf, sizeof(buf)), META_BYTES);
     EXPECT(memcmp(buf, "CODM", 4) == 0);
-    EXPECT_EQ(buf[4], 2);
-    uint32_t h = fnv(buf, 60);                         /* checksum: FNV-1a of bytes 0..59 */
-    EXPECT(buf[60] == (uint8_t)h && buf[63] == (uint8_t)(h >> 24));
+    EXPECT_EQ(buf[4], 3);
+    uint32_t h = fnv(buf, META_BYTES - 4);             /* checksum: FNV-1a of every byte before it */
+    EXPECT(buf[META_BYTES - 4] == (uint8_t)h && buf[META_BYTES - 1] == (uint8_t)(h >> 24));
     memset(&b, 0x55, sizeof(b));
     EXPECT_EQ(meta_deserialize(&b, buf, META_BYTES), META_LOAD_OK);
     EXPECT(memcmp(&a, &b, sizeof(a)) == 0);
@@ -79,7 +79,7 @@ TEST(hub_meta_v1_save_migrates_without_losing_anything) {
     EXPECT_EQ(m.best_depth, 5); EXPECT_EQ(m.unlocks, META_UNLOCK_OD_START);
     EXPECT_EQ(m.data + m.data_total + m.infil_runs + m.infil_wins + m.best_infil, 0);
     for (int k = 0; k < META_UPG_SLOTS; k++) EXPECT_EQ(m.upg[k], 0);
-    uint8_t v2[META_BYTES];                            /* written again: version 2, same fields */
+    uint8_t v2[META_BYTES];                            /* written again: the current version, same fields */
     EXPECT_EQ(meta_serialize(&m, v2, sizeof(v2)), META_BYTES);
     MetaState n;
     EXPECT_EQ(meta_deserialize(&n, v2, META_BYTES), META_LOAD_OK);
@@ -105,13 +105,13 @@ TEST(hub_meta_every_bit_flip_and_wrong_length_gives_a_fresh_state) {
     }
     EXPECT_EQ(accepted, 0);
     EXPECT_EQ(meta_deserialize(&b, buf, META_BYTES - 1), META_LOAD_FRESH);
-    EXPECT_EQ(meta_deserialize(&b, buf, META_V1_BYTES), META_LOAD_FRESH);   /* v2 bytes cut to v1 size */
-    uint8_t v1as2[META_BYTES];                         /* a v1 buffer padded to 64 bytes is no save */
+    EXPECT_EQ(meta_deserialize(&b, buf, META_V1_BYTES), META_LOAD_FRESH);   /* v3 bytes cut to v1 size */
+    uint8_t v1as2[META_BYTES];                         /* a v1 buffer padded to the save size is no save */
     memset(v1as2, 0, sizeof(v1as2));
     memcpy(v1as2, v1, sizeof(v1));
     EXPECT_EQ(meta_deserialize(&b, v1as2, META_BYTES), META_LOAD_FRESH);
-    buf[4] = 3;                                        /* a newer version with a good checksum */
-    put32(buf + 60, fnv(buf, 60));
+    buf[4] = 4;                                        /* a newer version with a good checksum */
+    put32(buf + META_BYTES - 4, fnv(buf, META_BYTES - 4));
     EXPECT_EQ(meta_deserialize(&b, buf, META_BYTES), META_LOAD_FRESH);
     EXPECT(memcmp(&b, &fresh, sizeof(b)) == 0);
 }
@@ -135,7 +135,7 @@ TEST(hub_meta_infiltration_counts_and_keeps_the_best_score) {
 #define FS_FILES 6
 typedef struct {
     char name[FS_FILES][16];
-    uint8_t data[FS_FILES][128];
+    uint8_t data[FS_FILES][256];
     int len[FS_FILES];             /* -1 = no file */
     int fail_write_of;             /* index into k_names + 1 of a file whose write fails, 0 = none */
     int no_rename;
@@ -155,7 +155,7 @@ static int fs_read(void *c, const char *n, uint8_t *b, int cap) {
 static int fs_put(Fs *f, const char *n, const uint8_t *b, int len) {
     int i = fs_find(f, n);
     for (int k = 0; i < 0 && k < FS_FILES; k++) if (f->len[k] < 0) i = k;
-    if (i < 0 || len > 128) return -1;
+    if (i < 0 || len > 256) return -1;
     snprintf(f->name[i], sizeof(f->name[i]), "%s", n);
     memcpy(f->data[i], b, (size_t)len);
     f->len[i] = len;
@@ -207,7 +207,7 @@ TEST(hub_store_second_save_keeps_the_first_as_backup) {
     meta_store_save(&io, &a);
     meta_store_save(&io, &b);
     EXPECT(fs_has(META_BAK));
-    uint8_t buf[128];
+    uint8_t buf[256];
     int n = fs_read(&s_fs, META_BAK, buf, sizeof(buf));
     EXPECT_EQ(n, META_BYTES);
     EXPECT_EQ(meta_deserialize(&c, buf, n), META_LOAD_OK);
@@ -228,7 +228,7 @@ TEST(hub_store_corrupt_save_loads_the_backup_and_keeps_the_broken_file) {
     memcpy(broken, s_fs.data[i], META_BYTES);
     EXPECT_EQ(meta_store_load(&io, &c, 0), META_FROM_BAK);
     EXPECT_EQ(c.data, 777);                            /* one purchase / run older, not empty */
-    uint8_t buf[128];
+    uint8_t buf[256];
     EXPECT_EQ(fs_read(&s_fs, META_BAD, buf, sizeof(buf)), META_BYTES);
     EXPECT(memcmp(buf, broken, META_BYTES) == 0);
     EXPECT_EQ(meta_store_save(&io, &c), META_BYTES);   /* the next save repairs meta.sav */
@@ -245,7 +245,7 @@ TEST(hub_store_corrupt_save_without_backup_is_fresh_but_kept) {
     meta_fresh(&fresh);
     EXPECT_EQ(meta_store_load(&io, &c, 0), META_FROM_FRESH);
     EXPECT(memcmp(&c, &fresh, sizeof(c)) == 0);
-    uint8_t buf[128];
+    uint8_t buf[256];
     EXPECT_EQ(fs_read(&s_fs, META_BAD, buf, sizeof(buf)), 40);
     EXPECT(fs_has(META_SAV));                          /* nothing deleted by a load */
 }
@@ -303,7 +303,7 @@ TEST(hub_store_version_1_on_the_card_migrates_and_the_backup_keeps_it) {
     EXPECT(!fs_has(META_BAD));
     m.data = 10;
     EXPECT_EQ(meta_store_save(&io, &m), META_BYTES);
-    uint8_t buf[128];
+    uint8_t buf[256];
     EXPECT_EQ(fs_read(&s_fs, META_BAK, buf, sizeof(buf)), META_V1_BYTES);   /* the old file, as it was */
     EXPECT(memcmp(buf, v1, META_V1_BYTES) == 0);
     EXPECT_EQ(fs_read(&s_fs, META_SAV, buf, sizeof(buf)), META_BYTES);

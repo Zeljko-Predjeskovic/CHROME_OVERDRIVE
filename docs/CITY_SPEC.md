@@ -268,3 +268,42 @@ Shared headers (contract; append-only for anyone but their owner):
 | `src/city/life.h` | LIFE | |
 | `src/game/city_flow.h` | CORE | |
 | `src/city/city_stubs.c` | — | weak stand-ins, so every part builds alone; each owner replaces their part with strong definitions |
+
+## 8.3 Proposals (SYSTEMS)
+
+Implemented as described in B23 SYSTEMS; they wait for approval like every proposal.
+
+- **C60 City purse.** `CityWorld.credits` (int32, 0..9 999 999, saved) is the city's money: terminal
+  hacks (LIFE, C74), `credits:` conditions and effects, job rewards. `world_take_credits()` empties it
+  and returns the amount; the run start adds it to the run purse (`g->pf.p.credits` after
+  `pf_run_start`): CORE when it starts a mission from the city, and the hub quick start
+  (`hub_apply_run_start`) if wanted. Until one of them calls it the purse only grows.
+- **C61 Stable ids.** A job's index is its place in `data/jobs.json` and a flag's id its place in
+  `data/flags.json`; both are saved bits, so new jobs go at the end and flags are never reordered.
+  `make data` appends every new flag name used in city, dialogue or jobs data to `data/flags.json`
+  (sorted); `--check` reports it out of date until then. Flags only C code uses must be listed there
+  by hand.
+- **C62 Negation.** `!` in front of any C15 condition negates it (`!job:none`, `!night`,
+  `!job:done:x`); `!flag:x` stays as it was.
+- **C63 Flag labels.** A flag in `data/flags.json` may have a `label`; the pause journal lists the set
+  flags that have one ("TOWER PASS", "MET GLITCH").
+- **C64 Job card.** `job:offer` shows the card once the node's text has typed out (only when the job
+  can be taken and is not already active). A place job's card appears when its entity is entered;
+  after X the job is active and entering again starts it.
+- **C65 Entrances.** Without an active job every run / infil entrance runs a default mission from
+  its `a` / `b` with the seed of (day, entrance id); with a job, the other entrances say
+  "NO JOB HERE".
+- **C66 Mission time.** `jobs_on_mission_end` adds the 2 hours of C14 for every mission started from
+  the city (with or without a job); CORE must not add them again.
+- **C67 Vendors in the city.** `dlg_open_vendor()` opens the existing vendor screen exactly as a run's
+  merchant does (`g->pf.screen`, `g->pf.vendor`); the city hands input to `pf_update` only while
+  `g->pf.screen != PF_NONE`. The screen sells against the run's `Progress` (`g->pf.p`), which is
+  stale or empty in the city: proposal: a city `Progress` filled from the purse (C60) on opening.
+- **C68 Journal.** `draw_talk` draws the journal in the right half of the pause screen
+  (`CITY_SCR_PAUSE`): active job and brief, reputation bars, known flags, shards and purse. CORE's
+  pause input calls `jobs_journal_input` first (X twice drops the job).
+- **C69 Saves.** Dialogue effects, accepting / dropping / resolving jobs set `meta_dirty`. The save
+  every 2 game hours (C23) is CORE's: compare `world_hour` before and after `world_tick`.
+- **Format additions:** a choice line is at most 36 characters (38 minus the cursor); a node or
+  brief at most 4 wrapped lines of 38, a lore text at most 3. Keys starting with `_` (the editor's
+  `_layout`) are ignored by validation and codegen and kept by `dumps()`.

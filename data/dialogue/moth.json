@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "moth",
+  "speaker": "MOTH",
+  "faction": "fixers",
+  "portrait": "portrait_moth",
+  "start": ["greet"],
+  "nodes": {
+    "greet": {"text": "...shh. Night market. Quiet voices, quiet money. Want to see?", "choices": [{"text": "Show me.", "goto": "end", "do": ["open:vendor:blackmarket"]}, {"text": "What is quiet money?", "goto": "money"}, {"text": "No.", "goto": "end"}]},
+    "money": {"text": "...credits nobody counts. Codes nobody lost. Machine Division codes sell very well tonight.", "choices": [{"text": "Who buys them?", "goto": "who"}, {"text": "Show me the goods.", "goto": "end", "do": ["open:vendor:blackmarket"]}]},
+    "who": {"text": "...a buyer with no face. Pays triple. Asks for the recall keys. You never heard it from me.", "do": ["flag:+heard_buyer"], "choices": [{"text": "I never heard it.", "goto": "end", "do": ["rep:fixers+2"]}]}
+  }
+}

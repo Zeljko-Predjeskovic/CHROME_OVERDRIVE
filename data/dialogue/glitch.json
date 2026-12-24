@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "glitch",
+  "speaker": "GLITCH",
+  "faction": "street",
+  "portrait": "portrait_glitch",
+  "start": ["s_meet", "greet"],
+  "nodes": {
+    "s_meet": {"text": "Whoa, a visitor! You cracked my door? Cute. I'm Glitch. Welcome to the only roof with real bandwidth.", "if": ["!flag:met_glitch"], "do": ["flag:+met_glitch", "rep:street+2"], "choices": [{"text": "What do you do up here?", "goto": "about"}, {"text": "Got any gigs?", "goto": "gigs"}, {"text": "Teach me to hack.", "goto": "teach"}]},
+    "greet": {"text": "Back on my roof, choom? Packets flowing, drones dumb. What's the ping?", "choices": [{"text": "Got any gigs?", "goto": "gigs", "if": ["job:none"]}, {"text": "Teach me to hack.", "goto": "teach"}, {"text": "Who is HALCYON?", "goto": "halcyon", "if": ["flag:buyer_named"]}, {"text": "Bye.", "goto": "end"}]},
+    "about": {"text": "Sniffing MD traffic. Somebody inside keeps pinging the warehouse. Weird ping. Old protocol.", "choices": [{"text": "Got any gigs?", "goto": "gigs", "if": ["job:none"]}, {"text": "Later.", "goto": "end"}]},
+    "gigs": {"text": "Always got gigs, choom. Pick your poison.", "choices": [{"text": "The warehouse logs.", "goto": "gig_logs", "if": ["!job:done:ghost_ping"]}, {"text": "The recalled kid.", "goto": "gig_rescue", "if": ["job:done:ghost_ping", "!job:done:recall_rescue"]}, {"text": "Later.", "goto": "end"}]},
+    "gig_logs": {"text": "Warehouse floor two has a server farm. Pull the logs, I decrypt. Clean job. Mostly.", "do": ["job:offer:ghost_ping"], "choices": [{"text": "Uploading myself.", "goto": "end", "do": ["job:accept:ghost_ping"]}, {"text": "Later.", "goto": "end"}]},
+    "gig_rescue": {"text": "The logs say MD recalled a Jackal kid to the warehouse. The kid carries a tower pass. Bring the kid out.", "do": ["job:offer:recall_rescue"], "choices": [{"text": "Going in.", "goto": "end", "do": ["job:accept:recall_rescue"]}, {"text": "Later.", "goto": "end"}]},
+    "teach": {"text": "Hold up near a terminal or a camera, let go to upload. Mind your RAM. Cameras snitch, so be quick.", "choices": [{"text": "Got it.", "goto": "end"}]},
+    "halcyon": {"text": "HALCYON is the maintenance port in every MD implant. Somebody turned it into a leash. Ugly code.", "choices": [{"text": "That's bad.", "goto": "end", "do": ["flag:+halcyon_known"]}]}
+  }
+}
