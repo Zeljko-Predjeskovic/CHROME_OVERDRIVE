@@ -26,10 +26,7 @@
 #include "game/title.h"
 #include "game/music_pick.h"
 #include "game/draw_hub.h"
-#if __has_include("game/draw_city.h")      /* B23: RENDER's city picture (merged separately) */
 #include "game/draw_city.h"
-#define HAVE_DRAW_CITY 1
-#endif
 #ifdef AUTOTEST
 #include "autotest.h"
 #endif
@@ -284,9 +281,6 @@ int main(int argc, char **argv) {
         game_update(&g_game, held, pressed, lx, ly);
         unsigned t1 = sceKernelGetSystemTimeLow();
         if (g_game.mode == GAME_MODE_HUB) draw_hub(&g_game, &st);   /* B21 */
-#ifdef HAVE_DRAW_CITY
-        else if (g_game.mode == GAME_MODE_CITY) draw_city(&g_game, &st);   /* B23 */
-#endif
         else { draw_frame(&g_game, &st); draw_hub_overlay(&g_game); }
         unsigned t2 = sceKernelGetSystemTimeLow();
         int ge = gfx_submit();
@@ -322,6 +316,12 @@ int main(int argc, char **argv) {
             int nspr, nbind;
             draw_sprites_stats(&nspr, &nbind);
             LOG_I("  sprites: %d drawn, %d texture binds in the last frame", nspr, nbind);
+            if (g_game.mode == GAME_MODE_CITY) {   /* B23 (C37): the city's budget in the last frame */
+                DrawCityStats cs;
+                draw_city_stats(&cs);
+                LOG_I("  city: %d tiles, %d boxes, %d sprites, %d binds, %d page changes, %d items", cs.tiles, cs.boxes,
+                      cs.sprites, cs.binds, cs.page_changes, cs.items);
+            }
             fr_reset_window(&fr_log);
             frames = sumU = sumD = sumG = worstU = worstD = 0;
         }

@@ -13,11 +13,6 @@
 
 #define CAM_FOLLOW_CITY 0.12f
 
-/* LIFE (C31): entering the hideout clears the heat. Declared in life.h on the LIFE branch; this weak
- * stand-in keeps CORE building alone and gives way to LIFE's definition. */
-void life_enter_hideout(struct Game *g);
-__attribute__((weak)) void life_enter_hideout(struct Game *g) { (void)g; }
-
 static void sfx(Game *g, int id) {
     for (int i = 0; i < g->nsfx; i++) if (g->sfx[i] == id) return;
     if (g->nsfx < GAME_SFX_MAX) g->sfx[g->nsfx++] = id;

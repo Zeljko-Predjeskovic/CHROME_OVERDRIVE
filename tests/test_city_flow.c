@@ -346,3 +346,47 @@ TEST(city_clock_saves_every_two_hours) {
     idle(1);
     EXPECT(s_g.run.meta_dirty);                             /* two hours after 9:00 */
 }
+
+/* B23 integration with SYSTEMS (C60, C66-C69) and LIFE (C31): the purse, the journal, the saves */
+TEST(city_purse_journal_and_saves_with_the_real_parts) {
+    to_city();
+    CityWorld *w = &s_g.run.meta.city;
+    world_add_credits(w, 500);
+    EXPECT(city_open_vendor(&s_g, "clinic"));               /* the vendor screen spends the purse */
+    EXPECT_EQ(s_g.pf.p.credits, 500);
+    s_g.pf.p.credits -= 120;                                /* as if something was bought */
+    s_g.run.meta_dirty = 0;
+    tap(PAD_CIRCLE);
+    EXPECT_EQ(s_g.pf.screen, PF_NONE);
+    EXPECT_EQ(w->credits, 380);                             /* what is left goes back */
+    EXPECT(s_g.run.meta_dirty);
+    tap(PAD_CIRCLE);                                        /* the input reached pf_update only while open */
+    EXPECT_EQ(s_g.city.screen, CITY_SCR_NONE);
+
+    w->job = 0;                                             /* the journal: X twice drops the job */
+    tap(PAD_START);
+    while (s_g.city.pause_tab != CITY_PAUSE_JOURNAL) tap(PAD_R);
+    tap(PAD_CROSS);
+    EXPECT_EQ(w->job, 0);
+    EXPECT(s_g.city.dlg.drop_armed);
+    tap(PAD_CROSS);
+    EXPECT_EQ(w->job, -1);
+    EXPECT(s_g.run.meta_dirty);
+    tap(PAD_START);
+
+    set_hour(10);
+    JobMission m = { JOB_RUN, 1, 0, 0, 99, -1 };
+    city_start_mission(&s_g, ent("alley_gate"), &m);        /* the purse goes into the run (C60) */
+    EXPECT_EQ(w->credits, 0);
+    EXPECT(s_g.pf.p.credits >= 380);
+    die_until_city();
+    EXPECT_EQ(w->minute, 12 * 60);                          /* + 2 hours once (C66), not 4 */
+
+    s_g.city.screen = CITY_SCR_NONE;
+    s_g.hub.sum.kind = HUB_SUM_NONE;
+    stand_at("hideout_door");
+    s_g.run.meta_dirty = 0;
+    tap(PAD_CROSS);
+    EXPECT_EQ(s_g.mode, GAME_MODE_HUB);
+    EXPECT(s_g.run.meta_dirty);                             /* saved on entering the hideout */
+}

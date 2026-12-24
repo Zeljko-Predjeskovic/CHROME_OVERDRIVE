@@ -6,4 +6,5 @@
 #include "game/game.h"
 void ui_progress_world(const Game *g);   /* in the 3D pass, after draw_run_world */
 void ui_progress_hud(const Game *g);     /* in the 2D pass, after draw_run_hud */
+void ui_progress_screens(const Game *g); /* only the open shop / vendor screen (the city's vendors, C67) */
 #endif

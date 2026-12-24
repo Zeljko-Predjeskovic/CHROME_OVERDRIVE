@@ -6,14 +6,17 @@ import { TABS } from '../web/js/tabs/index.js';
 const key = (k, extra = {}) => ({ key: k, target: { tagName: 'BODY' }, ...extra });
 
 test('tab order is the spec order', () => {
-  assert.deepEqual(TABS, ['rooms', 'infil', 'assets', 'pixel', 'enemies', 'build']);
+  assert.deepEqual(TABS, ['rooms', 'infil', 'assets', 'pixel', 'enemies', 'build', 'city', 'dialogue', 'jobs']);
 });
 
-test('digits 1-6 pick the tabs, other keys nothing', () => {
+test('digits 1-9 pick the tabs, other keys nothing', () => {
   assert.equal(tabForKey(key('1'), TABS), 'rooms');
   assert.equal(tabForKey(key('5'), TABS), 'enemies');
   assert.equal(tabForKey(key('6'), TABS), 'build');
-  assert.equal(tabForKey(key('7'), TABS), null);
+  assert.equal(tabForKey(key('7'), TABS), 'city');
+  assert.equal(tabForKey(key('8'), TABS), 'dialogue');
+  assert.equal(tabForKey(key('9'), TABS), 'jobs');
+  assert.equal(tabForKey(key('9', { altKey: true, code: 'Digit9' }), TABS, 'pixel'), 'jobs');
   assert.equal(tabForKey(key('0'), TABS), null);
   assert.equal(tabForKey(key('a'), TABS), null);
 });

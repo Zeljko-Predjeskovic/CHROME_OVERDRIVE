@@ -7,7 +7,7 @@ DIR_ID = {None: 0, "s": 1, "se": 2, "e": 3, "ne": 4, "n": 5}
 
 # groups whose files end in a screen direction (A2); everything else is one image or one strip
 DIRECTIONAL = ("player_", "punk_", "gunslinger_", "drone_", "shield_", "razor_", "miniboss_", "boss_",
-               "npc_", "weapon_")
+               "npc_", "weapon_", "civ_", "car_")
 
 # kind: sprite (billboard / 2D, packed into atlases), texture (tiles: own page), ref (not packed),
 # xmb (EBOOT images, copied to assets/build/xmb). fmt 4 = T4 (16-colour CLUT), 8 = T8 (master CLUT).
@@ -91,8 +91,10 @@ def _default_cell(name):
         return (128, 128)
     if name.startswith("weapon_"):
         return (32, 16)
-    if name.startswith(("player_", "punk_", "gunslinger_", "shield_", "razor_", "npc_")):
+    if name.startswith(("player_", "punk_", "gunslinger_", "shield_", "razor_", "npc_", "civ_", "portrait_")):
         return (64, 64)
+    if name.startswith("car_"):
+        return (96, 64)                         # B23 (CITY_SPEC C35): cars, 1 frame per direction
     if name.startswith(("tex_wall_brick", "tex_wall_concrete")):
         return (64, 128)
     if name.startswith(("tex_", "neon_sign_")):
@@ -116,8 +118,10 @@ def _anchor(name, cell):
         return (24, 40)                         # the drone's centre (art_rules 2)
     if name.startswith(("miniboss_", "boss_")):
         return (64, 116)
-    if name.startswith(("player_", "punk_", "gunslinger_", "shield_", "razor_", "npc_")) and cell == (64, 64):
+    if name.startswith(("player_", "punk_", "gunslinger_", "shield_", "razor_", "npc_", "civ_")) and cell == (64, 64):
         return (32, 58)                         # feet row 58, centre column 32 (art_rules 2)
+    if name.startswith("car_"):
+        return (w // 2, 58)                     # B23: wheels on row 58, the car's centre column
     if name.startswith("weapon_"):
         return (16, 8)                          # weapon_grip of the art (player_anchors.json)
     if name.startswith(("prop_", "neon_sign_")):
@@ -131,6 +135,93 @@ def anchor_for(name, cell):
     """Anchor for the cell size a file really has (signs and UI images come in several sizes)."""
     return _anchor(name, cell)
 
+
+
+# ---------------------------------------------------------------------------------------------
+# B23 open city "NEON ROW" (docs/CITY_SPEC.md C33-C38, docs/ASSETS.md "City (B23)").
+# CITY: every city file stem -> (group folder under assets/fix, cell (w, h), frames). The art
+# (tools/art/city_*.py) writes exactly these files; tools/art/test_city_pack.py checks that each
+# exists and packs with this cell, frame count and anchor.
+CITY_GROUND = ("road", "road_line", "sidewalk", "crosswalk", "plaza", "alley", "park", "water")
+CITY_FACADE_STYLES = ("concrete", "glass", "brick", "warehouse", "shopfront", "megatower", "shanty", "corp")
+CITY_ROOFS = ("tar", "gravel", "solar", "helipad")
+CITY_CIVS = "abcdef"
+CITY_CARS = "abc"
+CITY_NPCS = ("rook", "glitch", "unit7", "han", "moth")
+CITY_PORTRAITS = ("vex", "rook", "glitch", "unit7", "han", "mara", "brick", "moth")
+# props: name -> (cell, frames); frame meaning in docs/ASSETS.md "City (B23)"
+CITY_PROPS = {
+    "prop_hydrant": ((16, 32), 1), "prop_bench": ((64, 32), 1), "prop_busstop": ((64, 64), 1),
+    "prop_billboard": ((64, 64), 1), "prop_billboard_b": ((64, 64), 1), "prop_trashbags": ((32, 32), 1),
+    "prop_streetsign": ((16, 64), 1), "prop_traffic_light": ((32, 64), 2), "prop_manhole": ((32, 16), 1),
+    "prop_jobboard": ((32, 64), 2), "prop_city_terminal": ((32, 64), 2), "prop_door_city": ((32, 64), 2),
+    "prop_entrance_marker": ((32, 16), 2), "prop_shard": ((16, 32), 4), "prop_street_cam": ((32, 64), 2),
+    "prop_lamp_glow": ((64, 32), 1),
+}
+CITY_UI = {
+    "ui_dialogue_frame": ((32, 32), 1), "ui_job_card": ((192, 96), 1),
+    "hud_clock_sun": ((16, 16), 1), "hud_clock_moon": ((16, 16), 1), "hud_job_arrow": ((16, 16), 8),
+    "icon_talk": ((16, 16), 1), "icon_enter": ((16, 16), 1), "icon_jobs": ((16, 16), 1), "icon_hack": ((16, 16), 1),
+}
+CITY_UI_SLICE = 10          # ui_dialogue_frame: 9-slice source, corners 10 x 10 px (docs/ASSETS.md)
+
+
+def _city_manifest():
+    m = {}
+    for g in CITY_GROUND:
+        m["tex_city_" + g] = ("world", (32, 32), 1)
+    for k in range(len(CITY_FACADE_STYLES)):
+        for t in ("day", "night"):
+            m["tex_facade_%d_%s" % (k, t)] = ("world", (64, 64), 1)
+    for k in range(len(CITY_ROOFS)):
+        m["tex_roof_%d" % k] = ("world", (32, 32), 1)
+    for n, (cell, fr) in CITY_PROPS.items():
+        m[n] = ("prop", cell, fr)
+    for n in CITY_NPCS:
+        m["npc_%s_s" % n] = ("prop", (64, 64), 4)
+    for c in CITY_CIVS:
+        for d in DIRS:
+            m["civ_%s_walk_%s" % (c, d)] = ("prop", (64, 64), 6)
+        m["civ_%s_idle_s" % c] = ("prop", (64, 64), 4)
+    for c in CITY_CARS:
+        for d in DIRS:
+            m["car_%s_%s" % (c, d)] = ("prop", (96, 64), 1)
+    for n in CITY_PORTRAITS:
+        m["portrait_" + n] = ("ui", (64, 64), 1)
+    for n, (cell, fr) in CITY_UI.items():
+        m[n] = ("ui", cell, fr)
+    return m
+
+
+CITY = _city_manifest()
+CITY_NAMES = frozenset(parse(stem)[0] for stem in CITY)
+# pak order inside the city block (after everything the run needs, so a page limit never drops run art;
+# CITY_SPEC C80). With today's GFX_PAGES_MAX 96 only the first 16 city pages load, so the order is
+# "what the city cannot do without": ground, the dialogue / job UI, the five contacts and their portraits,
+# props, the day facades (run walls can stand in), then civilians, cars, roofs and the night facades.
+CITY_ORDER = ("tex_city_", "ui_", "hud_", "icon_", "npc_", "portrait_", "prop_",
+              "tex_facade_0_day", "tex_facade_1_day", "tex_facade_2_day", "tex_facade_3_day",
+              "tex_facade_4_day", "tex_facade_5_day", "tex_facade_6_day", "tex_facade_7_day",
+              "civ_", "car_", "tex_roof_", "tex_facade_")
+
+
+def is_city(name):
+    """True for the B23 city art (packed after the run's pages)."""
+    return name in CITY_NAMES
+
+
+def city_rank(name):
+    for i, p in enumerate(CITY_ORDER):
+        if name.startswith(p):
+            return i
+    return len(CITY_ORDER)
+
+
+for _stem, (_g, _cell, _fr) in CITY.items():
+    _n = parse(_stem)[0]
+    CELLS.setdefault(_n, _cell)
+    if _fr > 1:
+        FRAMES.setdefault(_n, _fr)
 
 def info(name):
     if name.endswith("_ref"):

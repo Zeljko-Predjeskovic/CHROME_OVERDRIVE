@@ -6,7 +6,8 @@ OBJS   = src/main.o src/core/log.o src/core/log_file.o src/core/arena.o src/core
          src/run/runmap.o src/run/meta.o src/game/run_flow.o src/game/draw_run.o src/game/draw_rules.o src/game/progress_flow.o src/game/ui_progress.o src/core/meta_file.o \
          src/core/pak.o src/core/pak_file.o src/game/anim.o src/game/draw_sprites.o src/game/decor.o src/game/hud_names.o src/game/hud_art.o src/game/title.o \
          src/game/stealth_flow.o src/game/draw_stealth.o src/game/music_pick.o src/game/boss.o src/stealth/stealth_map.o src/stealth/stealth.o \
-         src/game/hub.o src/game/draw_hub.o src/run/meta_store.o
+         src/game/hub.o src/game/draw_hub.o src/run/meta_store.o \
+         src/game/city_view.o src/game/draw_city.o
 
 CFLAGS   = -Isrc -MMD -MP -O2 -G0 -Wall -Wextra -Wdouble-promotion -Wno-unused-parameter -std=gnu11 $(CFLAGS_EXTRA)
 CXXFLAGS = $(CFLAGS) -fno-exceptions -fno-rtti
@@ -61,7 +62,7 @@ endif
 
 # ---- native unit tests: everything under test is pure C (combat rules, core utilities)
 HOSTCC ?= cc
-TEST_SRC = $(wildcard tests/*.c) $(wildcard src/combat/*.c) $(wildcard src/progress/*.c) $(wildcard src/run/*.c) src/game/run_flow.c src/game/progress_flow.c src/input.c src/game/game.c src/game/bot.c src/game/bot_build.c src/game/stats.c src/core/log.c src/core/arena.c src/core/budget.c src/core/sleep_save.c src/core/framerate.c src/audio/synth.c src/audio/music_engine.c src/audio/music_tracks.c src/game/music_pick.c src/core/pak.c src/game/anim.c src/game/decor.c src/game/hud_names.c src/game/stealth_flow.c src/game/hub.c src/game/boss.c $(wildcard src/stealth/*.c) $(wildcard src/gen/*.c) $(wildcard src/city/*.c) src/game/city_flow.c
+TEST_SRC = $(wildcard tests/*.c) $(wildcard src/combat/*.c) $(wildcard src/progress/*.c) $(wildcard src/run/*.c) src/game/run_flow.c src/game/progress_flow.c src/input.c src/game/game.c src/game/bot.c src/game/bot_build.c src/game/stats.c src/core/log.c src/core/arena.c src/core/budget.c src/core/sleep_save.c src/core/framerate.c src/audio/synth.c src/audio/music_engine.c src/audio/music_tracks.c src/game/music_pick.c src/core/pak.c src/game/anim.c src/game/decor.c src/game/hud_names.c src/game/stealth_flow.c src/game/hub.c src/game/boss.c src/game/city_view.c $(wildcard src/stealth/*.c) $(wildcard src/gen/*.c) $(wildcard src/city/*.c) src/game/city_flow.c
 .PHONY: test sounds music test-tools test-editor assets data editor infil-export
 test:
 	@mkdir -p build

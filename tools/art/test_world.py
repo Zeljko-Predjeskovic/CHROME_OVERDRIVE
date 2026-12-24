@@ -75,7 +75,10 @@ class WorldArtTest(unittest.TestCase):
         # every tex_* file must be listed, and its left/right (and top/bottom for "xy") edges continue
         from tools.sprite_pack.image import axis_seam
         files = sorted(f[:-4] for f in os.listdir(os.path.join(FIX, "world")) if f.startswith("tex_"))
+        from tools.sprite_pack import spec
         for name in files:
+            if spec.is_city(name):      # B23 city textures: same axis_seam limit in test_city_world
+                continue
             self.assertIn(name, EXPECTED, name + " has no tiling entry")
             tiling = EXPECTED[name][2]
             img = load(name)

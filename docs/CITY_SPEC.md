@@ -267,7 +267,7 @@ Shared headers (contract; append-only for anyone but their owner):
 | `src/city/jobs.h` | SYSTEMS | |
 | `src/city/life.h` | LIFE | |
 | `src/game/city_flow.h` | CORE | |
-| `src/city/city_stubs.c` | — | weak stand-ins, so every part builds alone; each owner replaces their part with strong definitions |
+| ~~`src/city/city_stubs.c`~~ | — | removed at the B23 integration: every symbol has its strong definition |
 
 ## 8.1 Proposals (CORE)
 
@@ -314,7 +314,152 @@ Built this way in the CORE branch; they wait for approval like every proposal.
   move the city's Progress into the meta save (v3+).
 - **C49 RAM.** The city does not refill RAM itself: `combat_step` (the stick-only step) already
   regenerates 1 RAM per 120 frames, which is the C30 rate. The save request (`meta_dirty`) comes every
-  2 game hours, at mission start and end, and on leaving for the title.
+  2 game hours, at mission start and end, on entering the hideout and on leaving for the title. The mission time (+2 h) is added by `jobs_on_mission_end` only (C66).
+
+## 8.4 Proposals (LIFE)
+
+Numbers and behaviour as built in B23 (`src/city/life.c`, `src/city/cityhack.c`), and what the other
+parts should do with them. They wait for approval like C41 and up.
+
+- **C70 Terminal lore.** C8 gives a terminal an optional `lore` index, but `CityEnt` has no field
+  for it. CORE adds `int8_t lore` (−1 = none); LIFE then shows `lore_text(lore)` after the credits.
+  Today a terminal hack shows only "+<b> CR".
+- **C71 Hideout during a patrol.** `life_blocks_entrances` is 1 for the whole patrol. CORE lets the
+  `hideout_door` through anyway (C31: the hideout clears the heat) and calls
+  `life_enter_hideout(g)` on entering it. `life_init` clears heat and the patrol too, so calling
+  `life_init` on every `city_enter` is enough.
+- **C72 Entity state for CORE and RENDER.** `life_ent_state(g, ent)` returns `LIFE_ENT_GONE` (a
+  shard already taken: not present, not drawn), `LIFE_ENT_OPEN` (a door opened by a hack: it
+  warps), `LIFE_ENT_OFF` (a looped camera: draw it dark), `LIFE_ENT_FLIPPED` (a billboard: draw
+  the `_flip` variant) and `LIFE_ENT_DONE` (a terminal drained today). The HUD draws
+  `life_hack_shown(g)` (the one action while ↑ is held) and `life_hack_progress(g)` (0..1 upload).
+- **C73 Up: tap or hold.** A tap of ↑ shorter than 12 frames is no hack: `life_hack_input` returns
+  0, so CORE may use it to interact (C4). Held 12 frames or more it returns 1 and CORE does nothing
+  else with ↑ that frame. While an upload runs it returns 0.
+- **C74 City credits.** A terminal pays into `g->pf.p.credits`, the run's purse, which
+  `pf_run_start` resets: credits earned in the city are lost at the next mission. SYSTEMS adds a
+  saved city purse to `CityWorld` (meta v3), and the vendors and `credits:+n` use it.
+- **C75 Saved hack state.** Terminals drained today and billboards that already paid their street
+  reputation are kept across `life_init`, but not in the save. A load on the same day lets a
+  terminal pay twice. Proposal: two small bitsets in `CityWorld`.
+- **C76 RAM in the city.** `life_ram_tick` (+1 per 2 s, from `life_update`) stands down on frames
+  where combat's own RAM timer moved. If CORE runs `combat_step` in the city, combat's refill
+  (1 per 120 frames) already is C30's rate, and the two never add up.
+- **C77 Horn.** Cars count their honks (`LifeState.honks`, once per stop), but there is no horn
+  effect. SFX_HORN (a short two-tone square) would make it audible.
+- **C78 Density.** Pedestrians near the screen by hour: 4 (23–04), 6 (05), 12 (06), 18 (07),
+  24 (08–17), 20 (18), 14 (19), 8 (20), 6 (21), 5 (22). Cars: 6 (02–17), 7 (18 and 01), 8 (19–00). Pedestrians walk 0.45–0.80 E per frame, cars
+  drive 2.0–2.8 E per frame. Spawning happens 260–340 E from the player, despawning beyond 480 E;
+  when the hour wants fewer, the surplus leaves once it is out of view (> 300 E).
+- **C79 Drone sprite.** The patrol drone is drawn with the enemy prefix `drone` (28 E up, orbiting
+  40 E around the player). ART may add a smaller `drone_mini`, and LIFE switches to it.
+## 8.2 Proposals (RENDER)
+
+These wait for approval; the code already does what each one says, so a "no" is a small change.
+
+- **C50 Draw order.** The city's 3D pass draws with the depth test off, back to front. Buildings and
+  sprites are sorted together by footprint (`cv_order`, `src/game/city_view.c`). One item comes after
+  another when it stands beyond one of the other's near faces (+x or +y, the camera side); when both
+  or neither do, the nearer centre wins. Only pairs that overlap on screen are ordered. Among the items
+  that are free to go next, those on the page already bound go first, so texture binds stay low.
+  Cycles are broken at the back-most item.
+- **C51 Texel scale.** One ground texture (32 × 32) per tile (16 E). Facades and roofs use 64 texels
+  per 44 E, both ways (A10: about 1 texel per pixel, like the sprites), so one floor (32 px) is 22 E.
+  Facade rows start at the ground. Quads cover at most two texture repeats, because u16 UVs reach 2.0.
+- **C52 Lane-line texture convention.** `tex_city_road_line` has its line along the top edge (v = 0).
+  A road tile gets it on the side where a sidewalk borders it and both neighbours along that edge are
+  road, crosswalk or off the map, rotated in quarter turns (0 = −y, 1 = +x, 2 = +y, 3 = −x).
+  `tex_city_crosswalk` is drawn unrotated when the road runs along y and turned a quarter when it runs
+  along x.
+- **C53 Tint curve.** Vertex-colour multipliers: 00:00–04:30 night (96, 110, 190); 06:00 dawn
+  (220, 165, 150); 07:30–16:30 day (255, 250, 240); 18:30 dusk (255, 165, 105); 20:00
+  (120, 116, 196); back to night at 24:00. The tint is linear between these keys, at most 2 steps
+  per game minute. Lit night facades take half the tint (their windows stay bright), neon at night is
+  untinted, and the player gets 35 % less tint so they stay readable.
+- **C54 Sign placement.** The neon sign hangs on the longer of the two camera-facing facades, centred,
+  at half the building's height (10–60 E). By day the renderer draws `<sign>_off` if it exists, else
+  the sign with the day tint. At night an animated sign cycles its frames every 12 frames.
+- **C55 Lamps.** A prop whose sprite name contains `lamp` glows at night with `prop_lamp_glow`
+  (additive, same anchor as the lamp). Without that sprite it gets a warm additive light pool.
+- **C56 Minimap.** The minimap is a 256 × 256 T8 page, one texel per tile, ground colours plus a
+  colour per building style. It is built once, the first time a district is drawn, and never
+  rewritten (the page may be in VRAM). The HUD shows 64 × 64 tiles around the player, north up (2D
+  sprites cannot rotate), plus the player and a blinking job target.
+- **C57 Budget reality.** The C37 limit of "3 texture pages" cannot hold. With 8 ground textures,
+  the facade sets, the roofs and the sprite atlases, a frame binds 5–9 pages (picture test: 5–9 binds,
+  1–6 page changes along the order). The proposal is to read C37 as "binds ≤ 16" and keep the GE cost
+  in check (about 6.5 µs per bind, so ~0.1 ms). This needs a hardware run to confirm.
+- **C58 Life fallback directions.** When a life sprite lacks the needed direction, the renderer tries
+  anim.c's fallback order. A standing pedestrian without `_idle_s` shows frame 0 of `_walk_s`. A parked
+  car (not moving) keeps its last direction and shows frame 0.
+- **C59 Engine hooks used by RENDER (append-only).** `gfx_depth_test(on)` in `gfx.c`;
+  `draw_sprites_pak()` and `draw_sprites_gu_page()` in `draw_sprites.c`; one log line `city: …` in the
+  600-frame block of `main.c`; `draw_frame` hands `GAME_MODE_CITY` to `draw_city`.
+## 8.5 Proposals (ART)
+
+| Id | Proposal |
+|---|---|
+| C80 | **Page limit.** The city adds 49 pages (pak 80 → 129 pages, 3894 → 4353 KB). `GFX_PAGES_MAX` is 96, so `draw_sprites.c` drops pages 96–128 silently. The build keeps the run safe: city pages are packed after every run page (`build.py`: `priority()` puts `spec.is_city` names last, city T8 sprites get their own atlas group), so pages 0–79 are byte-for-byte what the run had. Inside the city block the order is `spec.CITY_ORDER`: ground, dialogue/job UI, the five NPCs, portraits, props, day facades, civilians, cars, roofs, night facades. Today only the first 16 load (ground, UI, NPCs, `portrait_brick`, props). Fix, pick one: (a) raise `GFX_PAGES_MAX` to 160 (one line, ~64 more `s_page` slots; pages beyond VRAM are already read from RAM), or (b) two page sets: run pages always, city pages loaded only while in the city (frees RAM in a run). (a) is enough for B23. |
+| C81 | **VRAM.** VRAM is full with run pages (41 pages, 1168 KB, 0 KB free) before and after; the whole city draws from RAM (448 KB). If the city frame rate suffers, swap: in the city, upload the 8 ground textures and the day or night facade set (8 × 4 KB) instead of combat pages (effects, weapons). |
+| C82 | **Portrait pages.** Each portrait is its own T4 page (own 15-colour CLUT), 8 tiny pages. A "portrait" family with shared CLUT bins, or packing portraits T8, would cut 6–7 pages. |
+| C83 | **Road line orientation.** `tex_city_road_line` has the dashed line on the TOP edge (rows 0–2), running along u; turn the tile in quarter turns for the side it belongs to. It repeats along u only (its v wrap is not seamless by design). |
+| C84 | **Lamp glow.** `prop_lamp_glow` (64 × 32, warm dithered ellipse) is meant to be drawn under each street lamp at night only, additive or as a plain sprite behind figures. |
+| C85 | **Job arrow.** `hud_job_arrow` frame = `round(angle / 45°) & 7`, angle measured clockwise from screen east (screen y down). |
+| C86 | **Night facades by time.** Facades swap `_day` → `_night` at 20:00 (C14); since both share the window grid, a cross-fade (draw night with rising alpha 19:30–20:30) needs no extra art. |
+## 8.6 Proposals (WORKSHOP)
+
+What the CITY, DIALOGUE and JOBS editor tabs assume where C5–C32 leave room. They wait for approval;
+the JS mirrors (`tools/editor/web/js/lib/{city,dialogue,jobs}_model.js`) follow them today, and the
+Python validators should match them or the mirrors get adjusted.
+
+- **C90 Editor routes.** `/api/maps/city/<name>` (data/city) and `/api/maps/dialogue/<id>`
+  (data/dialogue; the file name is the doc's `id`, not `name`) validate through
+  `tools.mapgen.kind_module("city" | "dialogue")` and write with the module's `dumps(doc)` when it
+  has one (501 while the module is missing). `/api/data/jobs` and `/api/data/lore` read and write
+  data/jobs.json and data/lore.json (validated by `tools.mapgen.jobs` / `lore` when present; their
+  `dumps` writes too). `/api/meta` adds `city` (tile, map size, limits, ground legend, entity kinds,
+  targets, vendor types, lane kinds, read from `src/city/city.h`), `factions` (world.h),
+  `dialogue_ids`, `job_ids`, `npc_ids`, `city_ents` (`{id, kind, target, dialogue, city}`), `flags`
+  (every flag named in city, dialogue and jobs data), `city_maps` and `lore_count`.
+- **C91 City file keys.** `{format: 1, name, ground: [160 strings], buildings: [{x, y, w, h, height,
+  style, roof, sign?}], entities: [{id, kind, x, y, dir, sprite?, dialogue?, faction?, hours?, target?,
+  a?, b?, lore?, hack?, flag?}], lanes: [{kind, loop, points: [[x, y] E …]}], note?}`. Optional
+  fields are left out when unset. If CORE's city.py names them differently, `CITY_KEYS` /
+  `ENT_KEYS` in city_model.js follow.
+- **C92 Byte-identical files.** The editor never reorders keys and keeps unknown ones: load → save
+  gives the same text (2-space JSON + newline, D101); a key added in the editor goes to its place in
+  C91's order.
+- **C93 Reachability details (C11).** Body centres on the 8 E grid (multiples of 8 E), body = a
+  10 E box against blocked ground and buildings, 4-neighbour BFS from the free point nearest the
+  spawn. Entrances and doors with `warp:<id>` continue the search at their target once their own
+  spot is in reach. "Reached" = a reached point within `CITY_REACH` (36 E). An unreachable npc,
+  entrance, vendor, jobboard or terminal is an error; with a `flag` it is a warning; unreachable doors
+  and shards are warnings. The spawn more than 96 E from the hideout door is a warning.
+- **C94 Entity rules the mirror checks.** Ids `[a-z0-9_]+`, dir 0..7, hours `[from, to]` 0..24
+  (from > to wraps midnight, `[0, 24]` = always), run tier 0..4, infil level 0..2, mission b 0..2,
+  RAM cost 0..9, lore index 0..31, npc and prop need a sprite, a door's target is `warp:<id>`, a
+  vendor's is `vendor:<type>`. "An entity on a blocked tile" holds for every kind, props and cameras
+  too. A drive point may lie on road **or crosswalk**. Issue `at` is in E.
+- **C95 Dialogue details.** Text wraps at words to 38 columns (`\n` breaks a line); a word over 38 is
+  an error. A choice is one line of at most 38. `end` is not a node id. Unreachable nodes, a last
+  start node with conditions and a node whose every choice has `if` are warnings. Conditions and
+  effects follow C15 exactly (`credits>=n` only, `time:+n` only); unknown job ids are errors once
+  data/jobs.json exists. Graph positions live in an optional `_layout: {node: [x, y]}` key — if the
+  validator refuses unknown keys, it should ignore keys starting with `_` (or we move them to a sidecar).
+- **C96 Preview assumptions.** Ground textures `tex_city_<ground name>` cover 32 E per image, facades
+  `tex_facade_<style>_day|_night` 48 E per image across; signs `neon_sign_*` with their `_off`
+  variant by day; entities without a sprite use `prop_terminal`, `prop_jobboard`, `prop_camera`,
+  `prop_door_locked`, `prop_shard`. Missing images are drawn as grayboxes and listed. RENDER's real
+  numbers replace these constants in tabs/city.js.
+- **C97 Job limits.** Title at most 20 characters (one board line), brief at most 3 lines of 38
+  (the job card), at most 64 jobs (`WORLD_JOBS_MAX`), reward rep −100..100 per known faction, data
+  and credits ≥ 0. A `place:` giver should be its own `at`; an infil job at a run entrance (or the
+  reverse) is a warning.
+- **C98 Story order.** A job depends on another when its `if` has `flag:<x>` with x = the other's
+  `reward.flag`, or `job:done:<id>`. Negated flags are not dependencies. A cycle is a warning (no job
+  on it can ever be offered).
+- **C99 Lore.** Each shard text at most 6 lines of 38; more than 32 shards (`WORLD_SHARDS_MAX`) is an
+  error, any count other than 12 a warning.
 
 ## 8.3 Proposals (SYSTEMS)
 

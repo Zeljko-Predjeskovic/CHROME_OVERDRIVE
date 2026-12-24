@@ -598,3 +598,11 @@ void gfx_text(float x, float y, const char *s, uint32_t c, int scale) {
 void gfx_text_c(float cx, float y, const char *s, uint32_t c, int scale) {
     gfx_text(cx - (float)gfx_text_w(s, scale) * 0.5f, y, s, c, scale);
 }
+
+/* B23 city (draw_city.c): the city is drawn back to front by its own order (painter's algorithm),
+ * so its 3D pass switches the depth test off; flushes the staged batch first */
+void gfx_depth_test(int on) {
+    flush();
+    if (on) sceGuEnable(GU_DEPTH_TEST);
+    else sceGuDisable(GU_DEPTH_TEST);
+}
