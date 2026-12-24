@@ -1447,6 +1447,88 @@
                 "react"
               ]
             },
+            "rewards": {
+              "type": "object",
+              "title": "Rewards and cost",
+              "description": "XP for the kill (R1) and its price in a run room's enemy budget (R30).",
+              "properties": {
+                "xp": {
+                  "type": "integer",
+                  "title": "XP",
+                  "description": "XP for a kill (PROGRESSION_SPEC R1).",
+                  "minimum": 0,
+                  "maximum": 500
+                },
+                "run_cost": {
+                  "type": "integer",
+                  "title": "Run budget cost",
+                  "description": "What one of it costs in a run wave's budget (RUN_SPEC R30); 0 = never bought.",
+                  "minimum": 0,
+                  "maximum": 20
+                }
+              },
+              "required": [
+                "xp",
+                "run_cost"
+              ]
+            },
+            "drop": {
+              "type": "object",
+              "title": "Drop",
+              "description": "What a kill drops (PROGRESSION_SPEC R8-R13). The percent rolls are made in this order with the same number of draws every time.",
+              "properties": {
+                "credits_min": {
+                  "type": "integer",
+                  "title": "Credits min",
+                  "description": "Fewest credits dropped.",
+                  "minimum": 0,
+                  "maximum": 999
+                },
+                "credits_max": {
+                  "type": "integer",
+                  "title": "Credits max",
+                  "description": "Most credits dropped.",
+                  "minimum": 0,
+                  "maximum": 999
+                },
+                "ram_pct": {
+                  "type": "integer",
+                  "title": "RAM pickup %",
+                  "description": "Chance of a RAM pickup.",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "hp_pct": {
+                  "type": "integer",
+                  "title": "HP pickup %",
+                  "description": "Chance of an HP pickup.",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "weapon_pct": {
+                  "type": "integer",
+                  "title": "Weapon %",
+                  "description": "Chance of a new weapon (one rare roll shared with the implant).",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "implant_pct": {
+                  "type": "integer",
+                  "title": "Implant %",
+                  "description": "Chance of a new implant, after the weapon's share of the same roll.",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              },
+              "required": [
+                "credits_min",
+                "credits_max",
+                "ram_pct",
+                "hp_pct",
+                "weapon_pct",
+                "implant_pct"
+              ]
+            },
             "boss": {
               "type": "object",
               "title": "Boss specials",
@@ -1793,8 +1875,446 @@
           "required": [
             "name",
             "body",
+            "rewards",
+            "drop",
             "boss",
             "gun",
+            "phases"
+          ]
+        },
+        "enforcer": {
+          "type": "object",
+          "title": "Enforcer",
+          "description": "The miniboss: a Chrome Jackals bruiser guarding the elite room from tier 2 (COMBAT_SPEC 25, V78-V84; RUN_SPEC R101-R105). It shares the boss rules (boss) and has one decision row (phases[0]).",
+          "properties": {
+            "name": {
+              "type": "string",
+              "title": "Display name",
+              "description": "Shown in the editor."
+            },
+            "body": {
+              "type": "object",
+              "title": "Body",
+              "description": "Health, poise and reaction.",
+              "properties": {
+                "hp": {
+                  "type": "integer",
+                  "title": "HP",
+                  "description": "Hit points at tier 0 (the run scales them by the room's tier, R63). Was PUNK_HP ... BOSS_HP.",
+                  "minimum": 1,
+                  "maximum": 5000
+                },
+                "poise": {
+                  "type": "integer",
+                  "title": "Poise",
+                  "description": "Poise before it staggers; 0 = never staggers from poise damage (machines).",
+                  "minimum": 0,
+                  "maximum": 500
+                },
+                "react": {
+                  "type": "integer",
+                  "title": "Reaction (frames)",
+                  "description": "Frames before it sees what the player does (COMBAT_SPEC 10). The punk's is the debug menu's PUNK REACTION start value.",
+                  "minimum": 0,
+                  "maximum": 60
+                }
+              },
+              "required": [
+                "hp",
+                "poise",
+                "react"
+              ]
+            },
+            "rewards": {
+              "type": "object",
+              "title": "Rewards and cost",
+              "description": "XP for the kill (R1) and its price in a run room's enemy budget (R30).",
+              "properties": {
+                "xp": {
+                  "type": "integer",
+                  "title": "XP",
+                  "description": "XP for a kill (PROGRESSION_SPEC R1).",
+                  "minimum": 0,
+                  "maximum": 500
+                },
+                "run_cost": {
+                  "type": "integer",
+                  "title": "Run budget cost",
+                  "description": "What one of it costs in a run wave's budget (RUN_SPEC R30); 0 = never bought.",
+                  "minimum": 0,
+                  "maximum": 20
+                }
+              },
+              "required": [
+                "xp",
+                "run_cost"
+              ]
+            },
+            "drop": {
+              "type": "object",
+              "title": "Drop",
+              "description": "What a kill drops (PROGRESSION_SPEC R8-R13). The percent rolls are made in this order with the same number of draws every time.",
+              "properties": {
+                "credits_min": {
+                  "type": "integer",
+                  "title": "Credits min",
+                  "description": "Fewest credits dropped.",
+                  "minimum": 0,
+                  "maximum": 999
+                },
+                "credits_max": {
+                  "type": "integer",
+                  "title": "Credits max",
+                  "description": "Most credits dropped.",
+                  "minimum": 0,
+                  "maximum": 999
+                },
+                "ram_pct": {
+                  "type": "integer",
+                  "title": "RAM pickup %",
+                  "description": "Chance of a RAM pickup.",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "hp_pct": {
+                  "type": "integer",
+                  "title": "HP pickup %",
+                  "description": "Chance of an HP pickup.",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "weapon_pct": {
+                  "type": "integer",
+                  "title": "Weapon %",
+                  "description": "Chance of a new weapon (one rare roll shared with the implant).",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "implant_pct": {
+                  "type": "integer",
+                  "title": "Implant %",
+                  "description": "Chance of a new implant, after the weapon's share of the same roll.",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              },
+              "required": [
+                "credits_min",
+                "credits_max",
+                "ram_pct",
+                "hp_pct",
+                "weapon_pct",
+                "implant_pct"
+              ]
+            },
+            "boss": {
+              "type": "object",
+              "title": "Miniboss specials",
+              "description": "Body rules and decision timers, read like the boss's (V81, V82); roar_frames and shoot_cooldown are unused.",
+              "properties": {
+                "stagger_frames": {
+                  "type": "integer",
+                  "title": "Stagger (frames)",
+                  "description": "Frames it stays staggered.",
+                  "minimum": 1,
+                  "maximum": 300
+                },
+                "hurt": {
+                  "type": "number",
+                  "title": "Hurtbox bonus (E)",
+                  "description": "E added to every reach against it: a big body.",
+                  "minimum": 0,
+                  "maximum": 64
+                },
+                "hack_resist": {
+                  "type": "integer",
+                  "title": "Hack resist %",
+                  "description": "Every quickhack does this much less (damage and duration).",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "finisher_pct": {
+                  "type": "integer",
+                  "title": "Finisher %",
+                  "description": "A finisher takes this percent of its max HP.",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "roar_frames": {
+                  "type": "integer",
+                  "title": "Roar (frames)",
+                  "description": "Invulnerable roar between two phases.",
+                  "minimum": 1,
+                  "maximum": 300
+                },
+                "first_cooldown": {
+                  "type": "integer",
+                  "title": "First charge/barrage (frames)",
+                  "description": "The first charge or barrage of a phase not before this.",
+                  "minimum": 0,
+                  "maximum": 1200
+                },
+                "charge_cooldown": {
+                  "type": "integer",
+                  "title": "Charge cooldown (frames)",
+                  "description": "Own frames from one charge to the next.",
+                  "minimum": 0,
+                  "maximum": 1200
+                },
+                "shoot_cooldown": {
+                  "type": "integer",
+                  "title": "Barrage cooldown (frames)",
+                  "description": "Own frames from one barrage to the next.",
+                  "minimum": 0,
+                  "maximum": 1200
+                },
+                "wait_near": {
+                  "type": "number",
+                  "title": "Wait near (E)",
+                  "description": "While waiting it keeps at least this far ...",
+                  "minimum": 0,
+                  "maximum": 400
+                },
+                "wait_far": {
+                  "type": "number",
+                  "title": "Wait far (E)",
+                  "description": "... and at most this far.",
+                  "minimum": 0,
+                  "maximum": 400
+                },
+                "back_near": {
+                  "type": "number",
+                  "title": "Hang back near (E)",
+                  "description": "Behind its gang (phases with hang back) it keeps at least this far ...",
+                  "minimum": 0,
+                  "maximum": 400
+                },
+                "back_far": {
+                  "type": "number",
+                  "title": "Hang back far (E)",
+                  "description": "... and at most this far.",
+                  "minimum": 0,
+                  "maximum": 400
+                },
+                "wall_margin": {
+                  "type": "number",
+                  "title": "Wall margin (E)",
+                  "description": "Hanging back this close to the arena edge it goes around.",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              },
+              "required": [
+                "stagger_frames",
+                "hurt",
+                "hack_resist",
+                "finisher_pct",
+                "roar_frames",
+                "first_cooldown",
+                "charge_cooldown",
+                "shoot_cooldown",
+                "wait_near",
+                "wait_far",
+                "back_near",
+                "back_far",
+                "wall_margin"
+              ]
+            },
+            "phases": {
+              "type": "array",
+              "title": "Phases",
+              "description": "One row: its decisions (V80); the moveset stays in C (movesets.c, g_enforcer).",
+              "items": {
+                "type": "object",
+                "title": "Phase",
+                "description": "What the boss does in this phase.",
+                "properties": {
+                  "hp_pct": {
+                    "type": "integer",
+                    "title": "Ends at HP %",
+                    "description": "The phase runs from the previous phase's value down to this; the last phase must be 0.",
+                    "minimum": 0,
+                    "maximum": 99
+                  },
+                  "move_pct": {
+                    "type": "integer",
+                    "title": "Move speed %",
+                    "description": "Walk speed added in percent in this phase.",
+                    "minimum": -90,
+                    "maximum": 100
+                  },
+                  "adds": {
+                    "type": "integer",
+                    "title": "Punks called",
+                    "description": "Street Punks it calls when the phase starts (after the roar).",
+                    "minimum": 0,
+                    "maximum": 4
+                  },
+                  "add_guns": {
+                    "type": "integer",
+                    "title": "Gunslingers called",
+                    "description": "Gunslingers it calls when the phase starts.",
+                    "minimum": 0,
+                    "maximum": 4
+                  },
+                  "refill_below": {
+                    "type": "integer",
+                    "title": "Refill below",
+                    "description": "Fewer adds alive than this: it calls more ...",
+                    "minimum": 0,
+                    "maximum": 4
+                  },
+                  "refill_every": {
+                    "type": "integer",
+                    "title": "Refill after (frames)",
+                    "description": "... after this many frames ...",
+                    "minimum": 0,
+                    "maximum": 1200
+                  },
+                  "refill_n": {
+                    "type": "integer",
+                    "title": "Refill count",
+                    "description": "... this many Street Punks.",
+                    "minimum": 0,
+                    "maximum": 4
+                  },
+                  "gang": {
+                    "type": "integer",
+                    "title": "Gang size",
+                    "description": "Adds it may call in this phase in all (then it fights alone).",
+                    "minimum": 0,
+                    "maximum": 30
+                  },
+                  "reach": {
+                    "type": "number",
+                    "title": "Reach (E)",
+                    "description": "Starts a chain or a close heavy at this distance.",
+                    "minimum": 0,
+                    "maximum": 200
+                  },
+                  "chain_min": {
+                    "type": "integer",
+                    "title": "Chain min",
+                    "description": "Fewest lights per chain.",
+                    "minimum": 1,
+                    "maximum": 3
+                  },
+                  "chain_max": {
+                    "type": "integer",
+                    "title": "Chain max",
+                    "description": "Most lights per chain.",
+                    "minimum": 1,
+                    "maximum": 3
+                  },
+                  "combo_heavy_pct": {
+                    "type": "integer",
+                    "title": "Chain ends heavy %",
+                    "description": "Chance the chain ends in the heavy combo (phase 3 spin slam).",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "near_heavy_pct": {
+                    "type": "integer",
+                    "title": "Close heavy %",
+                    "description": "Close: chance of the heavy instead of a chain (phase 2 jump slam).",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "charge_min": {
+                    "type": "number",
+                    "title": "Charge min (E)",
+                    "description": "Charges (a heavy) from this far ...",
+                    "minimum": 0,
+                    "maximum": 400
+                  },
+                  "charge_max": {
+                    "type": "number",
+                    "title": "Charge max (E)",
+                    "description": "... up to this far.",
+                    "minimum": 0,
+                    "maximum": 400
+                  },
+                  "charge_pct": {
+                    "type": "integer",
+                    "title": "Charge %",
+                    "description": "Chance to charge when in charge range (0 = no charge).",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "shoot_min": {
+                    "type": "number",
+                    "title": "Barrage min (E)",
+                    "description": "Arm cannon barrage from this far ...",
+                    "minimum": 0,
+                    "maximum": 400
+                  },
+                  "shoot_max": {
+                    "type": "number",
+                    "title": "Barrage max (E)",
+                    "description": "... up to this far.",
+                    "minimum": 0,
+                    "maximum": 400
+                  },
+                  "shoot_pct": {
+                    "type": "integer",
+                    "title": "Barrage %",
+                    "description": "Chance to fire when in range (0 = no barrage).",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "cool_min": {
+                    "type": "integer",
+                    "title": "Cooldown min (frames)",
+                    "description": "Own frames of waiting after an attack ...",
+                    "minimum": 0,
+                    "maximum": 300
+                  },
+                  "cool_spread": {
+                    "type": "integer",
+                    "title": "Cooldown spread (frames)",
+                    "description": "... plus a random 0 .. spread-1.",
+                    "minimum": 0,
+                    "maximum": 300
+                  },
+                  "hang_back": {
+                    "type": "boolean",
+                    "title": "Hang back",
+                    "description": "While its gang fights it keeps back and shoots."
+                  }
+                },
+                "required": [
+                  "hp_pct",
+                  "move_pct",
+                  "adds",
+                  "add_guns",
+                  "refill_below",
+                  "refill_every",
+                  "refill_n",
+                  "gang",
+                  "reach",
+                  "chain_min",
+                  "chain_max",
+                  "combo_heavy_pct",
+                  "near_heavy_pct",
+                  "charge_min",
+                  "charge_max",
+                  "charge_pct",
+                  "shoot_min",
+                  "shoot_max",
+                  "shoot_pct",
+                  "cool_min",
+                  "cool_spread",
+                  "hang_back"
+                ]
+              }
+            }
+          },
+          "required": [
+            "name",
+            "body",
+            "rewards",
+            "drop",
+            "boss",
             "phases"
           ]
         }
@@ -1805,7 +2325,8 @@
         "drone",
         "razor",
         "swarm",
-        "boss"
+        "boss",
+        "enforcer"
       ]
     }
   },

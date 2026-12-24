@@ -54,8 +54,9 @@
 #define RZ_OD_RETRY       (RZ->od_retry)        /* 120 */
 #define RZ_OD_FIRST       (RZ->od_first)        /* the first overdrive not before 10 s after it appears */
 
-/* gang leader boss (V72), boss.boss: it always holds one melee token (its adds share the other) */
-#define BS (&g_enemy[AI_BOSS].boss)
+/* gang leader boss (V72), boss.boss: it always holds one melee token (its adds share the other).
+ * B24: the Enforcer (V80) runs the same brain with its own enforcer.boss and enforcer.phases[0] */
+#define BS (&g_enemy[b->kind].boss)
 #define BOSS_CHARGE_CD    (BS->charge_cooldown) /* 200: own frames from one charge to the next */
 #define BOSS_SHOOT_CD     (BS->shoot_cooldown)  /* 300: ... from one barrage to the next */
 #define BOSS_FIRST_CD     (BS->first_cooldown)  /* 90: the first charge / barrage of a phase not before this */
@@ -87,13 +88,14 @@ void ai_add(Ai *ai, int actor, AiKind kind, uint32_t seed) {
     b->think = (int32_t)(rnd(b) % AI_THINK) * FX_ONE;   /* spread the decisions over the frames */
     if (kind == AI_RAZOR) b->od_cd = RZ_OD_FIRST * FX_ONE;
     if (kind == AI_GUNSLINGER) b->hack_cd = GS_HACK_FIRST * FX_ONE;
-    if (kind == AI_BOSS) ai_boss_stage(ai, actor, 0);
+    if (kind == AI_BOSS || kind == AI_ENFORCER) ai_boss_stage(ai, actor, 0);   /* B24: the Enforcer's one row */
 }
 
 void ai_boss_stage(Ai *ai, int actor, int stage) {
     AiBrain *b = &ai->b[actor];
     if (stage < 0) stage = 0;
     if (stage >= AI_BOSS_STAGES) stage = AI_BOSS_STAGES - 1;
+    if (b->kind == AI_ENFORCER) stage = 0;
     b->stage = stage;
     b->phase = 0;
     b->plan = 0;
@@ -402,12 +404,13 @@ static void step_razor(Ai *ai, const Combat *c, int i, Intent *out) {
 }
 
 /* V72: the gang leader. Same Intents as everybody; its phase picks the row of boss.phases and the
- * game swaps its moveset and gun (boss.c). It reads the player with its body.react (14) frames of delay. */
+ * game swaps its moveset and gun (boss.c). It reads the player with its body.react (14) frames of delay.
+ * B24 (V80): the Enforcer runs it too, with its one row enforcer.phases[0] and its own timers. */
 static void step_boss(Ai *ai, const Combat *c, int i, Intent *out) {
     AiBrain *b = &ai->b[i];
     const Actor *a = &c->a[i];
     const Actor *p = &c->a[ai->player];
-    const BossAi *k = &g_enemy[AI_BOSS].phases[b->stage];
+    const BossAi *k = &g_enemy[b->kind].phases[b->stage];
     float dx = p->x - a->x, dy = p->y - a->y;
     float tx = dx, ty = dy;
     norm(&tx, &ty);
@@ -523,7 +526,7 @@ void ai_step(Ai *ai, const Combat *c, Intent *out) {
         if (b->kind == AI_NONE) continue;
         if (!a->alive) { if (b->token) give_back(b, 0); b->gun_token = 0; continue; }
         if (b->kind == AI_RAZOR) { step_razor(ai, c, i, &out[i]); continue; }
-        if (b->kind == AI_BOSS) { step_boss(ai, c, i, &out[i]); continue; }
+        if (b->kind == AI_BOSS || b->kind == AI_ENFORCER) { step_boss(ai, c, i, &out[i]); continue; }
 
         if (a->act == ACT_STAGGER || a->act == ACT_RECOIL) {
             if (b->token) give_back(b, STAGGER_COOLDOWN(b));

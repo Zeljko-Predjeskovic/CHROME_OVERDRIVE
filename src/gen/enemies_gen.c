@@ -51,12 +51,24 @@ const EnemyDef g_enemy[AI_KIND_COUNT] = {
     [AI_BOSS] = {
         .id = "boss", .name = "Jackal King",
         .body = { .hp = 1500, .poise = 180, .react = 14 },
+        .rewards = { .xp = 250, .run_cost = 0 },
+        .drop = { .credits_min = 150, .credits_max = 250, .ram_pct = 100, .hp_pct = 100, .weapon_pct = 0, .implant_pct = 100 },
         .gun = { .aim_frames = 36, .burst = 3, .burst_gap = 10, .damage = 7 },
         .boss = { .stagger_frames = 60, .hurt = 8.0f, .hack_resist = 50, .finisher_pct = 3, .roar_frames = 60, .first_cooldown = 90, .charge_cooldown = 200, .shoot_cooldown = 300, .wait_near = 55.0f, .wait_far = 90.0f, .back_near = 120.0f, .back_far = 180.0f, .wall_margin = 28.0f },
         .phases = {
             { .hp_pct = 66, .move_pct = -10, .adds = 0, .add_guns = 0, .refill_below = 0, .refill_every = 0, .refill_n = 0, .gang = 0, .reach = 38.0f, .chain_min = 2, .chain_max = 3, .combo_heavy_pct = 0, .near_heavy_pct = 0, .charge_min = 70.0f, .charge_max = 170.0f, .charge_pct = 40, .shoot_min = 0.0f, .shoot_max = 0.0f, .shoot_pct = 0, .cool_min = 50, .cool_spread = 40, .hang_back = 0 },
             { .hp_pct = 33, .move_pct = 0, .adds = 3, .add_guns = 0, .refill_below = 3, .refill_every = 150, .refill_n = 2, .gang = 14, .reach = 38.0f, .chain_min = 1, .chain_max = 2, .combo_heavy_pct = 0, .near_heavy_pct = 35, .charge_min = 0.0f, .charge_max = 0.0f, .charge_pct = 0, .shoot_min = 90.0f, .shoot_max = 260.0f, .shoot_pct = 50, .cool_min = 40, .cool_spread = 30, .hang_back = 1 },
             { .hp_pct = 0, .move_pct = 30, .adds = 3, .add_guns = 0, .refill_below = 3, .refill_every = 150, .refill_n = 2, .gang = 14, .reach = 40.0f, .chain_min = 2, .chain_max = 3, .combo_heavy_pct = 40, .near_heavy_pct = 0, .charge_min = 70.0f, .charge_max = 170.0f, .charge_pct = 30, .shoot_min = 110.0f, .shoot_max = 260.0f, .shoot_pct = 30, .cool_min = 24, .cool_spread = 20, .hang_back = 1 },
+        },
+    },
+    [AI_ENFORCER] = {
+        .id = "enforcer", .name = "Enforcer",
+        .body = { .hp = 400, .poise = 120, .react = 16 },
+        .rewards = { .xp = 120, .run_cost = 5 },
+        .drop = { .credits_min = 100, .credits_max = 150, .ram_pct = 100, .hp_pct = 100, .weapon_pct = 30, .implant_pct = 30 },
+        .boss = { .stagger_frames = 60, .hurt = 6.0f, .hack_resist = 50, .finisher_pct = 10, .roar_frames = 1, .first_cooldown = 60, .charge_cooldown = 240, .shoot_cooldown = 0, .wait_near = 50.0f, .wait_far = 85.0f, .back_near = 120.0f, .back_far = 180.0f, .wall_margin = 28.0f },
+        .phases = {
+            { .hp_pct = 0, .move_pct = -15, .adds = 0, .add_guns = 0, .refill_below = 0, .refill_every = 0, .refill_n = 0, .gang = 0, .reach = 38.0f, .chain_min = 1, .chain_max = 2, .combo_heavy_pct = 50, .near_heavy_pct = 0, .charge_min = 80.0f, .charge_max = 180.0f, .charge_pct = 45, .shoot_min = 0.0f, .shoot_max = 0.0f, .shoot_pct = 0, .cool_min = 40, .cool_spread = 40, .hang_back = 0 },
         },
     },
 };

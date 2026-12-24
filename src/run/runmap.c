@@ -18,7 +18,7 @@ static int rnd_n(uint32_t *s, int n) { return (int)(rnd(s) % (uint32_t)n); }
 /* R30 */
 int runmap_kind_cost(AiKind kind) {
     /* data/enemies.json <kind>.rewards.run_cost: punk 1, Gunslinger 2, drone 2, Razor 5, swarm 2 (R74:
-     * takes a drone's place); the boss and AI_NONE 0 */
+     * takes a drone's place), Enforcer 5 (R101: the Razor's place); the boss and AI_NONE 0 */
     if ((int)kind <= AI_NONE || (int)kind >= AI_KIND_COUNT) return 0;
     return g_enemy[kind].rewards.run_cost;
 }
@@ -29,6 +29,17 @@ int runmap_wave_drones(int tier) { return tier < 2 ? 0 : tier >= RUN_TIER_MAX ? 
 int runmap_room_swarms(const Room *r) {
     int n = 0;
     for (int w = 0; w < r->nwaves; w++) n += r->wave[w].n[AI_SWARM];
+    return n;
+}
+
+/* R101: the elite room's last wave, from tier 2 */
+int runmap_wave_enforcers(RoomType type, int tier, int w, int nwaves) {
+    return type == ROOM_ELITE && tier >= RUN_ENFORCER_TIER && runmap_wave_razors(type, w, nwaves);
+}
+
+int runmap_room_enforcers(const Room *r) {
+    int n = 0;
+    for (int w = 0; w < r->nwaves; w++) n += r->wave[w].n[AI_ENFORCER];
     return n;
 }
 
@@ -167,6 +178,13 @@ static void build_waves(Room *r, int ncombat, uint32_t *s) {
     for (int w = 0; w < r->nwaves; w++)
         fill_wave(&r->wave[w], runmap_wave_budget((RoomType)r->type, r->tier, w, r->nwaves), r->tier,
                   runmap_wave_razors((RoomType)r->type, w, r->nwaves), &drones, &swarm, s);
+    /* R101 (B24): the Enforcer takes the Razor's place after the draws, so every random stream and
+     * every other room stays as it was; it costs the Razor's points (rewards.run_cost 5) */
+    for (int w = 0; w < r->nwaves; w++)
+        if (runmap_wave_enforcers((RoomType)r->type, r->tier, w, r->nwaves) && r->wave[w].n[AI_RAZOR]) {
+            r->wave[w].n[AI_RAZOR]--;
+            r->wave[w].n[AI_ENFORCER]++;
+        }
 }
 
 static void add_door(Room *r, RoomWall wall, int to) {

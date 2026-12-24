@@ -64,7 +64,7 @@ static void spawn_wave(Game *g) {
         ord[i] = i;
         for (int j = i; j > 0 && far[ord[j]] > far[ord[j - 1]]; j--) { int x = ord[j]; ord[j] = ord[j - 1]; ord[j - 1] = x; }
     }
-    static const AiKind k_order[] = { AI_RAZOR, AI_SWARM, AI_DRONE, AI_GUNSLINGER, AI_STREET_PUNK };   /* Razor first: the far point */
+    static const AiKind k_order[] = { AI_ENFORCER, AI_RAZOR, AI_SWARM, AI_DRONE, AI_GUNSLINGER, AI_STREET_PUNK };   /* the guard first: the far point */
     for (unsigned o = 0; o < sizeof(k_order) / sizeof(k_order[0]); o++)
         for (int j = 0, kind = k_order[o]; j < w->n[kind]; j++, k++) {
             float a = (p->y > 0 ? -1.5707963f : 1.5707963f) + 6.2831853f * (float)k / (float)n;

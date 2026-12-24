@@ -112,3 +112,18 @@ const Moveset g_boss_p3 = {   /* phase 3, overdrive: chain of 3 with short recov
 const GunDef g_boss_cannon = { 3,  30, ENEMY_BOSS_GUN_DAMAGE, 6,    0,   5.0f, 320.0f, 3.0f, 99, 60, 600, 180.0f, 0,    3.0f,
                                ENEMY_BOSS_GUN_AIM_FRAMES, ENEMY_BOSS_GUN_BURST, ENEMY_BOSS_GUN_BURST_GAP, 3, 20.0f };
 /*                             aim                        burst                 gap                       pellets spread */
+
+/* B24 miniboss "Enforcer" (COMBAT_SPEC 25, V79): a heavy Chrome Jackals bruiser with a chrome arm.
+ * White 2-hit combo (overhead hammer fist, backhand), red shoulder charge (AF_LUNGE like the boss's,
+ * V70), and from the end of the combo a red ground slam with a shock ring all around. No dash.
+ *                         startup active recovery damage poise hitstop step   range arc  flags                                   cancel knock */
+const Moveset g_enforcer = {
+    .act = {
+        [ACT_LIGHT1]      = { 18, 4,  24, 12, 18, 4, 6,    40, 120, 0,                  0, 6  },
+        [ACT_LIGHT2]      = { 16, 4,  30, 14, 22, 5, 8,    40, 140, 0,                  0, 12 },
+        [ACT_HEAVY]       = { 30, 14, 44, 20, 40, 6, 140,  30, 100, BOSS_RED | AF_LUNGE, 0, 30 },
+        [ACT_HEAVY_COMBO] = { 42, 6,  46, 22, 40, 7, 0,    64, 360, BOSS_RED,           0, 26 },
+        [ACT_FINISHER]    = FINISHER_DEF,
+    },
+    .light_cancel = 6,
+};

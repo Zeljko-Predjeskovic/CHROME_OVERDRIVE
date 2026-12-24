@@ -14,9 +14,9 @@ SCHEMA_PATH = os.path.join(DATA, "enemies.schema.json")
 OUT_C = "src/gen/enemies_gen.c"
 OUT_H = "src/gen/enemies_gen.h"
 
-KINDS = ("punk", "gunslinger", "drone", "razor", "swarm", "boss")       # AiKind order after AI_NONE
+KINDS = ("punk", "gunslinger", "drone", "razor", "swarm", "boss", "enforcer")   # AiKind order after AI_NONE
 C_KIND = {"punk": "AI_STREET_PUNK", "gunslinger": "AI_GUNSLINGER", "drone": "AI_DRONE",
-          "razor": "AI_RAZOR", "swarm": "AI_SWARM", "boss": "AI_BOSS"}
+          "razor": "AI_RAZOR", "swarm": "AI_SWARM", "boss": "AI_BOSS", "enforcer": "AI_ENFORCER"}
 BOSS_PHASES = 3                                                         # AI_BOSS_STAGES, BOSS_PHASES
 CONST_GROUPS = ("body", "gun")                                          # also as #define constants
 C_TYPE = {"integer": "int", "number": "float", "boolean": "int"}
@@ -118,19 +118,28 @@ def _cross(doc, out):
     ph = kinds["boss"]["phases"]
     if len(ph) != BOSS_PHASES:
         out.append(issue("error", f"boss.phases: the boss has {BOSS_PHASES} phases (AI_BOSS_STAGES), got {len(ph)}"))
-    for i in range(1, len(ph)):
-        if ph[i]["hp_pct"] >= ph[i - 1]["hp_pct"]:
-            out.append(issue("error", f"boss.phases[{i}].hp_pct: thresholds must descend "
-                                      f"({ph[i - 1]['hp_pct']} then {ph[i]['hp_pct']})"))
-    if ph and ph[-1]["hp_pct"] != 0:
-        out.append(issue("error", f"boss.phases[{len(ph) - 1}].hp_pct: the last phase runs to death, must be 0"))
-    for i, p in enumerate(ph):
-        w = f"boss.phases[{i}]"
-        _pair(out, w, p, "chain_min", "chain_max")
-        if p["charge_pct"] > 0:
-            _pair(out, w, p, "charge_min", "charge_max")
-        if p["shoot_pct"] > 0:
-            _pair(out, w, p, "shoot_min", "shoot_max")
+    # B24 (V80): the Enforcer has one decision row, and no gun to shoot with
+    if "enforcer" in kinds:
+        eph = kinds["enforcer"]["phases"]
+        if len(eph) != 1:
+            out.append(issue("error", f"enforcer.phases: the Enforcer has one row (V80), got {len(eph)}"))
+        if any(p["shoot_pct"] > 0 or p["adds"] > 0 or p["add_guns"] > 0 or p["gang"] > 0 for p in eph):
+            out.append(issue("error", "enforcer.phases: no gun and no gang (V80): shoot_pct, adds, add_guns, gang must be 0"))
+    for k in ("boss", "enforcer"):
+        ph = kinds.get(k, {}).get("phases", [])
+        for i in range(1, len(ph)):
+            if ph[i]["hp_pct"] >= ph[i - 1]["hp_pct"]:
+                out.append(issue("error", f"{k}.phases[{i}].hp_pct: thresholds must descend "
+                                          f"({ph[i - 1]['hp_pct']} then {ph[i]['hp_pct']})"))
+        if ph and ph[-1]["hp_pct"] != 0:
+            out.append(issue("error", f"{k}.phases[{len(ph) - 1}].hp_pct: the last phase runs to death, must be 0"))
+        for i, p in enumerate(ph):
+            w = f"{k}.phases[{i}]"
+            _pair(out, w, p, "chain_min", "chain_max")
+            if p["charge_pct"] > 0:
+                _pair(out, w, p, "charge_min", "charge_max")
+            if p["shoot_pct"] > 0:
+                _pair(out, w, p, "shoot_min", "shoot_max")
 
 
 def validate(doc):
@@ -215,7 +224,7 @@ def _header(layout, phase, doc):
     L.append("    const char *name;                /* display name */")
     for g, _ in groups:
         L.append(f"    {_struct_name(g)} {g};")
-    L.append(f"    {_struct_name('phase')} phases[ENEMY_BOSS_PHASES];   /* the boss's phases, by HP */")
+    L.append(f"    {_struct_name('phase')} phases[ENEMY_BOSS_PHASES];   /* the boss's phases by HP; the Enforcer's one row */")
     L.append("} EnemyDef;")
     L.append("extern const EnemyDef g_enemy[AI_KIND_COUNT];   /* indexed by AiKind */")
     L.append("")

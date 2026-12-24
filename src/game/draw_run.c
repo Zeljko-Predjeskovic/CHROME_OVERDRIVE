@@ -182,7 +182,8 @@ void draw_run_hud(const Game *g) {
     char s[96];
     snprintf(s, sizeof(s), "ROOM %d/%d  %s  DEPTH %d", rs->room + 1, rs->map.nrooms, runmap_type_name((RoomType)r->type), r->depth);
     gfx_text(SCR_W - 6 - (float)gfx_text_w(s, 1), 8, s, C_PINK, 1);
-    if (rs->phase == RP_FIGHT && r->nwaves > 1 && r->type != ROOM_EXIT) {   /* B21: the exit shows the boss bar */
+    BossHud bh;                                  /* B21: the exit shows the boss bar; B24: so does the Enforcer */
+    if (rs->phase == RP_FIGHT && r->nwaves > 1 && r->type != ROOM_EXIT && !boss_hud(g, &bh)) {
         snprintf(s, sizeof(s), "WAVE %d/%d", rs->wave, r->nwaves);
         gfx_text_c(SCR_W / 2, 8, s, C_WHITE, 1);
     }

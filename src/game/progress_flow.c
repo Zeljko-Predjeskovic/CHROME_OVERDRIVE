@@ -163,7 +163,13 @@ static void on_kill(Game *g, int victim, int finisher) {
     ItemRef none = { ITEM_NONE, 0 };
     if (d.ram) spawn_pickup(g, PK_RAM, d.ram, none, v->x, v->y, n++);
     if (d.hp) spawn_pickup(g, PK_HP, d.hp, none, v->x, v->y, n++);
-    if (d.item.type != ITEM_NONE) spawn_pickup(g, PK_ITEM, 0, d.item, v->x, v->y, n++);
+    if (d.item.type != ITEM_NONE && kind == AI_BOSS) {   /* R104: the run ends with it: the item goes straight in */
+        pf_give_item(g, d.item);
+        pf_apply(g);
+        float_text(g, v->x, v->y - 14, C_WHITE, item_name(d.item));
+    } else if (d.item.type != ITEM_NONE) {
+        spawn_pickup(g, PK_ITEM, 0, d.item, v->x, v->y, n++);
+    }
 }
 
 /* R91: the missing RAM of the hack that failed costs BLOOD_HP_PER_RAM HP each (the player keeps

@@ -44,7 +44,7 @@ typedef struct {
 
 typedef struct { int16_t x, y; } RoomPillar;
 
-/* enemies of one wave, per AiKind (index AI_STREET_PUNK..AI_SWARM) */
+/* enemies of one wave, per AiKind (index AI_STREET_PUNK..AI_ENFORCER; the boss is never in a wave) */
 typedef struct {
     uint8_t n[AI_KIND_COUNT];
     uint8_t dropped;               /* R72: points of drones over the cap that became punks */
@@ -97,6 +97,11 @@ int  runmap_wave_drones(int tier);                          /* R71: drones in on
 #define RUN_SWARM_TIER   3          /* R74: the drone swarm appears from this tier */
 #define RUN_SWARM_PCT    35         /* R74: share of those rooms that hold one swarm */
 int  runmap_room_swarms(const Room *r);                     /* swarms in all its waves (0 or 1) */
+/* R101 (B24): the miniboss "Enforcer" guards the elite room from this tier, in the Razor's place
+ * (the same wave, the same 5 points); below it the Razor stays */
+#define RUN_ENFORCER_TIER 2
+int  runmap_wave_enforcers(RoomType type, int tier, int w, int nwaves);   /* 0 or 1 */
+int  runmap_room_enforcers(const Room *r);                  /* Enforcers in all its waves (0 or 1) */
 int  runmap_kind_cost(AiKind kind);
 int  runmap_wave_cost(const RoomWave *w);
 int  runmap_wave_count(const RoomWave *w);

@@ -194,9 +194,12 @@ TEST(runmap_waves_spend_the_budget_with_kinds_by_depth) {
                 guns += W->n[AI_GUNSLINGER];
                 drones += W->n[AI_DRONE];
             }
-            int want = R->type == ROOM_ELITE ? 1 : R->type == ROOM_EXIT ? 2 : 0;   /* B17, R61/R62 */
+            int enf = runmap_room_enforcers(R);              /* B24, R101: the Enforcer from tier 2 */
+            int want = R->type == ROOM_ELITE ? !enf : R->type == ROOM_EXIT ? 2 : 0;   /* B17, R61/R62 */
+            if (enf != (R->type == ROOM_ELITE && R->tier >= RUN_ENFORCER_TIER)) bad++;
             if (razors != want) bad++;
             if (want && !R->wave[R->nwaves - 1].n[AI_RAZOR]) bad++;   /* the boss stand-in comes last */
+            if (enf && !R->wave[R->nwaves - 1].n[AI_ENFORCER]) bad++;
         }
     }
     EXPECT_EQ(bad, 0);
@@ -381,7 +384,10 @@ TEST(run_spawns_the_kinds_of_the_wave_list) {
         if (s_g.run.room != t) continue;
         const RoomWave *w = &cur()->wave[0];
         for (int k = AI_STREET_PUNK; k <= AI_RAZOR; k++) EXPECT_EQ(count_kind((AiKind)k), w->n[k]);
-        EXPECT_EQ(cur()->wave[cur()->nwaves - 1].n[AI_RAZOR], 1);   /* B17, R61: the Razor comes in the last wave */
+        /* B17, R61: the Razor comes in the last wave; B24, R101: from tier 2 the Enforcer in its place */
+        const RoomWave *last = &cur()->wave[cur()->nwaves - 1];
+        EXPECT_EQ(last->n[AI_RAZOR] + last->n[AI_ENFORCER], 1);
+        EXPECT_EQ(last->n[AI_ENFORCER], cur()->tier >= RUN_ENFORCER_TIER);
         checked++;
     }
     EXPECT_EQ(checked, 5);

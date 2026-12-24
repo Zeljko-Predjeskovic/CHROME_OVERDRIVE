@@ -5,8 +5,9 @@
 
 /* The drop rows are <kind>.drop in data/enemies.json (g_enemy, sized by the kinds): credits min/max,
  * then RAM, HP, weapon, implant in percent. Punk 8-14 15 20 2 1, Gunslinger 10-18 20 15 4 1, drone
- * 12-20 35 5 0 3, Razor 60-90 100 100 25 20, swarm 20-32 50 10 0 5 (B20: a richer drone). A kind
- * without a drop (AI_BOSS, R80) has an all-zero row and drops nothing. */
+ * 12-20 35 5 0 3, Razor 60-90 100 100 25 20, swarm 20-32 50 10 0 5 (B20: a richer drone); B24 (R104):
+ * boss 150-250 100 100 0 100 (a sure implant), Enforcer 100-150 100 100 30 30. A kind without a drop
+ * row has an all-zero row and drops nothing. */
 #define DUP_IMPLANT_CREDITS 50
 #define DUP_WEAPON_CREDITS  25
 

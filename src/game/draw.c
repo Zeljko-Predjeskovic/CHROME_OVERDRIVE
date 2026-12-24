@@ -39,6 +39,7 @@
 #define C_RAZOR     RGBA(70, 70, 100, 255)    /* the elite: black chrome */
 #define C_BOSS      RGBA(40, 36, 44, 255)     /* B21 gang leader: black coat (phase 1) */
 #define C_BOSS_P2   RGBA(170, 175, 195, 255)  /* ... chrome chest (phase 2) */
+#define C_ENFORCER  RGBA(92, 74, 60, 255)     /* B24 Enforcer: a brown leather vest over a heavy body */
 #define DRONE_HIGH  (g_enemy[AI_DRONE].drone.hover_height)   /* hover height out of blade reach, E: 20 (data/enemies.json) */
 #define DRONE_LOWH  5.0f
 #define C_WHITE     RGBA(255, 255, 255, 255)
@@ -148,7 +149,8 @@ static uint32_t body_color(const Game *g, int i) {
     const Actor *a = &g->cb.a[i];
     uint32_t c = a->is_player ? C_PLAYER : g->ai.b[i].kind == AI_GUNSLINGER ? C_GUNSLINGER :
                  a->hover || g->ai.b[i].kind == AI_SWARM ? C_DRONE : g->ai.b[i].kind == AI_RAZOR ? C_RAZOR :
-                 g->ai.b[i].kind == AI_BOSS ? (boss_phase(g) == 0 ? C_BOSS : C_BOSS_P2) : C_PUNK;
+                 g->ai.b[i].kind == AI_BOSS ? (boss_phase(g) == 0 ? C_BOSS : C_BOSS_P2) :
+                 g->ai.b[i].kind == AI_ENFORCER ? C_ENFORCER : C_PUNK;
     if (a->act == ACT_STAGGER) c = col_mix(c, RGBA(120, 120, 130, 255), 0.55f);
     if (g->flash[i] > 0) c = C_WHITE;
     if (a->is_player && g->red_edge > 0 && (g->red_edge / 3) % 2) c = col_mix(c, C_RED, 0.6f);
@@ -201,6 +203,17 @@ static void draw_body(const Game *g, int i) {
             gfx3d_box(bx + sx * (w * 0.6f) + a->face_x * (float)(4 + 5 * k), by + sy * (w * 0.6f) + a->face_y * (float)(4 + 5 * k),
                       tall * 0.5f, 3, 3, 3, RGBA(200, 205, 220, 255));
         gfx3d_box(bx + a->face_x * 7, by + a->face_y * 7, tall + 4, 4, 4, 3, ph == 2 ? C_NEON_PINK : RGBA(255, 40, 40, 255));
+        return;
+    }
+    if (!a->is_player && g->ai.b[i].kind == AI_ENFORCER) {   /* B24 (V83): broad, grey flat-top, chrome right arm */
+        float w = BODY_W * 1.5f, tall = BODY_TALL * 1.4f, sx = -a->face_y, sy = a->face_x;
+        gfx3d_box(bx, by, 0, w, w * 0.8f, tall, c);
+        gfx3d_box(bx, by, tall - 6, w + 2, w * 0.8f + 2, 6, RGBA(40, 38, 44, 255));            /* the vest's shoulders */
+        gfx3d_box(bx, by, tall, HEAD * 1.2f, HEAD * 1.2f, HEAD * 1.1f, col_mix(c, C_WHITE, 0.3f));
+        gfx3d_box(bx, by, tall + HEAD * 1.1f, HEAD * 1.2f, HEAD * 1.2f, 2, RGBA(150, 150, 155, 255));   /* flat-top */
+        gfx3d_box(bx + sx * (w * 0.62f), by + sy * (w * 0.62f), tall * 0.35f, 7, 7, tall * 0.55f,
+                  RGBA(200, 205, 220, 255));                                                  /* the chrome arm */
+        gfx3d_box(bx + a->face_x * 6 + sx * 2, by + a->face_y * 6 + sy * 2, tall + 4, 3, 3, 2.5f, RGBA(255, 40, 40, 255));
         return;
     }
     int gun = !a->is_player && g->ai.b[i].kind == AI_GUNSLINGER;

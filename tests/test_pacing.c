@@ -88,9 +88,12 @@ TEST(pacing_razors_guard_the_elite_and_the_exit) {
                 razors += R->wave[w].n[AI_RAZOR];
                 if (R->wave[w].n[AI_RAZOR] > 1) bad++;          /* one Razor at a time */
             }
-            int want = R->type == ROOM_ELITE ? 1 : R->type == ROOM_EXIT ? 2 : 0;
+            /* R101 (B24): from tier 2 the Enforcer guards the elite room in the Razor's place */
+            int enf = R->type == ROOM_ELITE && R->tier >= RUN_ENFORCER_TIER;
+            int want = R->type == ROOM_ELITE ? !enf : R->type == ROOM_EXIT ? 2 : 0;
             if (razors != want) bad++;
-            if (want && !R->wave[R->nwaves - 1].n[AI_RAZOR]) bad++;   /* the last wave is the hardest */
+            const RoomWave *last = &R->wave[R->nwaves - 1];
+            if ((want || enf) && !last->n[AI_RAZOR] && !last->n[AI_ENFORCER]) bad++;   /* the last wave is the hardest */
         }
     }
     EXPECT_EQ(bad, 0);

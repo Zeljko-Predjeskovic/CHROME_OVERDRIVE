@@ -29,10 +29,12 @@ static void sfx(Game *g, int id) {
     if (g->nsfx < GAME_SFX_MAX) g->sfx[g->nsfx++] = id;
 }
 static void say(Game *g, const char *text) { g->banner = text; g->banner_frames = BOSS_BANNER; }
+static void miniboss_update(Game *g);
 
 void boss_reset(BossState *b) {
     memset(b, 0, sizeof(*b));
     b->actor = -1;
+    b->mini = -1;
     for (int k = 0; k < BOSS_ADDS_MAX; k++) b->adds[k] = -1;
 }
 
@@ -59,7 +61,10 @@ static void enter_phase(Game *g, int i, int k) {
 void boss_setup(Game *g, int i) {
     Actor *a = &g->cb.a[i];
     BossState *b = &g->boss;
+    int mini = b->mini, down = b->mini_down;
     boss_reset(b);
+    b->mini = mini;                   /* B24: an Enforcer beside it stays known (debug spawns) */
+    b->mini_down = down;
     b->actor = i;
     a->elite = 1;                     /* 5.5: a finisher takes 20 %, never kills outright */
     a->stagger_frames = BOSS_STAGGER;
@@ -118,14 +123,14 @@ static void call_adds(Game *g, AiKind kind, int n) {
 void boss_update(Game *g) {
     BossState *b = &g->boss;
     if (b->intro > 0) b->intro--;
+    miniboss_update(g);
     int i = b->actor;
     if (i < 0) return;
     if (i >= g->cb.n || g->ai.b[i].kind != AI_BOSS) { b->actor = -1; return; }
     Actor *a = &g->cb.a[i];
     if (!a->alive) {                  /* V76: the boss falls, its gang flees: the fight is over */
-        /* the XP and loot tables (src/progress) have no AI_BOSS row yet: the dead boss's brain is
-         * cleared before pf_events, so its kill gives no XP and rolls no drop (open point, R80) */
-        g->ai.b[i].kind = AI_NONE;
+        /* R104 (B24, was R80): its brain keeps AI_BOSS, so pf_events pays its XP and its drop
+         * (boss.rewards, boss.drop) once, from the EV_DEATH of this step */
         b->actor = -1;
         b->roar = 0;
         b->defeated = 1;
@@ -183,13 +188,57 @@ int boss_roar_frame(const Game *g) {
 int boss_hud(const Game *g, BossHud *h) {
     memset(h, 0, sizeof(*h));
     int i = boss_active(g);
-    if (i < 0) return 0;
+    if (i < 0) {                      /* B24 (V83): the Enforcer's bar: name and HP, no phases */
+        int m = miniboss_active(g);
+        if (m < 0) return 0;
+        const Actor *e = &g->cb.a[m];
+        h->name = ENFORCER_NAME;
+        h->hp = e->hp_max > 0 ? (float)e->hp / (float)e->hp_max : 0;
+        if (h->hp < 0) h->hp = 0;
+        return 1;
+    }
     const Actor *a = &g->cb.a[i];
     h->name = BOSS_NAME;
+    h->nphases = BOSS_PHASES;
     h->hp = a->hp_max > 0 ? (float)a->hp / (float)a->hp_max : 0;
     if (h->hp < 0) h->hp = 0;
     h->phase = g->boss.phase;
     h->roar = g->boss.roar > 0;
     for (int k = 0; k < BOSS_PHASES - 1; k++) h->tick[h->nticks++] = (float)g_boss_phase[k].hp_pct / 100.0f;
     return 1;
+}
+
+/* ------------------------------------------------------------ B24: the Enforcer (V78-V84) */
+
+void miniboss_setup(Game *g, int i) {
+    Actor *a = &g->cb.a[i];
+    a->elite = 1;                     /* 5.5: a finisher never kills outright */
+    a->stagger_frames = ENFORCER_STAGGER;
+    a->hurt = ENFORCER_HURT;
+    a->hack_resist = ENFORCER_HACK_RESIST;
+    a->finisher_pct = ENFORCER_FINISHER;
+    a->hp_floor = 0;
+    a->od = 0;
+    g->boss.mini = i;
+    g->banner = ENFORCER_NAME;        /* V83: its name, and the boss's roar as its entrance */
+    g->banner_frames = BOSS_INTRO;
+    sfx(g, SFX_BOSS_ROAR);
+}
+
+int miniboss_active(const Game *g) {
+    int i = g->boss.mini;
+    return i >= 0 && i < g->cb.n && g->cb.a[i].alive && g->ai.b[i].kind == AI_ENFORCER ? i : -1;
+}
+
+/* its fall: a banner and the phase sound; the kill pays through pf_events like any (R104) */
+static void miniboss_update(Game *g) {
+    BossState *b = &g->boss;
+    int i = b->mini;
+    if (i < 0) return;
+    if (i >= g->cb.n || g->ai.b[i].kind != AI_ENFORCER) { b->mini = -1; return; }
+    if (g->cb.a[i].alive) return;
+    b->mini = -1;
+    b->mini_down++;
+    sfx(g, SFX_BOSS_PHASE);
+    say(g, "ENFORCER DOWN");
 }

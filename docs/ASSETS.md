@@ -159,6 +159,8 @@ Noch nicht freigegeben, deine Entscheidung:
   Auftritt, Phase 2: Mantel ab, Phase 3: Overdrive zündet, mit Schockring).
 - Frame 1 (bzw. 1 und 2) jedes Angriffs ist das Ausholen (H1). Füße auf Zeile 116, Körper auf
   Spalte 64 in `idle`. Mündungsfeuer und Kugeln kommen aus `fx_*`.
+- Build 24 benutzt den Enforcer im Spiel (COMBAT_SPEC V83): Kombo `attack_a`, Ansturm `attack_b`,
+  Bodenschlag `attack_c`, dazu `idle`, `walk`, `hit`, `stagger`, `death`.
 - Nicht in der Liste und darum nicht gebaut: `boss_*_hit`, `boss_*_stagger`, `boss_death`. Wenn
   die Boss-Spezifikation sie braucht, kommen sie dazu.
 
