@@ -17,6 +17,7 @@
 #include "core/budget.h"
 #include "core/sleep_save.h"
 #include "core/meta_file.h"
+#include "core/save_queue.h"
 #include "combat/combat.h"
 #include "gfx.h"
 #include "input.h"
@@ -63,6 +64,58 @@ static int cb_thread(SceSize args, void *argp) {
     scePowerRegisterCallback(-1, sceKernelCreateCallback("power_cb", power_cb, NULL));
     sceKernelSleepThreadCB();
     return 0;
+}
+
+/* B24: the meta save runs on its own low-priority thread (core/save_queue.h): Build 23 froze for
+ * 8-9 vblanks on every save, and the city saves every 60 s. Without the thread: the old direct save. */
+static SaveQueue g_saveQ;
+static SceUID g_saveSema = -1;
+static int g_saveThread;
+
+static int save_thread(SceSize args, void *argp) {
+    (void)args; (void)argp;
+    for (;;) {
+        sceKernelWaitSema(g_saveSema, 1, 0);
+        if (save_queue_take(&g_saveQ)) save_queue_finish(&g_saveQ, meta_file_save(&g_saveQ.snap));
+    }
+    return 0;
+}
+
+__attribute__((unused)) static void save_thread_start(void) {
+    save_queue_init(&g_saveQ);
+    g_saveSema = sceKernelCreateSema("meta_save", 0, 0, 1, 0);
+    int th = g_saveSema >= 0 ? sceKernelCreateThread("meta_save", save_thread, 0x30, 0x4000, 0, 0) : -1;
+    g_saveThread = th >= 0 && sceKernelStartThread(th, 0, 0) >= 0;
+    LOG_I("meta save thread %s", g_saveThread ? "running" : "missing: saves in the main loop");
+}
+
+static void meta_saved_log(int n, const MetaState *m) {
+    LOG_I("meta saved (%d): %u runs, %u infiltrations, %u kills, %u DATA, %d tiers", n, (unsigned)m->runs,
+          (unsigned)m->infil_runs, (unsigned)m->total_kills, (unsigned)m->data, hub_tiers_owned(m));
+}
+
+/* hands a dirty meta state to the save thread; 1 = taken (or written right here) */
+static int meta_save_offer(const MetaState *m) {
+    if (!g_saveThread) { meta_saved_log(meta_file_save(m), m); return 1; }
+    if (!save_queue_offer(&g_saveQ, m)) return 0;
+    sceKernelSignalSema(g_saveSema, 1);
+    return 1;
+}
+
+static void meta_save_poll(void) {
+    int n;
+    if (save_queue_collect(&g_saveQ, &n)) meta_saved_log(n, &g_saveQ.snap);
+}
+
+/* before sleep and exit: let the save under way finish (and send a last dirty state) */
+__attribute__((unused)) static void meta_save_flush(int *dirty, const MetaState *m, int max_ms) {
+    for (int waited = 0; g_saveThread && waited < max_ms; waited += 5) {
+        meta_save_poll();
+        if (*dirty && meta_save_offer(m)) *dirty = 0;
+        if (!*dirty && save_queue_idle(&g_saveQ)) return;
+        sceKernelDelayThread(5 * 1000);
+    }
+    if (*dirty && !g_saveThread) { meta_save_offer(m); *dirty = 0; }
 }
 
 /* relative paths (log.txt) resolve next to the EBOOT */
@@ -217,11 +270,12 @@ int main(int argc, char **argv) {
         int migrated = 0;
         int from = meta_file_load(&g_game.run.meta, &migrated);
         const MetaState *mt = &g_game.run.meta;
-        LOG_I("meta: %s%s, %u kills, %u runs, %u won, unlocks %x", k_from[from & 3], migrated ? ", version 1 migrated" : "",
+        LOG_I("meta: %s%s, %u kills, %u runs, %u won, unlocks %x", k_from[from & 3], migrated ? ", older version migrated" : "",
               (unsigned)mt->total_kills, (unsigned)mt->runs, (unsigned)mt->wins, (unsigned)mt->unlocks);
         LOG_I("meta: %u DATA (%u earned), %u infiltrations, %d upgrade tiers", (unsigned)mt->data, (unsigned)mt->data_total,
               (unsigned)mt->infil_runs, hub_tiers_owned(mt));
     }
+    save_thread_start();
 #endif
     int ar = audio_start();
     if (ar < 0) LOG_I("audio: start failed %08x, the game runs without sound", (unsigned)ar);
@@ -337,14 +391,16 @@ int main(int argc, char **argv) {
         }
         if (g_game.run.meta_dirty) {      /* B14: a run ended; B21: or an infiltration, or a purchase in the hideout */
 #ifndef AUTOTEST                          /* the picture test never touches the player's save */
-            int n = meta_file_save(&g_game.run.meta);
-            LOG_I("meta saved (%d): %u runs, %u infiltrations, %u kills, %u DATA, %d tiers", n, (unsigned)g_game.run.meta.runs,
-                  (unsigned)g_game.run.meta.infil_runs, (unsigned)g_game.run.meta.total_kills, (unsigned)g_game.run.meta.data,
-                  hub_tiers_owned(&g_game.run.meta));
-#endif
+            if (meta_save_offer(&g_game.run.meta)) g_game.run.meta_dirty = 0;   /* B24: busy = next frame */
+#else
             g_game.run.meta_dirty = 0;
+#endif
         }
+        meta_save_poll();
         if (save_request_pending(&g_sleepSave)) {
+#ifndef AUTOTEST
+            meta_save_flush(&g_game.run.meta_dirty, &g_game.run.meta, 200);   /* B24: no write across sleep */
+#endif
             LOG_I("going to sleep: log saved");
             log_save_file();
             save_request_ack(&g_sleepSave);
@@ -356,6 +412,9 @@ int main(int argc, char **argv) {
 #endif
     }
     log_stats_end(&g_game.stats);
+#ifndef AUTOTEST
+    meta_save_flush(&g_game.run.meta_dirty, &g_game.run.meta, 2000);   /* B24: the last save is out */
+#endif
     audio_stop();
     LOG_I("exit");
     log_save_file();
