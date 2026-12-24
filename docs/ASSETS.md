@@ -482,9 +482,9 @@ Erzeugt mit `python3 -m tools.art.city_world`, `city_prop`, `city_people` (inkl.
 | `prop_shard` 16×32 | | 4 | schwebender Datensplitter, Drehung |
 | `npc_rook`, `_glitch`, `_unit7`, `_han`, `_moth` | 64 × 64 T4 | `_s`: 4 | Idle, Füße Zeile 58, Mitte Spalte 32 (Rig von Gegnern/Spieler) |
 | `civ_a..f` | 64 × 64 T4 | `walk_<s,se,e,ne,n>` 6, `idle_s` 4 | a Büro, b Punk, c Lieferfahrerin, d Rentner mit Stock, e Jogger, f Arbeiter mit Helm; Füße Zeile 58 |
-| `car_a..c_<s,se,e,ne,n>` | 96 × 64 T4 | 1 | a Taxi, b Lieferwagen, c Limousine; Räder auf Zeile 58, Anker (48, 58); Scheinwerfer vorn, Rücklichter hinten, Seitenmarker |
-| `portrait_vex`, `_rook`, `_glitch`, `_unit7`, `_han`, `_mara`, `_brick`, `_moth` | 64 × 64 T4 | 1 | Büste, rechter Neon-Randschein; Vex/Mara/Brick passen zu `npc_fixer`/`npc_cyberdoc`/`npc_merchant` |
-| `ui_dialogue_frame` | 32 × 32 T4 | 1 | 9-Slice-Quelle, Ecken **10 px** (`spec.CITY_UI_SLICE`), Kanten wiederholbar, Mitte flach; Ziel 440 × 80 (Referenz `city_ui.nine_slice`) |
+| `car_a..c_<s,se,e,ne,n>` | 96 × 64 T4 | 1 | a Taxi (Dachschild mit Schrift), b Lieferwagen (Seitenlogo, Dachreling), c Limousine (Heckflügel); Scheiben mit Spiegelstreifen, Türfugen, Radkästen und Felgen; s/n-Ansicht breiter (≥ 36 px); Räder auf Zeile 58, Anker (48, 58); Scheinwerfer vorn, Rücklichter hinten, Seitenmarker |
+| `portrait_vex`, `_rook`, `_glitch`, `_unit7`, `_han`, `_mara`, `_brick`, `_moth` | 64 × 64 T4 | 1 | Büste, rechter Neon-Randschein (rechte Kante und oben rechts); Gesicht als Pixel-Stempel über dem 3D-Kopf (Lid, Iris mit Glanzpunkt, Brauen, Nasenschatten, Mund), Gesichtsfeld mindestens 10 Farben; Rook mit Chrom-Kiefer (grau mit Glanzlinie), Moth mit Gesicht im Kapuzenschatten (leuchtende Augen, Halbmaske), Brick mit Mütze, oranger Umschlag und „B“-Abzeichen; Vex/Mara/Brick passen zu `npc_fixer`/`npc_cyberdoc`/`npc_merchant` |
+| `ui_dialogue_frame` | 32 × 32 T4 | 1 | 9-Slice-Quelle, Ecken **10 px** (`spec.CITY_UI_SLICE`) mit Platinen-Leiterbahnen, Kanten entlang ihrer Länge gleich (dehnbar), Mitte mit dezenter Textur, kachelbar (Periode `city_ui.PERIOD` = 4 teilt die 12-px-Mitte: Mitte kacheln, nicht dehnen); Ziel 440 × 80 (Referenz `city_ui.nine_slice`) |
 | `ui_job_card` | 192 × 96 T4 | 1 | Felder in `city_ui.JOB_CARD_LAYOUT` (Titel, Art-Icon, Gefahr, Text, Belohnung, Knopf) |
 | `hud_clock_sun`, `hud_clock_moon` | 16 × 16 T8 | 1 | Tag / Nacht neben der Uhr |
 | `hud_job_arrow` | 16 × 16 T8 | 8 | Bild k zeigt k × 45° im Uhrzeigersinn ab Bildschirm-Ost: 0 O, 1 SO, 2 S, 3 SW, 4 W, 5 NW, 6 N, 7 NO |
