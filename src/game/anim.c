@@ -2,6 +2,8 @@
 #include <string.h>
 #include "core/pak.h"
 #include "game/anim.h"
+#include "game/game.h"
+#include "combat/ai.h"
 
 #define PARRY_ANIM 15       /* frames of the parry animation (Game.parry_t starts here) */
 #define SHOOT_ACTIVE 2      /* frames the shoot animation's strike frame shows */
@@ -255,3 +257,18 @@ int anim_pick(const Actor *a, const AnimCtx *c, float sx, float sy, AnimFrames f
     if (t.key != AK_IDLE && try_sets(a, c, &t, AK_IDLE, dir, mirror, frames, ctx, out)) return 1;
     return 0;
 }
+
+AnimSet anim_set_of(const struct Game *g, int i) {
+    const Actor *a = &g->cb.a[i];
+    if (a->is_player) return ANIM_SET_PLAYER;
+    switch (g->ai.b[i].kind) {
+    case AI_GUNSLINGER: return ANIM_SET_GUNSLINGER;
+    case AI_DRONE: return ANIM_SET_DRONE;
+    case AI_RAZOR: return ANIM_SET_RAZOR;
+    case AI_SWARM: return ANIM_SET_DRONE;   /* B20: the drone's animation, drawn small (draw_swarm) */
+    case AI_BOSS: return ANIM_SET_BOSS;     /* B21: boss_p1/p2/p3 by phase (anim.c) */
+    case AI_ENFORCER: return ANIM_SET_MINIBOSS;   /* B24 (V83): miniboss_*, 128 x 128 cells like the boss */
+    default: return a->hover ? ANIM_SET_DRONE : ANIM_SET_PUNK;
+    }
+}
+

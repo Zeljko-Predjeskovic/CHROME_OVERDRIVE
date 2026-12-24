@@ -10,7 +10,7 @@ static const struct { const char *name; size_t off; } k_fields[] = {
     F(cam_x), F(cam_y), F(shake_frames), F(shake_px), F(flash), F(parry_t), F(red_edge), F(banner),
     F(banner_frames), F(trail), F(dbg), F(sfx), F(nsfx), F(sfx_pitch), F(music), F(last_act),
     F(stats), F(stats_prev), F(tester_done), F(mode), F(run), F(pf), F(sf), F(boss), F(to_title),
-    F(hub), F(city),
+    F(hub), F(city), F(tr),
 };
 #undef F
 

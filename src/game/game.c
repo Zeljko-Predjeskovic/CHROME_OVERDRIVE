@@ -3,6 +3,7 @@
 #include <string.h>
 #include "audio/synth.h"
 #include "game/game.h"
+#include "time/room.h"
 #include "combat/weapons.h"
 
 #define PLAYER_HP      100
@@ -284,6 +285,7 @@ static Item item(Game *g, int i) {
     case DBG_STATUS:        return (Item){ "STATUS ON LOCK (X)", &g->dbg.status, 0, ST_COUNT - 2, 1 };
     case DBG_MODE:          return (Item){ "MODE", &g->mode, GAME_MODE_WAVES, GAME_MODE_RUN, 1 };
     case DBG_RULES:         return (Item){ "UPGRADE RULES", &g->dbg.rules, 0, 7, 1 };
+    case DBG_TIMEROOM:      return (Item){ "TIME ROOM (X)", &g->tr.phase, g->tr.phase, g->tr.phase, 1 };
     case DBG_TIMETEST:      return (Item){ "TIME SELFTEST (X)", &g->dbg.timetest, g->dbg.timetest, g->dbg.timetest, 1 };
     default:                return (Item){ "RESET VALUES (X)", 0, 0, 0, 0 };
     }
@@ -302,6 +304,7 @@ void game_menu_line(int i, const Game *g, char *out, int n) {
     else if (i == DBG_STATUS) snprintf(v, sizeof(v), "%s", g_status[*it.v + 1].name);
     else if (i == DBG_MODE) snprintf(v, sizeof(v), "%s", *it.v == GAME_MODE_RUN ? "RUN" : "WAVES");
     else if (i == DBG_RULES) snprintf(v, sizeof(v), "%s", k_dbg_rules_name[*it.v]);
+    else if (i == DBG_TIMEROOM) snprintf(v, sizeof(v), "%s", *it.v == TR_REC ? "REC" : *it.v == TR_INV ? "INV" : *it.v == TR_DONE ? "DONE" : "-");
     else if (i == DBG_TIMETEST) snprintf(v, sizeof(v), "%s", *it.v == DBG_TT_ASKED ? "RUNNING" : *it.v == DBG_TT_OK ? "OK" : *it.v == DBG_TT_FAIL ? "FAIL" : "-");
     else snprintf(v, sizeof(v), "%d", *it.v);
     snprintf(out, (size_t)n, "%-18s %s", it.name, v);
@@ -334,6 +337,10 @@ static void menu(Game *g, unsigned pressed) {
     if (g->mode != mode) {   /* B14: MODE starts a fresh run or fresh waves */
         if (g->mode == GAME_MODE_RUN) run_start(g, run_next_seed(g->run.seed ^ g->frame));
         else game_new_run(g);
+    }
+    if (d->sel == DBG_TIMEROOM && (pressed & PAD_CROSS)) {   /* Z2: after MODE, which would start a fresh fight */
+        troom_start(g);
+        d->open = 0;
     }
 }
 
@@ -430,6 +437,7 @@ static void advance(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
 
     if (g->mode == GAME_MODE_RUN) { run_update(g, pressed); return; }   /* B14: rooms instead of waves */
     if (stealth) { sf_update(g, pressed); return; }                     /* B20: floors, report */
+    if (g->tr.phase != TR_OFF && troom_step(g)) return;                 /* Z2: the time room */
     switch (g->state) {
     case GS_FIGHT:
         if (!p->alive) { g->state = GS_DEAD; g->timer = RESTART_FRAMES; }

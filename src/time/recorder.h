@@ -30,7 +30,7 @@ typedef struct {
     uint8_t hack;                 /* HackId */
     uint8_t flags;                /* TF_* */
     uint8_t parry_t;              /* Game.parry_t of the figure */
-    uint8_t pad;
+    uint8_t set;                  /* AnimSet (Z2: filled by the caller, anim_set_of) */
 } TimeFrame;
 
 typedef struct {
@@ -48,7 +48,7 @@ typedef struct {
 /* the frame of an actor (moving: walking this frame; parry_t: Game.parry_t of it) */
 void time_frame_of(const Actor *a, int moving, int parry_t, TimeFrame *out);
 /* an Actor and the AnimCtx fields it needs, rebuilt from a frame for drawing a recorded figure */
-void time_actor_of(const TimeFrame *f, Actor *a, AnimCtx *c);   /* c: all zero but moving, parry_t, dead_t; set c->set yourself */
+void time_actor_of(const TimeFrame *f, Actor *a, AnimCtx *c);   /* c: all zero but set, moving, parry_t, dead_t */
 
 void time_rec_init(TimeRec *r, uint8_t *buf, uint32_t cap, uint32_t *key, int key_cap);
 /* 1 = stored, 0 = full (nothing changed) */

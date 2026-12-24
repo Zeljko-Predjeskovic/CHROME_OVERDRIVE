@@ -181,19 +181,7 @@ static int queue_pick(const AnimPick *p, float x, float y, float h, uint32_t c, 
     return s && queue_anchored(s, p->frame, p->mirror, x, y, h, c, mode, 1);
 }
 
-static AnimSet set_of(const Game *g, int i) {
-    const Actor *a = &g->cb.a[i];
-    if (a->is_player) return ANIM_SET_PLAYER;
-    switch (g->ai.b[i].kind) {
-    case AI_GUNSLINGER: return ANIM_SET_GUNSLINGER;
-    case AI_DRONE: return ANIM_SET_DRONE;
-    case AI_RAZOR: return ANIM_SET_RAZOR;
-    case AI_SWARM: return ANIM_SET_DRONE;   /* B20: the drone's animation, drawn small (draw_swarm) */
-    case AI_BOSS: return ANIM_SET_BOSS;     /* B21: boss_p1/p2/p3 by phase (anim.c) */
-    case AI_ENFORCER: return ANIM_SET_MINIBOSS;   /* B24 (V83): miniboss_*, 128 x 128 cells like the boss */
-    default: return a->hover ? ANIM_SET_DRONE : ANIM_SET_PUNK;
-    }
-}
+static AnimSet set_of(const Game *g, int i) { return anim_set_of(g, i); }
 
 static void screen_facing(const Actor *a, float *sx, float *sy) {
     float x0, y0, x1, y1;
@@ -290,6 +278,18 @@ int draw_sprites_ghosts(const Game *g, int i) {
         if (t->age <= 0 || t->age > 12) continue;
         queue_pick(&s_pick[i], t->x, t->y, 0, RGBA(40, 230, 255, 110 - t->age * 8), GFX_SPR_BLEND);
     }
+    return 1;
+}
+
+int draw_sprites_figure(const Actor *a, const AnimCtx *c, uint32_t tint, uint32_t glow, int flash) {
+    if (!s_ok) return 0;
+    float sx, sy;
+    screen_facing(a, &sx, &sy);
+    AnimPick p;
+    if (!anim_pick(a, c, sx, sy, frames_in_pak, 0, &p)) return 0;
+    if (!queue_pick(&p, a->x, a->y, 0, tint, GFX_SPR_OPAQUE)) return 0;
+    if (glow >> 24) queue_pick(&p, a->x, a->y, 0, glow, GFX_SPR_FLASH);
+    if (flash > 0) queue_pick(&p, a->x, a->y, 0, C_WHITE, GFX_SPR_FLASH);
     return 1;
 }
 

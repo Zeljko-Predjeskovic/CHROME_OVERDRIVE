@@ -57,4 +57,7 @@ int  anim_dir_fallback(int dir, int k);
 /* the whole choice; 1 = found (out filled), 0 = nothing in the pak: draw the graybox */
 int  anim_pick(const Actor *a, const AnimCtx *c, float sx, float sy, AnimFrames frames, void *ctx, AnimPick *out);
 const char *anim_set_prefix(AnimSet s);
+struct Game;
+/* the art set of actor i (was draw_sprites.c set_of; Z2 records it with the figure) */
+AnimSet anim_set_of(const struct Game *g, int i);
 #endif

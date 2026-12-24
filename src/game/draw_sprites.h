@@ -3,12 +3,16 @@
 #ifndef GAME_DRAW_SPRITES_H
 #define GAME_DRAW_SPRITES_H
 #include "game/game.h"
+#include "game/anim.h"
 #include "core/pak.h"
 
 void draw_sprites_init(void);                    /* after gfx_init: load the pak, pages, floor */
 int  draw_sprites_floor(void);                   /* textured floor; 1 = drawn (skip the graybox floor) */
 int  draw_sprites_actor(const Game *g, int i);   /* queue actor i; 1 = drawn as a sprite */
 int  draw_sprites_ghosts(const Game *g, int i);  /* Overdrive afterimages; 1 = handled */
+/* Z2: a recorded figure (time/room.h troom_ghost): tinted, a `glow` coloured silhouette over it
+ * (alpha 0 = none), flash > 0 adds the white hit flash */
+int  draw_sprites_figure(const Actor *a, const AnimCtx *c, uint32_t tint, uint32_t glow, int flash);
 /* B19: queue a room prop (PAK_DIR_NONE) or an NPC (npc_<..>, direction s, idle loop); 1 = queued */
 int  draw_sprites_prop(const char *name, int npc, int anim, float x, float y, float h, uint32_t tick);
 void draw_sprites_flush(const Game *g);

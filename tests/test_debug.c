@@ -138,3 +138,20 @@ TEST(time_selftest_item_asks_for_the_test) {
     EXPECT(strstr(line, "FAIL") != 0);
     EXPECT(g_tune.walk_x10 == 18);                    /* X here is not RESET VALUES */
 }
+
+/* Z2: X on TIME ROOM starts the time room: an arena fight that records, menu closed */
+TEST(time_room_item_starts_the_room) {
+    fresh();
+    s_g.mode = GAME_MODE_RUN;
+    tap(PAD_SELECT);
+    while (s_g.dbg.sel != DBG_TIMEROOM) tap(PAD_DOWN);
+    char line[48];
+    game_menu_line(DBG_TIMEROOM, &s_g, line, sizeof(line));
+    EXPECT(strstr(line, "TIME ROOM") != 0);
+    tap(PAD_CROSS);
+    EXPECT_EQ(s_g.tr.phase, TR_REC);
+    EXPECT_EQ(s_g.mode, GAME_MODE_WAVES);
+    EXPECT(!s_g.dbg.open);
+    pad(0); pad(0);
+    EXPECT_EQ(s_g.tr.t, 3);                           /* it records from the first step: the release of X and two more */
+}

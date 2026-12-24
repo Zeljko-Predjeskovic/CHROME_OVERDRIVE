@@ -53,6 +53,7 @@ void time_actor_of(const TimeFrame *f, Actor *a, AnimCtx *c) {
     a->low_left = (f->flags & TF_FLIES_HIGH) ? 0 : 1;   /* combat_flies_high() gives the recorded answer */
     a->od_active = (f->flags & TF_OD) != 0;
     a->lock = a->aim_target = a->hack_target = a->finisher_target = -1;
+    c->set = (AnimSet)f->set;
     c->moving = (f->flags & TF_MOVING) != 0;
     c->parry_t = f->parry_t;
     c->dead_t = a->alive ? -1 : 0;
@@ -99,8 +100,8 @@ static int encode(const TimeFrame *f, const TimeFrame *last, const TimeFrame *pr
     if (f->act != p.act || f->len != p.len) { h |= G_ACT; out[n++] = f->act; n += put_var(out + n, f->len); }
     if (f->frame != p.frame) { h |= G_FRAME; n += put_var(out + n, (int16_t)(f->frame - p.frame)); }
     if (f->hp != p.hp) { h |= G_HP; n += put_var(out + n, (int16_t)(f->hp - p.hp)); }
-    if (f->melee != p.melee || f->gun != p.gun || f->hack != p.hack) {
-        h |= G_GEAR; out[n++] = f->melee; out[n++] = f->gun; out[n++] = f->hack;
+    if (f->melee != p.melee || f->gun != p.gun || f->hack != p.hack || f->set != p.set) {
+        h |= G_GEAR; out[n++] = f->melee; out[n++] = f->gun; out[n++] = f->hack; out[n++] = f->set;
     }
     if (f->flags != p.flags || f->parry_t != p.parry_t) { h |= G_LOOK; out[n++] = f->flags; out[n++] = f->parry_t; }
     out[0] = h;
@@ -115,7 +116,7 @@ static const uint8_t *decode(const uint8_t *s, const TimeFrame *last, const Time
     if (h & G_ACT) { f->act = *s++; f->len = (uint16_t)get_var(&s); }
     if (h & G_FRAME) f->frame = (uint16_t)(f->frame + get_var(&s));
     if (h & G_HP) f->hp = (uint16_t)(f->hp + get_var(&s));
-    if (h & G_GEAR) { f->melee = s[0]; f->gun = s[1]; f->hack = s[2]; s += 3; }
+    if (h & G_GEAR) { f->melee = s[0]; f->gun = s[1]; f->hack = s[2]; f->set = s[3]; s += 4; }
     if (h & G_LOOK) { f->flags = s[0]; f->parry_t = s[1]; s += 2; }
     return s;
 }

@@ -14,6 +14,7 @@
 #include "game/hub.h"
 #include "game/boss.h"
 #include "game/city_flow.h"
+#include "time/room_state.h"
 
 #define ARENA_HALF      230.0f     /* fighting area: -230..230 E on both axes */
 #define WAVE_FIRST      3          /* punks in wave 1, one more each wave, at most WAVE_MAX */
@@ -35,7 +36,7 @@ typedef struct { float x, y; int age; } Ghost;
 /* debug tools (ROADMAP 1a): Select opens the menu and freezes the fight; D-pad picks and changes
  * values, R steps one frame, X on RESET restores the spec values */
 enum { DBG_HITBOXES, DBG_INFO, DBG_SPEED, DBG_PERFECT_PARRY, DBG_PARRY, DBG_DASH_FROM, DBG_DASH_TO,
-       DBG_PERFECT_DODGE, DBG_HITSTOP, DBG_WALK, DBG_OD_DRAIN, DBG_REACT, DBG_TOKENS, DBG_SPAWN, DBG_MELEE2, DBG_GUN, DBG_STATUS, DBG_MODE, DBG_RULES, DBG_TIMETEST, DBG_RESET, DBG_COUNT };
+       DBG_PERFECT_DODGE, DBG_HITSTOP, DBG_WALK, DBG_OD_DRAIN, DBG_REACT, DBG_TOKENS, DBG_SPAWN, DBG_MELEE2, DBG_GUN, DBG_STATUS, DBG_MODE, DBG_RULES, DBG_TIMEROOM, DBG_TIMETEST, DBG_RESET, DBG_COUNT };
 enum { DBG_TT_NONE, DBG_TT_ASKED, DBG_TT_OK, DBG_TT_FAIL };
 typedef struct {
     int open, sel;
@@ -89,6 +90,7 @@ typedef struct Game {
     int to_title;                      /* set when the game wants the title screen; main.c clears it */
     HubState hub;                      /* B21: the hideout (hub.h); kept across runs */
     CityState city;                    /* B23: the open city (city_flow.h) */
+    TimeRoom tr;                       /* Z2: the time room (time/room.h), TR_OFF = none */
 } Game;
 
 void game_init(Game *g);

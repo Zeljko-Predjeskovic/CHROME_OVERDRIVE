@@ -1,6 +1,6 @@
 # CHROME//OVERDRIVE – Zeit-Spezifikation „Inversion“
 
-**Version 0.3** · 2026-12-24 · Status: **Entwurf**, Z0 und Z1 gebaut. Das Grundmodell (T7–T11, T13, T14) hat der Nutzer
+**Version 0.4** · 2026-12-24 · Status: **Entwurf**, Z0–Z2 gebaut. Das Grundmodell (T7–T11, T13, T14) hat der Nutzer
 am 2026-12-24 im Gespräch festgelegt. Alle anderen Punkte sind Vorschläge und warten auf Freigabe.
 
 Diese Spezifikation beschreibt die Zeitumkehr als Kernmechanik für das ganze Spiel, auf lange Sicht.
@@ -15,6 +15,7 @@ CHROME//OVERDRIVE (Neon Row, Machine Division, HALCYON, Chrome Jackals).
 | 0.1 | 2026-12-24 | Erste Fassung: Grundmodell vom Nutzer (T7–T11, T13, T14), technischer Plan, Vorschläge T1–T6, T12, T15–T35 |
 | 0.2 | 2026-12-24 | Z0 gebaut (Auftrag Nutzer „Z0 starten“): Determinismus-Gate T28, Abschnitt 4.2 ergänzt |
 | 0.3 | 2026-12-24 | Z1 gebaut (Auftrag Nutzer „Z1 starten“): Rekorder, PSP-Selbsttest T36; Vorschläge T37–T39 |
+| 0.4 | 2026-12-24 | Z2 gebaut (Auftrag Nutzer „Z2 starten“): Zeitraum, Abschnitt 6.1; Vorschläge T40–T42 |
 
 ## 1. Das Grundmodell (vom Nutzer festgelegt)
 
@@ -213,6 +214,36 @@ CHROME//OVERDRIVE (Neon Row, Machine Division, HALCYON, Chrome Jackals).
 - **T6 Aufbau über die Spieldauer:** erst kurzes Zurückspulen am Overdrive, dann invertierte Gegner,
   dann invertierte Abschnitte, am Ende die volle Zangen-Mission. Die Inversion trägt das ganze Spiel.
 - **T12 Die Stadt:** Neon Row kann in einem späten Kapitel invertiert laufen (Uhr, Passanten, Autos).
+
+### 6.1 Stand Z2: der Zeitraum (Build 26)
+
+- **Einstieg:** Debug-Menü „TIME ROOM (X)“ (nicht im Release). Ein Arena-Kampf (Wellen) wird
+  **20 Sekunden** aufgezeichnet (`REC` rot oben in der Mitte). Dann dreht sich die Uhr (`INVERTED`,
+  Ton fällt): Der Spieler spielt live weiter, invertiert, an der Stelle, an der er steht (Umkehrpunkt).
+  Der ganze aufgezeichnete Kampf läuft 20 Sekunden rückwärts um ihn herum (`INV` cyan, Uhr zählt
+  herunter). Bei 0 ist die Schleife geschlossen (`LOOP CLOSED`), danach ein normaler Kampf. Stirbt der
+  Spieler beim Aufnehmen, endet der Raum mit `LAYER LOST`.
+- **Was aufgezeichnet wird:** alle 16 Kampf-Plätze (Figur, Zeichensatz, Animation), alle Kampf-Ereignisse
+  und alle Kugeln, zusammen etwa 30–60 KB für 20 Sekunden. Jede Figur hat ihre eigene Aufzeichnung und
+  damit ihren eigenen Lese-Cache: **T38 ist damit erledigt.**
+- **T15 umgesetzt:** Aufgezeichnete Figuren sind kalt getönt mit cyanfarbener Silhouette, das frühere
+  Ich am hellsten; das Bild bekommt einen kalten Schleier mit Linien, die nach oben laufen.
+  Tote Gegner liegen rückwärts erst als Leiche da und stehen dann auf.
+- **T16 umgesetzt:** Die Kugeln der Aufzeichnung fliegen aus der Wunde zurück in die Waffe. Ein Treffer
+  blitzt **vor** dem Schlag auf, genau im Frame, in dem er vorwärts passierte (mit Trefferton).
+- **T17 teilweise:** Die Angriffs-Animationen laufen rückwärts, also kommt das Ende zuerst. Die farbigen
+  Signal-Ringe (weiß/rot) werden für aufgezeichnete Gegner noch nicht gezeichnet.
+- **Gate:** `tests/test_time_room.c`. Das frühere Ich steht in allen 1200 Frames dort, wo der Spieler
+  beim Aufnehmen stand (±¼ E). Jede HP-Änderung jeder Figur ist ein aufgezeichneter Treffer im selben
+  Frame (auch Block-Schaden durch die Deckung), und rückwärts blitzt die Figur genau dort. Kugeln
+  stimmen in Zahl und Ort. Der Raum ist deterministisch.
+- **Noch nicht drin:** Die invertierte Live-Ebene wird noch nicht selbst aufgezeichnet (Z3), und die
+  beiden Richtungen können einander nicht treffen oder berühren (T18, Z4).
+- **T40 (Vorschlag):** Länge des Abschnitts im Zeitraum wählbar (10 / 20 / 40 s) im Debug-Menü.
+- **T41 (Vorschlag):** Ein kurzer „Rückspul“-Übergang (0,5 s), in dem die Welt sichtbar schnell
+  zurückläuft, bevor die Inversion beginnt; heute schaltet sie hart um.
+- **T42 (Vorschlag):** Gegner-Signale rückwärts (Rest von T17): die Ringe aus `draw_action` auch für
+  aufgezeichnete Gegner, in umgekehrter Reihenfolge.
 
 ## 7. Offene Fragen
 

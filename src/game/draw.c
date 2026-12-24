@@ -17,6 +17,7 @@
 #include "game/draw_rules.h"
 #include "game/draw_stealth.h"
 #include "game/draw_city.h"
+#include "time/room.h"
 
 #define ZOOM       1.45f
 #define PITCH_DEG  30.0f
@@ -355,15 +356,15 @@ static void draw_info(const Game *g) {
 }
 
 static void draw_menu(const Game *g) {
-    const float x = SCR_W - 186, y = 4, w = 182, h = 24 + DBG_COUNT * 11;   /* Z1: 22 lines fit 272 px */
+    const float x = SCR_W - 186, y = 4, w = 182, h = 24 + DBG_COUNT * 10;   /* Z2: 23 lines fit 272 px */
     char s[48];
     gfx_rect(x, y, w, h, RGBA(6, 8, 20, 220));
     gfx_frame(x, y, w, h, 1, C_NEON_PINK);
     gfx_text(x + 6, y + 5, "DEBUG", C_NEON_PINK, 1);
     gfx_text(x + 44, y + 5, "SELECT CLOSE  R STEP", RGBA(150, 150, 180, 255), 1);
     for (int i = 0; i < DBG_COUNT; i++) {
-        float ly = y + 19 + (float)i * 11;
-        if (i == g->dbg.sel) gfx_rect(x + 2, ly - 2, w - 4, 11, RGBA(255, 60, 200, 70));
+        float ly = y + 19 + (float)i * 10;
+        if (i == g->dbg.sel) gfx_rect(x + 2, ly - 2, w - 4, 10, RGBA(255, 60, 200, 70));
         game_menu_line(i, g, s, sizeof(s));
         gfx_text(x + 6, ly, s, i == g->dbg.sel ? C_WHITE : RGBA(190, 190, 210, 255), 1);
     }
@@ -440,6 +441,36 @@ static void draw_world_hud(const Game *g) {
         gfx_line(sx + r, sy - r, sx + r - 6, sy - r, 2, c); gfx_line(sx + r, sy - r, sx + r, sy - r + 6, 2, c);
         gfx_line(sx - r, sy + r, sx - r + 6, sy + r, 2, c); gfx_line(sx - r, sy + r, sx - r, sy + r - 6, 2, c);
         gfx_line(sx + r, sy + r, sx + r - 6, sy + r, 2, c); gfx_line(sx + r, sy + r, sx + r, sy + r - 6, 2, c);
+    }
+}
+
+/* Z2 (T15): the recorded fight while the clock runs back - cold cyan figures, the old self brightest */
+static void draw_time_figures(const Game *g) {
+    if (g->tr.phase != TR_INV) return;
+    for (int s = 0; s < CB_MAX_ACTORS; s++) {
+        Actor a;
+        AnimCtx c;
+        int fl;
+        if (!troom_ghost(g, s, &a, &c, &fl)) continue;
+        int self = c.set == ANIM_SET_PLAYER;   /* the old self is the brightest */
+        uint32_t tint = self ? RGBA(90, 225, 255, 255) : RGBA(140, 200, 235, 255);
+        uint32_t glow = self ? RGBA(60, 220, 255, 150) : RGBA(60, 200, 255, 80);
+        if (a.alive) draw_shadow(&a);
+        if (!draw_sprites_figure(&a, &c, tint, glow, fl)) {   /* no pak: a cyan marker */
+            gfx3d_line(a.x - 6, a.y, a.x + 6, a.y, 1, 2.0f, col_a(C_NEON_CYAN, 200));
+            gfx3d_line(a.x, a.y - 6, a.x, a.y + 6, 1, 2.0f, col_a(C_NEON_CYAN, 200));
+        }
+    }
+}
+
+/* T16: recorded bullets, flying from the wound back into the gun */
+static void draw_time_bullets_2d(const Game *g) {
+    float xy[2 * CB_MAX_PROJ];
+    int n = troom_bullets(g, xy, CB_MAX_PROJ);
+    for (int k = 0; k < n; k++) {
+        float sx, sy;
+        gfx_project(xy[2 * k], xy[2 * k + 1], 14, &sx, &sy);
+        gfx_glow(sx, sy, 7, col_a(C_NEON_CYAN, 220));
     }
 }
 
@@ -606,6 +637,13 @@ hud_right:
     }
     snprintf(s, sizeof(s), "KILLS %d", g->kills);
     gfx_text(SCR_W - 6 - (float)gfx_text_w(s, 1), 20, s, C_WHITE, 1);
+    if (g->tr.phase != TR_OFF) {   /* Z2: the time room's clock, top centre */
+        troom_hud(g, s, sizeof(s));
+        uint32_t c = g->tr.phase == TR_REC ? C_RED : C_NEON_CYAN;
+        if (g->tr.phase == TR_REC && (g->frame / 20) % 2) gfx_glow(SCR_W / 2 - (float)gfx_text_w(s, 2) / 2 - 10, 16, 4, C_RED);
+        gfx_text_c(SCR_W / 2 + 1, 11, s, RGBA(0, 0, 0, 255), 2);
+        gfx_text_c(SCR_W / 2, 10, s, c, 2);
+    }
 
     if (g->banner_frames > 0 && g->banner) {
         int a = g->banner_frames > 10 ? 255 : g->banner_frames * 25;
@@ -772,6 +810,7 @@ void draw_frame(const Game *g, const DrawStats *st) {
     for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive && !(spr[i] && g->cb.a[i].hover) && !g->cb.a[i].camera) draw_shadow(&g->cb.a[i]);
     for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive && !spr[i]) draw_body(g, i);
     for (int i = 0; i < g->cb.n; i++) if (!draw_sprites_ghosts(g, i)) draw_ghosts(g, i);
+    draw_time_figures(g);   /* Z2 */
     draw_sprites_flush(g);
     draw_rules_world(g);   /* B16: trail, wave, arm blade, weak spots */
     for (int i = 0; i < g->cb.n; i++) if (g->cb.a[i].alive && g->cb.a[i].is_player) draw_action(g, i);
@@ -780,6 +819,15 @@ void draw_frame(const Game *g, const DrawStats *st) {
     if (g->dbg.hitboxes) draw_hitboxes(g);
     gfx_end3d();
 
+    if (g->tr.phase == TR_INV) {   /* Z2 (T15): the inverted world - cold, with lines running upwards */
+        gfx_additive(1);
+        gfx_rect(0, 0, SCR_W, SCR_H, RGBA(0, 40, 70, 45));
+        for (int k = 0; k < 4; k++) {
+            int y = (int)((SCR_H * 4 - (g->frame * 3 + (uint32_t)k * 71u)) % SCR_H);
+            gfx_rect(0, (float)y, SCR_W, 1, RGBA(60, 200, 255, 35));
+        }
+        gfx_additive(0);
+    }
     if (any_od) {   /* 8.3 / 12: colour shift and noise while any Overdrive runs */
         gfx_additive(1);
         gfx_rect(0, 0, SCR_W, SCR_H, RGBA(0, 60, 90, 40));
@@ -806,6 +854,7 @@ void draw_frame(const Game *g, const DrawStats *st) {
         gfx_additive(0);
     }
     draw_shots_2d(g);
+    draw_time_bullets_2d(g);   /* Z2 */
     draw_world_hud(g);
     if (g->dbg.info) draw_info(g);
     draw_hud(g, st);

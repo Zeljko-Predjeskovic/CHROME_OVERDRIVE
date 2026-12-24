@@ -116,7 +116,7 @@ Spezifikation: `docs/TIME_SPEC.md` (Grundmodell vom Nutzer festgelegt, Rest Vors
 
 - [x] Z0 Determinismus-Gate für Kampf, Infiltration und Stadt (Build 24, `tests/test_determinism.c`: 10 Minuten je Modus Bit für Bit gleich)
 - [x] Z1 Rekorder und Wiedergabe, vorwärts und rückwärts (Build 25: 2,2–2,5 Byte pro Figur und Frame; PSP-Selbsttest im Debug-Menü, Hardware-Zahl steht aus)
-- [ ] Z2 Testraum: mit der eigenen invertierten Ebene spielen
+- [x] Z2 Testraum: mit der eigenen invertierten Ebene spielen (Build 26: Debug-Menü TIME ROOM; T17-Signalringe offen)
 - [ ] Z3 4 Ebenen, Wechsel beim Tod
 - [ ] Z4 Fixpunkte und Schleifen
 - [ ] Z5 Umkehrende NPCs
