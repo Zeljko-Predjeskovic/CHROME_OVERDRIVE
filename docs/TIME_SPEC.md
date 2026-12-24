@@ -126,7 +126,8 @@ CHROME//OVERDRIVE (Neon Row, Machine Division, HALCYON, Chrome Jackals).
   Spiel selbst nicht nötig: dort rechnet nur die PSP.
 - **T38 (Vorschlag):** Jede Figur bekommt ihren eigenen Lese-Cache (Abspielkopf). Drei Figuren an
   verschiedenen Stellen entpacken sich heute gegenseitig den Block weg; mit eigenem Cache wäre Lesen
-  etwa 40-mal billiger. Erst nötig, falls die PSP-Messung über ~100 µs liegt.
+  etwa 40-mal billiger. Erst nötig, falls die PSP-Messung über ~100 µs liegt. **Gemessen: 86–88 µs** –
+  knapp darunter; für 4 Ebenen plus Hintergrund-Rechnen (T30) in Z2 mit einbauen.
 - **T39 (Vorschlag):** Der Selbsttest läuft auch in der Release-Version einmal still beim ersten Start
   einer Inversions-Mission und schreibt nur ins Log. So sieht man in fremden Logs, ob eine Konsole
   abweicht.
@@ -149,8 +150,11 @@ CHROME//OVERDRIVE (Neon Row, Machine Division, HALCYON, Chrome Jackals).
   in einem Schritt), die PSP nicht (0 `madd.s` im ELF); die Tests bauen jetzt ohne FMA. Bleibende
   Abweichung: die libm (`sinf`, `atan2f`) von Mac und PSP runden im letzten Bit anders, in PPSSPP ist
   der Digest daher anders als auf dem Mac (T37).
-  **Hardware (PSP-3000, ARK, Build 25, 2026-12-24): Selbsttest OK** – die PSP wiederholt sich Bit für Bit.
-  Die Kosten-Zahl (T31) und der Digest kommen mit dem nächsten Log.
+  **Hardware (PSP-3000, ARK, Build 25, 2026-12-24): Selbsttest zweimal OK** – die PSP wiederholt sich Bit
+  für Bit. Digest `333363d0`, **genau derselbe wie in PPSSPP**, anders als der Mac (libm). Folge: PPSSPP
+  ist eine gültige Referenz für PSP-Rechenergebnisse; T37 wird damit unwichtig.
+  Rekorder auf Hardware: 9260 Byte für 3600 Frames (wie Mac und PPSSPP), **3 Figuren rückwärts 86–88 µs
+  pro Frame** (T31: höchstens 300 µs, also 29 % des Budgets). Ein Selbsttest dauert 1,4 s (nur Debug).
 - **T28 Determinismus-Gate:** Ein Test spielt einen Abschnitt mit Bot-Eingaben, zeichnet auf, setzt
   zurück, spielt die Aufzeichnung neu ein und vergleicht den Zustand Bit für Bit, alle 60 Frames. Er
   läuft für Kampf, Infiltration und Stadt. Ohne grünes Gate wird nichts aus Abschnitt 5 gebaut.
