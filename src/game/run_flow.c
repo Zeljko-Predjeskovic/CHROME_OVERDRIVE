@@ -128,9 +128,12 @@ static void enter_room(Game *g, int to, int from) {
     if (runmap_peaceful(r->type)) run_on_enter_shop(g, to);   /* B21: and the vendors */
 }
 
-void run_start(Game *g, uint32_t seed) {
+void run_start(Game *g, uint32_t seed) { run_start_tier(g, seed, 1); }
+
+void run_start_tier(Game *g, uint32_t seed, int tier) {
     g->mode = GAME_MODE_RUN;
     g->run.seed = seed;
+    g->run.tier_bonus = tier > 1 ? tier - 1 : 0;
     game_new_run(g);
 }
 
@@ -139,9 +142,14 @@ void run_begin(Game *g) {
     MetaState meta = rs->meta;
     int dirty = rs->meta_dirty;
     uint32_t seed = rs->seed, unl = rs->new_unlocks;
+    int bonus = rs->tier_bonus;
     memset(rs, 0, sizeof(*rs));
-    rs->meta = meta; rs->meta_dirty = dirty; rs->seed = seed; rs->new_unlocks = unl;
+    rs->meta = meta; rs->meta_dirty = dirty; rs->seed = seed; rs->new_unlocks = unl; rs->tier_bonus = bonus;
     runmap_generate(&rs->map, seed);
+    for (int i = 0; bonus > 0 && i < rs->map.nrooms; i++) {   /* B23: a harder city job (HP and boss scale) */
+        int t = rs->map.room[i].tier + bonus;
+        rs->map.room[i].tier = (uint8_t)(t > RUN_TIER_MAX ? RUN_TIER_MAX : t);
+    }
     Actor *p = &g->cb.a[g->player];
     if (meta_has(&rs->meta, META_UNLOCK_OD_START)) p->od = META_PERK_OD * FX_ONE;   /* R34 */
     pf_run_start(g);                             /* B15: fresh Progress with this run's seed */

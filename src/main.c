@@ -26,6 +26,10 @@
 #include "game/title.h"
 #include "game/music_pick.h"
 #include "game/draw_hub.h"
+#if __has_include("game/draw_city.h")      /* B23: RENDER's city picture (merged separately) */
+#include "game/draw_city.h"
+#define HAVE_DRAW_CITY 1
+#endif
 #ifdef AUTOTEST
 #include "autotest.h"
 #endif
@@ -256,8 +260,8 @@ int main(int argc, char **argv) {
         }
 #ifndef AUTOTEST
         uint32_t seed = sceKernelGetSystemTimeLow() | 1u;
-        hub_enter(&g_game, seed);   /* B21 (H1): the hideout; its terminal starts RUN or INFILTRATION */
-        LOG_I("title: to the hideout, seed %08x", (unsigned)seed);
+        city_from_title(&g_game, seed);   /* B23 (CITY_SPEC C1): the city, outside the hideout door */
+        LOG_I("title: to the city, seed %08x", (unsigned)seed);
 #endif
         prev = 0xFFFF;             /* the press that started is not the first press of the game */
     }
@@ -280,6 +284,9 @@ int main(int argc, char **argv) {
         game_update(&g_game, held, pressed, lx, ly);
         unsigned t1 = sceKernelGetSystemTimeLow();
         if (g_game.mode == GAME_MODE_HUB) draw_hub(&g_game, &st);   /* B21 */
+#ifdef HAVE_DRAW_CITY
+        else if (g_game.mode == GAME_MODE_CITY) draw_city(&g_game, &st);   /* B23 */
+#endif
         else { draw_frame(&g_game, &st); draw_hub_overlay(&g_game); }
         unsigned t2 = sceKernelGetSystemTimeLow();
         int ge = gfx_submit();

@@ -65,7 +65,7 @@ float hub_perk_dash_noise(const MetaState *m, float base);
 int   hub_perk_cam_loop(const MetaState *m);           /* frames added to CAM LOOP */
 
 /* ---- stations (H2-H4) */
-enum { HUB_ST_MISSION, HUB_ST_FIXER, HUB_ST_RECORDS, HUB_STATIONS };
+enum { HUB_ST_MISSION, HUB_ST_FIXER, HUB_ST_RECORDS, HUB_ST_STREET, HUB_STATIONS };   /* B23 (H25): STREET = out to the city */
 typedef struct { const char *name; float x, y; float bw, bd; } HubStation;   /* bw x bd: the block */
 extern const HubStation g_hub_stations[HUB_STATIONS];
 int hub_station_near(float x, float y);                /* station within HUB_REACH, -1 = none */
@@ -96,7 +96,9 @@ typedef struct {
 } HubState;
 
 struct Game;
-/* H1: to the hideout (after the title, after a run or infiltration). seed 0 keeps the old one */
+/* H1: to the hideout (after the title, after a run or infiltration). seed 0 keeps the old one.
+ * B23 (CITY_SPEC C3): a mission started from the city (g->city.from_city) goes back to the city
+ * instead (city_on_mission_end) */
 void hub_enter(struct Game *g, uint32_t seed);
 /* called by game.c's new_run in hub mode: player already reset, puts it in the room */
 void hub_begin(struct Game *g);

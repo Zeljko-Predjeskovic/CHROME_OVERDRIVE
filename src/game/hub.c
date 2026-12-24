@@ -135,6 +135,7 @@ const HubStation g_hub_stations[HUB_STATIONS] = {
     [HUB_ST_MISSION] = { "MISSION TERMINAL", -60.0f, -66.0f, 22.0f, 16.0f },
     [HUB_ST_FIXER]   = { "FIXER",             42.0f, -62.0f, 44.0f, 18.0f },
     [HUB_ST_RECORDS] = { "RECORDS",         -106.0f,   6.0f, 14.0f, 44.0f },
+    [HUB_ST_STREET]  = { "STREET",            60.0f,  70.0f, 28.0f, 10.0f },   /* B23 (H25): the door out, front wall */
 };
 
 int hub_station_near(float x, float y) {
@@ -204,6 +205,7 @@ uint32_t hub_mission_seed(const Game *g) { return run_next_seed(g->hub.seed ? g-
 
 void hub_enter(Game *g, uint32_t seed) {
     if (seed) g->hub.seed = seed;
+    if (g->city.from_city) { city_on_mission_end(g, g->hub.sum.won); return; }   /* B23 (C3): back to the city */
     g->mode = GAME_MODE_HUB;
     g->paused = 0;
     g->hub.abandon_armed = 0;
@@ -340,8 +342,14 @@ void hub_update(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
     g->cam_y += (p->y - g->cam_y) * CAM_FOLLOW_HUB;
 
     h->near = hub_station_near(p->x, p->y);
+    if (h->near == HUB_ST_STREET && (pressed & PAD_UP)) {   /* B23 (H25): out of the door, into the city */
+        sfx(g, SFX_DOOR);
+        h->sum.kind = HUB_SUM_NONE;               /* the summary was read: not again when coming back */
+        city_enter_at(g, city_ent_find(city_map(0), "hideout_door"));
+        return;
+    }
     if (h->near >= 0 && (pressed & PAD_UP)) {   /* H3: up near a station opens it */
-        static const int k_screen[HUB_STATIONS] = { HUB_SCR_MISSION, HUB_SCR_UPGRADES, HUB_SCR_RECORDS };
+        static const int k_screen[HUB_STATIONS] = { HUB_SCR_MISSION, HUB_SCR_UPGRADES, HUB_SCR_RECORDS, HUB_SCR_NONE };
         h->screen = k_screen[h->near];
         h->sel = h->scroll = h->timer = 0;
         h->msg = 0;

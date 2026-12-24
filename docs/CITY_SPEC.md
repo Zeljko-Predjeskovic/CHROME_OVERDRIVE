@@ -268,3 +268,50 @@ Shared headers (contract; append-only for anyone but their owner):
 | `src/city/life.h` | LIFE | |
 | `src/game/city_flow.h` | CORE | |
 | `src/city/city_stubs.c` | — | weak stand-ins, so every part builds alone; each owner replaces their part with strong definitions |
+
+## 8.1 Proposals (CORE)
+
+Built this way in the CORE branch; they wait for approval like every proposal.
+
+- **C41 District JSON.** `data/city/<name>.json`, format 1: `name`, `title`, `note`, `ground` (160
+  strings), `buildings` `[{x, y, w, h, height, style, roof, sign?}]` (tiles), `entities` `[{id, kind,
+  x, y, dir, sprite?, dialogue?, faction?, hours?, target?, a?, b?, flag?, hack?, lore?}]` (E; `lore` =
+  a terminal's lore index, −1 when missing) and `lanes` `[{kind, loop, points: [[x, y], ...]}]` (E).
+  Issues give `at` in E, as the WORKSHOP editor expects. Every kind on a blocked tile is an error, and
+  a drive-lane point may lie on road or crosswalk. `city.dumps` writes one ground
+  row, building, entity and lane per line, so the editor saves byte-identically.
+  `tools/city_author.py` wrote Neon Row once (fixed seed); from then on the JSON is the source.
+- **C42 Ids.** An NPC's or vendor's entity id is its dialogue id (`vex`, `rook`, `glitch`, `unit7`,
+  `han`, `mara`, `brick`, `moth`), so `npc:<id>` in jobs and `ent` in `dlg_start` agree. The warp
+  targets of C39 are entrances that lead back: `metro_platform` → `metro_stairs`, `roof_glitch` →
+  `roof_door`.
+- **C43 Reach rule.** An entity counts as reached when a free point of the 8 E grid (10 E body) lies
+  within 28 E of it, from the spawn on foot and through every reached warp or door, whether locked or
+  not. Shards and doors must be reachable too. Props and cameras need not be. Drive-lane points may lie
+  on road or crosswalk.
+- **C44 Presence.** `hours` [from, to): `from == to` or [0, 24] means always, and `from > to` wraps
+  midnight. `city_ent_present` gives the flag callback the name without `!`. A taken shard (world
+  shards bit `a`) is not interactable. A door is open when its world doors bit is set (its order among
+  the doors), or when it has a flag that holds.
+- **C45 Input.** × uses the thing in reach when pressed. ↑ uses it when released before 12 frames,
+  because a longer hold is LIFE's hack (`life_hack_input` runs first). Any other button does nothing.
+  Start pauses. Pause: L/R switch MAP / JOURNAL / CONTROLS (`CityState.pause_tab`), □ in the journal
+  drops the active job (`meta.city.job = -1`), △ asks, a second △ goes to the title (saved), and Start
+  or ○ goes back to the game.
+- **C46 Mission hooks.** `run_start_tier(g, seed, tier)`: tier t adds t − 1 to every room's tier,
+  clamped to 4 (enemy HP, boss scale; the waves stay the seed's). `sf_start_job(g, seed, level,
+  mission)`: the infiltration starts on floor `level`, so a level 2 job is one hard floor, and the seed
+  is stepped until the first floor has the job's mission. The hub's `run_start` and `sf_start` behave
+  exactly as before (gate lines unchanged).
+- **C47 Return.** When a mission from the city ends, `hub_enter` notices `city.from_city` and calls
+  `city_on_mission_end` instead. That covers death, a win, the report's × and the H23 abandon. The
+  player stands in front of the entrance, which is 20 E out along its `dir`. Leaving the hideout by
+  STREET, or the city summary closing, clears `hub.sum`, so no summary shows twice.
+- **C48 City credits and vendors.** In the city, `g->pf` is the city's Progress (vendor screens,
+  credits for SYSTEMS / LIFE effects). It is created on the first vendor visit and its rolls are
+  re-seeded each game day. A mission start keeps `pf.p.credits` in `CityState.credits` and the
+  Progress starts again afterwards. Implants bought in the city do not carry into a run yet. Proposal:
+  move the city's Progress into the meta save (v3+).
+- **C49 RAM.** The city does not refill RAM itself: `combat_step` (the stick-only step) already
+  regenerates 1 RAM per 120 frames, which is the C30 rate. The save request (`meta_dirty`) comes every
+  2 game hours, at mission start and end, and on leaving for the title.

@@ -70,6 +70,10 @@ static void draw_room(const Game *g) {
     prop_or_box("prop_server_rack", 0, 1, 104, -66, 12, 10, 34, RGBA(40, 44, 70, 255), t);
     prop_or_box("prop_vending", 0, 0, 86, -68, 12, 10, 30, RGBA(60, 120, 140, 255), t);
     prop_or_box("prop_crate_a", 0, 0, 104, 60, 14, 14, 12, RGBA(90, 80, 60, 255), t);
+    {   /* B23 (H25): the door out to the street, on the front wall */
+        const HubStation *sd = &g_hub_stations[HUB_ST_STREET];
+        prop_or_box("prop_door_city", 0, 0, sd->x, sd->y + 4, sd->bw, sd->bd, 4, RGBA(255, 60, 170, 255), t);
+    }
 }
 
 static void draw_player(const Game *g) {
