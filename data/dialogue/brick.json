@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "id": "brick",
+  "speaker": "BRICK",
+  "faction": "street",
+  "portrait": "portrait_brick",
+  "start": ["s_after", "greet"],
+  "nodes": {
+    "s_after": {"text": "Heard you cooked the tower. Drinks are on you. Guns are still on me. For money.", "if": ["flag:halcyon_down"], "choices": [{"text": "Show me the guns.", "goto": "end", "do": ["open:vendor:weapons"]}, {"text": "Later.", "goto": "end"}]},
+    "greet": {"text": "Brick. Guns. Don't touch what you can't pay for.", "choices": [{"text": "Show me the guns.", "goto": "end", "do": ["open:vendor:weapons"]}, {"text": "Who buys the most?", "goto": "buyers"}, {"text": "Bye.", "goto": "end"}]},
+    "buyers": {"text": "Jackals, lately. Scared people buy big. Scared people with chrome buy bigger.", "choices": [{"text": "Scared of what?", "goto": "scared"}, {"text": "Huh.", "goto": "end"}]},
+    "scared": {"text": "Ask Rook. Then pay me to forget you asked.", "choices": [{"text": "Fine.", "goto": "end"}]}
+  }
+}

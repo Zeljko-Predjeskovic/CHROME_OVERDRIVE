@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "mara",
+  "speaker": "DR. MARA",
+  "faction": "street",
+  "portrait": "portrait_mara",
+  "start": ["greet"],
+  "nodes": {
+    "greet": {"text": "Dr. Mara. Clinic hours are whenever you are bleeding. State your need.", "choices": [{"text": "Show me what you have.", "goto": "end", "do": ["open:vendor:clinic"]}, {"text": "Check my chrome.", "goto": "check"}, {"text": "Nothing.", "goto": "end"}]},
+    "check": {"text": "Scan complete. Your implants are clean. No MD maintenance port. Rare on this street.", "choices": [{"text": "Rare?", "goto": "rare"}, {"text": "Good.", "goto": "end"}]},
+    "rare": {"text": "Half my patients run MD surplus. Every unit has a port. I cannot remove it. Nobody can.", "do": ["flag:+heard_recall"], "choices": [{"text": "Show me the clinic.", "goto": "end", "do": ["open:vendor:clinic"]}, {"text": "Thanks, doc.", "goto": "end"}]}
+  }
+}

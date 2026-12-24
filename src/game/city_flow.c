@@ -106,7 +106,6 @@ static void city_progress(Game *g) {
     if (!c->pf_ready) {
         memset(f, 0, sizeof(*f));
         progress_init(&f->p, day_seed(day));
-        f->p.credits = c->credits;
         f->shop_room = f->last_room = -1;
         c->pf_ready = 1;
         c->stock_day = day + 1;
@@ -117,6 +116,7 @@ static void city_progress(Game *g) {
         f->p.rng_offer = run_next_seed(s ^ 0x0FFEu);
         c->stock_day = day + 1;
     }
+    f->p.credits = g->run.meta.city.credits;          /* C60/C67: the screen spends the city purse */
 }
 
 int city_open_vendor(Game *g, const char *type) {
@@ -193,20 +193,21 @@ void city_start_mission(Game *g, int ent, const JobMission *m) {
     c->mission = *m;
     c->from_city = 1;
     c->return_ent = ent;
-    if (c->pf_ready) c->credits = g->pf.p.credits;   /* the run takes g->pf over */
-    c->pf_ready = 0;
+    c->pf_ready = 0;                                  /* the run takes g->pf over */
     g->hub.sum.kind = HUB_SUM_NONE;
     g->run.meta_dirty = 1;                            /* C23: saved at the start */
-    if (m->kind == JOB_INFIL) sf_start_job(g, m->seed, m->level, m->mission);
-    else run_start_tier(g, m->seed, m->tier);
+    if (m->kind == JOB_INFIL) sf_start_job(g, m->seed, m->level, m->mission);   /* no run purse: it stays */
+    else {
+        run_start_tier(g, m->seed, m->tier);          /* pf_run_start: a fresh run Progress */
+        g->pf.p.credits += world_take_credits(&g->run.meta.city);   /* C60: the purse goes into the run */
+    }
 }
 
 void city_on_mission_end(Game *g, int won) {
     CityState *c = &g->city;
     JobMission m = c->mission;
     c->from_city = 0;
-    jobs_on_mission_end(g, &m, won);                  /* C22: reward or drop */
-    world_add_minutes(&g->run.meta.city, CITY_MISSION_MIN);
+    jobs_on_mission_end(g, &m, won);                  /* C22: reward or drop; adds the 2 hours (C66) */
     g->run.meta_dirty = 1;
     city_enter_at(g, c->return_ent);
     c->screen = CITY_SCR_SUMMARY;                     /* shows g->hub.sum (hub_on_run_end / _infil_end) */
@@ -233,6 +234,7 @@ static void entrance(Game *g, int ent, const CityEnt *e) {
     case CT_HIDEOUT:                                  /* always open, also during a patrol (C31) */
         life_enter_hideout(g);
         g->hub.sum.kind = HUB_SUM_NONE;
+        g->run.meta_dirty = 1;                        /* saved on entering the hideout */
         sfx(g, SFX_DOOR);
         hub_enter(g, 0);
         return;
@@ -306,12 +308,7 @@ static void pause_input(Game *g, unsigned pressed) {
     if (pressed & (PAD_START | PAD_CIRCLE)) { c->screen = CITY_SCR_NONE; c->title_armed = 0; sfx(g, SFX_MENU_OK); return; }
     if (pressed & PAD_R) { c->pause_tab = (c->pause_tab + 1) % CITY_PAUSE_TABS; sfx(g, SFX_MENU_MOVE); }
     if (pressed & PAD_L) { c->pause_tab = (c->pause_tab + CITY_PAUSE_TABS - 1) % CITY_PAUSE_TABS; sfx(g, SFX_MENU_MOVE); }
-    if ((pressed & PAD_SQUARE) && c->pause_tab == CITY_PAUSE_JOURNAL && g->run.meta.city.job >= 0) {   /* C18: drop the job */
-        g->run.meta.city.job = -1;
-        g->run.meta_dirty = 1;
-        city_say(g, "JOB DROPPED");
-        sfx(g, SFX_MENU_OK);
-    }
+    if (c->pause_tab == CITY_PAUSE_JOURNAL && jobs_journal_input(g, pressed)) return;   /* C18/C68: X twice drops */
     if (pressed & PAD_TRIANGLE) {                    /* like H23: the first asks, the second goes */
         if (!c->title_armed) { c->title_armed = 1; sfx(g, SFX_MENU_MOVE); return; }
         c->screen = CITY_SCR_NONE;
@@ -361,7 +358,11 @@ void city_update(Game *g, unsigned held, unsigned pressed, int lx, int ly) {
     if (busy) {
         if (g->pf.screen != PF_NONE) {              /* the vendor screen: the player stands */
             pf_update(g, &pressed);
-            if (g->pf.screen == PF_NONE) c->credits = g->pf.p.credits;
+            if (g->pf.screen == PF_NONE) {          /* closed: what is left goes back into the purse */
+                CityWorld *w = &g->run.meta.city;
+                world_add_credits(w, g->pf.p.credits - w->credits);
+                g->run.meta_dirty = 1;
+            }
         } else if (dlg_active(g)) dlg_update(g, pressed);                 /* C16 */
         else jobs_board_update(g, pressed);
         c->up_frames = (held & PAD_UP) ? CITY_UP_TAP : 0;  /* an up held into the city again is no tap */

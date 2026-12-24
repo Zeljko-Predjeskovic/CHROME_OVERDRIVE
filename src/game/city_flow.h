@@ -32,7 +32,7 @@ typedef struct {
     int pause_tab;                  /* CITY_SCR_PAUSE: CityPauseTab (L / R) */
     int title_armed;                /* pause: the first triangle asks, the second goes to the title */
     int used_ent, used_kind, uses;  /* the last interaction (kind CityEntKind, -1 = none) and a count */
-    int credits;                    /* C41: the city's credits while g->pf belongs to a run */
+    int credits;                    /* unused: the city purse is meta.city.credits (C60) */
     int pf_ready;                   /* g->pf holds the city's Progress (vendors) */
     int stock_day;                  /* day + 1 the vendor stock was seeded for, 0 = never */
     int save_hour;                  /* C23: game hour of the last save (every 2 game hours) */

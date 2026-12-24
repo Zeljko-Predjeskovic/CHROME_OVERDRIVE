@@ -32,6 +32,7 @@ OBJS += $(patsubst %.c,%.o,$(wildcard src/gen/*.c))
 # B23 open city (docs/CITY_SPEC.md)
 OBJS += $(patsubst %.c,%.o,$(wildcard src/city/*.c))
 OBJS += src/game/city_flow.o
+OBJS += src/game/draw_talk.o
 
 # B18: the art archive next to the EBOOT; dist/PSP/GAME/CHROME/ is the folder to copy to ms0:/PSP/GAME/
 PAK      = assets/build/chrome.pak
