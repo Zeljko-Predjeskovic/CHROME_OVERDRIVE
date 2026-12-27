@@ -11,10 +11,17 @@
 
 /* a fresh arena fight, recording from t = 0 */
 void troom_start(Game *g);
+/* K1 (TIME_SPEC 8.2): the future room. The fight is computed first with the bot (the future self),
+ * shown backwards (TR_INV, the player inverted), then played for real from the start (TR_FWD) with
+ * every enemy the future self killed as a fixpoint; a missed one is a PARADOX (part 2 again) */
+void troom_start_future(Game *g);
+/* the future self's pad at t (tests): 0 = out of range */
+int  troom_future_input(int t, unsigned *held, int *lx, int *ly);
 /* end of every waves step while tr.phase != TR_OFF (game.c); 1 = skip the waves rules this step */
 int  troom_step(Game *g);
 
-/* recorded figure `slot` as the clock shows it now (TR_INV): 1 = draw it. *flash: frames of its
+/* recorded figure `slot` as the clock shows it now: TR_INV the recorded fight; TR_FWD (future room)
+ * slot 0 only, the player's own inverted preview walking backwards: 1 = draw it. *flash: frames of its
  * hit flash (0 none). Dead figures are drawn as corpses for a second after death */
 int  troom_ghost(const Game *g, int slot, Actor *a, AnimCtx *c, int *flash);
 /* recorded bullets at the clock's t (TR_INV): x, y pairs; returns how many */

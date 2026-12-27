@@ -155,3 +155,17 @@ TEST(time_room_item_starts_the_room) {
     pad(0); pad(0);
     EXPECT_EQ(s_g.tr.t, 3);                           /* it records from the first step: the release of X and two more */
 }
+
+/* K1: X on FUTURE ROOM starts the future room: the future runs backwards, menu closed */
+TEST(future_room_item_starts_the_future_room) {
+    fresh();
+    tap(PAD_SELECT);
+    while (s_g.dbg.sel != DBG_FUTUREROOM) tap(PAD_DOWN);
+    char line[48];
+    game_menu_line(DBG_FUTUREROOM, &s_g, line, sizeof(line));
+    EXPECT(strstr(line, "FUTURE ROOM") != 0);
+    tap(PAD_CROSS);
+    EXPECT_EQ(s_g.tr.kind, TR_KIND_FUTURE);
+    EXPECT_EQ(s_g.tr.phase, TR_INV);
+    EXPECT(!s_g.dbg.open);
+}

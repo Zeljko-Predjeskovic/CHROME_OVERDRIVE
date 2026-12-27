@@ -17,7 +17,7 @@ enum { OP_WAIT, OP_PRESS, OP_HOLD, OP_STICK, OP_BOT, OP_SHOT, OP_UNTIL, OP_SET, 
        OP_INFIL, OP_ST_PLACE,
        OP_SPAWN,                                /* B20b: debug spawn of AiKind a in front of the player */
        OP_HUB,                                  /* B21: the hideout with seed a, the player between the stations */
-       OP_TROOM,                                /* Z2: the time room starts (recording) */
+       OP_TROOM,                                /* Z2: the time room starts (recording); a = 1: K1 future room */
        OP_CITY,                                 /* B23: city scene a (0 plaza, 1 alley, 2 docks, 3 behind a building, 4 Brick, 5 Vex) at minute b */
        OP_CITY_UI };                            /* B23 polish: city UI a (CityUi) on top of the scene, set up through the game's own calls */
 enum { UI_DIALOGUE, UI_JOBCARD, UI_JOBBOARD, UI_PAUSE_MAP, UI_JOURNAL, UI_VENDOR };
@@ -88,6 +88,9 @@ static const Step k_script[] = {
     { OP_TROOM, 0, 0, 0 }, { OP_SET, S_PLAYER_TOUGH, 0, 0 }, { OP_BOT, 0, 420, 0 }, { OP_SHOT, 0, 0, "s31_time_rec" },
     { OP_BOT, 0, 780, 0 }, { OP_STICK, 128 - 100, 128 + 60, 0 }, { OP_HOLD, 0, 50, 0 }, { OP_SHOT, 0, 0, "s32_time_inverted" },
     { OP_BOT, 0, 300, 0 }, { OP_SHOT, 0, 0, "s33_time_inverted_later" },
+    /* K1 (TIME_SPEC 8.2): the future room - the future running backwards, then the real fight with fixpoints */
+    { OP_TROOM, 1, 0, 0 }, { OP_STICK, 128 + 80, 128 + 40, 0 }, { OP_HOLD, 0, 40, 0 }, { OP_WAIT, 500, 0, 0 }, { OP_SHOT, 0, 0, "s34_future_preview" },
+    { OP_WAIT, 680, 0, 0 }, { OP_SET, S_PLAYER_TOUGH, 0, 0 }, { OP_WAIT, 50, 0, 0 }, { OP_SHOT, 0, 0, "s35_future_become" },
     { OP_END, 0, 0, 0 },
 };
 #else
@@ -533,7 +536,7 @@ int autotest_input(unsigned *held, unsigned *pressed, int *lx, int *ly) {
         break;
     }
 #ifdef SHOTS
-    case OP_TROOM: troom_start(g_g); g_pc++; break;
+    case OP_TROOM: if (s->a) troom_start_future(g_g); else troom_start(g_g); g_pc++; break;
     case OP_CITY: city_scene(s->a, s->b); g_pc++; break;
     case OP_CITY_UI: city_ui(s->a); g_pc++; break;
 #else

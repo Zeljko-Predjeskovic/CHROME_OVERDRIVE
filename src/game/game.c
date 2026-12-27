@@ -286,6 +286,7 @@ static Item item(Game *g, int i) {
     case DBG_MODE:          return (Item){ "MODE", &g->mode, GAME_MODE_WAVES, GAME_MODE_RUN, 1 };
     case DBG_RULES:         return (Item){ "UPGRADE RULES", &g->dbg.rules, 0, 7, 1 };
     case DBG_TIMEROOM:      return (Item){ "TIME ROOM (X)", &g->tr.phase, g->tr.phase, g->tr.phase, 1 };
+    case DBG_FUTUREROOM:    return (Item){ "FUTURE ROOM (X)", &g->tr.kind, g->tr.kind, g->tr.kind, 1 };
     case DBG_TIMETEST:      return (Item){ "TIME SELFTEST (X)", &g->dbg.timetest, g->dbg.timetest, g->dbg.timetest, 1 };
     default:                return (Item){ "RESET VALUES (X)", 0, 0, 0, 0 };
     }
@@ -305,6 +306,7 @@ void game_menu_line(int i, const Game *g, char *out, int n) {
     else if (i == DBG_MODE) snprintf(v, sizeof(v), "%s", *it.v == GAME_MODE_RUN ? "RUN" : "WAVES");
     else if (i == DBG_RULES) snprintf(v, sizeof(v), "%s", k_dbg_rules_name[*it.v]);
     else if (i == DBG_TIMEROOM) snprintf(v, sizeof(v), "%s", *it.v == TR_REC ? "REC" : *it.v == TR_INV ? "INV" : *it.v == TR_DONE ? "DONE" : "-");
+    else if (i == DBG_FUTUREROOM) snprintf(v, sizeof(v), "%s", g->tr.kind == TR_KIND_FUTURE && g->tr.phase != TR_OFF ? "ON" : "-");
     else if (i == DBG_TIMETEST) snprintf(v, sizeof(v), "%s", *it.v == DBG_TT_ASKED ? "RUNNING" : *it.v == DBG_TT_OK ? "OK" : *it.v == DBG_TT_FAIL ? "FAIL" : "-");
     else snprintf(v, sizeof(v), "%d", *it.v);
     snprintf(out, (size_t)n, "%-18s %s", it.name, v);
@@ -340,6 +342,10 @@ static void menu(Game *g, unsigned pressed) {
     }
     if (d->sel == DBG_TIMEROOM && (pressed & PAD_CROSS)) {   /* Z2: after MODE, which would start a fresh fight */
         troom_start(g);
+        d->open = 0;
+    }
+    if (d->sel == DBG_FUTUREROOM && (pressed & PAD_CROSS)) {   /* K1 (TIME_SPEC 8.2) */
+        troom_start_future(g);
         d->open = 0;
     }
 }

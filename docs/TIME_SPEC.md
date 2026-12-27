@@ -1,6 +1,6 @@
 # CHROME//OVERDRIVE – Zeit-Spezifikation „Inversion“
 
-**Version 0.4** · 2026-12-24 · Status: **Entwurf**, Z0–Z2 gebaut. Das Grundmodell (T7–T11, T13, T14) hat der Nutzer
+**Version 0.5** · 2026-12-27 · Status: **Entwurf**, Z0–Z2 gebaut, Kern-Richtung K1–K6 gutgeheißen. Das Grundmodell (T7–T11, T13, T14) hat der Nutzer
 am 2026-12-24 im Gespräch festgelegt. Alle anderen Punkte sind Vorschläge und warten auf Freigabe.
 
 Diese Spezifikation beschreibt die Zeitumkehr als Kernmechanik für das ganze Spiel, auf lange Sicht.
@@ -16,6 +16,7 @@ CHROME//OVERDRIVE (Neon Row, Machine Division, HALCYON, Chrome Jackals).
 | 0.2 | 2026-12-24 | Z0 gebaut (Auftrag Nutzer „Z0 starten“): Determinismus-Gate T28, Abschnitt 4.2 ergänzt |
 | 0.3 | 2026-12-24 | Z1 gebaut (Auftrag Nutzer „Z1 starten“): Rekorder, PSP-Selbsttest T36; Vorschläge T37–T39 |
 | 0.4 | 2026-12-24 | Z2 gebaut (Auftrag Nutzer „Z2 starten“): Zeitraum, Abschnitt 5.1; Vorschläge T40–T42 |
+| 0.5 | 2026-12-27 | Kern-Richtung K1–K6 (Abschnitt 8), vom Nutzer gutgeheißen („ja das ist gut“); K1-Prototyp „Zukunftsraum“ (8.2) |
 
 ## 1. Das Grundmodell (vom Nutzer festgelegt)
 
@@ -252,3 +253,59 @@ CHROME//OVERDRIVE (Neon Row, Machine Division, HALCYON, Chrome Jackals).
 - **T33** Soll die Ebene eines toten Spielers sichtbar „stehen bleiben“ (Leiche) oder verschwinden?
 - **T34** Kann der Spieler sehen, welche Fixpunkte noch offen sind (Liste im Journal)?
 - **T35** Darf ein Run mehr als einen Abschnitt mit Zeitebenen haben?
+
+## 8. Kern-Richtung: was das Spiel eingängig macht (K1–K6)
+
+**Status:** Die Richtung hat der Nutzer am 2026-12-27 gutgeheißen („ja das ist gut“) auf die Frage, ob
+K1–K6 in die Spec kommen und K1 als erster Prototyp gebaut wird. Die Einzelheiten bleiben Vorschläge,
+bis sie gespielt und freigegeben sind.
+
+### 8.1 Die Vorschläge
+
+- **K1 Ein Satz als Kern:** „Jeden Raum spielst du zweimal: Erst siehst du dein zukünftiges Ich kämpfen,
+  dann musst du es werden.“ Wer einen Raum betritt, sieht eine cyanfarbene Figur, die dort schon
+  rückwärts kämpft; Gegner fallen scheinbar von selbst. Danach muss man genau das erfüllen (Fixpunkte,
+  T11). Jeder Kampf wird ein kleines Rätsel, ohne langsamer zu werden.
+- **K2 Früh statt spät:** Die Zeitumkehr kommt in die Runs, schon im ersten Raum des ersten Runs, nicht
+  erst in Story-Missionen. Das Erste, was man sieht, ist der Haken.
+- **K3 Signatur-Moment:** Vorwärts- und Rückwärts-Ich treffen denselben Gegner im selben Frame von zwei
+  Seiten: ein eigener Finisher mit Bild und Ton, auf den man hinspielt. (Eigener Name, keiner aus dem
+  Film.)
+- **K4 Ziel für Könner:** Wertung „SYNC“: wie genau man sein zukünftiges Ich erfüllt hat. Die besten
+  Geister-Läufe als Datei tauschen, ohne Server (T14).
+- **K5 Kurze Einheiten:** Räume 20–40 Sekunden, Runs 10–15 Minuten, passend zum PSP-Spielen.
+- **K6 Die Stadt erzählt die Zeit:** Die Stadt wird die Bühne für Zeit-Andeutungen (ein Passant läuft
+  kurz rückwärts, eine Tür schließt sich, bevor jemand sie berührt) statt ein zweites großes Spiel.
+
+### 8.2 K1-Prototyp: der Zukunftsraum
+
+- **Einstieg:** Debug-Menü „FUTURE ROOM (X)“ (nicht im Release).
+- **Woher die Zukunft kommt:** Das Spiel rechnet den Raum vorher unsichtbar einmal mit dem Bot durch,
+  vom selben Startzustand aus (Determinismus, Z0). Das ist „dein zukünftiges Ich“. Jeder Gegner, der
+  dabei stirbt, wird ein **Fixpunkt**: Er muss spätestens 2 Sekunden nach seinem Zeitpunkt tot sein.
+- **Teil 1, Vorschau (invertiert, 20 → 0 s):** Der Spieler steht invertiert im Raum. Der berechnete
+  Kampf läuft rückwärts um ihn herum: Gegner stehen auf, das zukünftige Ich kämpft rückwärts. Man kann
+  sich frei bewegen und sich alles ansehen, aber nichts ändern.
+- **Teil 2, Werden (vorwärts, 0 → 20 s):** Bei 0 dreht sich die Uhr. Der Raum steht wieder am Anfang,
+  der Spieler am Start, und kämpft wirklich. Die eigene Vorschau-Runde läuft als Geist rückwärts mit
+  (T10: sie war ja da). Oben: offene Fixpunkte und die Zeit bis zum nächsten.
+- **Paradox:** Verpasst der Spieler einen Fixpunkt oder stirbt er, hat diese Version nie existiert
+  (T11): `PARADOX`, Teil 2 beginnt von vorn.
+- **Erfolg:** Alle Fixpunkte erfüllt bis 20 s: `LOOP CLOSED` mit **SYNC** in Prozent (100 % = jeder
+  Gegner fällt im selben Frame wie in der Zukunft; je 0,1 s Abweichung ein Punkt weniger, K4).
+- **Vereinfachungen des Prototyps:** Der Spieler wird bei 0 an den Start versetzt (kein Weg zur
+  Umkehr-Station); Fixpunkte nur für Gegner, die zu Beginn im Raum stehen; nach einem Paradox geht es
+  vom Anfang von Teil 2 weiter, nicht vom letzten Fixpunkt.
+
+### 8.3 Stand K1 (Build 27)
+
+- Gebaut wie in 8.2. Die berechnete Zukunft im Testraum hat 3 Fixpunkte (bei 2,1 s, 7,0 s und 8,8 s).
+- Offene Fixpunkt-Gegner tragen im echten Kampf einen cyanfarbenen Ring, der enger wird, je näher die
+  Frist kommt, und in der letzten 2 Sekunden rot blinkt. HUD oben: `FIX 1/3  4.2` (erfüllt / alle,
+  Sekunden bis zur nächsten Frist).
+- **Gate:** `tests/test_future_room.c`. Wer genau die Eingaben des zukünftigen Ichs spielt, erfüllt jeden
+  Fixpunkt im selben Frame und schließt die Schleife mit SYNC 100 %. Wer nichts tut, löst genau bei der
+  ersten Frist ein PARADOX aus, und der Raum steht wieder am Anfang. Der Raum ist deterministisch.
+- **Offen, zum Spielen:** Ob 2 Sekunden Spielraum (`TR_FIX_SLACK`) fair sind, ob die Bot-Zukunft zu schnell
+  ist, und ob man sein zukünftiges Ich in Teil 1 gut genug lesen kann.
+

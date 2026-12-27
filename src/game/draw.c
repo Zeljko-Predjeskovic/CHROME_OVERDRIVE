@@ -356,7 +356,7 @@ static void draw_info(const Game *g) {
 }
 
 static void draw_menu(const Game *g) {
-    const float x = SCR_W - 186, y = 4, w = 182, h = 24 + DBG_COUNT * 10;   /* Z2: 23 lines fit 272 px */
+    const float x = SCR_W - 186, y = 4, w = 182, h = 24 + DBG_COUNT * 10;   /* K1: 24 lines fit 272 px */
     char s[48];
     gfx_rect(x, y, w, h, RGBA(6, 8, 20, 220));
     gfx_frame(x, y, w, h, 1, C_NEON_PINK);
@@ -446,7 +446,21 @@ static void draw_world_hud(const Game *g) {
 
 /* Z2 (T15): the recorded fight while the clock runs back - cold cyan figures, the old self brightest */
 static void draw_time_figures(const Game *g) {
-    if (g->tr.phase != TR_INV) return;
+    if (g->tr.phase == TR_FWD) {   /* K1: open fixpoints - a cyan ring that tightens as the deadline nears */
+        for (int k = 0; k < g->tr.nfix; k++) {
+            int s = g->tr.fix_slot[k];
+            if (g->tr.fix_done[k] >= 0 || s < 0 || s >= g->cb.n || !g->cb.a[s].alive) continue;
+            int left = g->tr.fix_t[k] + TR_FIX_SLACK - g->tr.t;
+            float r = 10.0f + (left > 0 ? (float)(left < 600 ? left : 600) / 40.0f : 0);
+            uint32_t c = left < 120 && (g->frame / 6) % 2 ? C_RED : C_NEON_CYAN;
+            for (int q = 0; q < 12; q++) {
+                float a0 = (float)q * 0.5236f, a1 = a0 + 0.5236f;
+                gfx3d_line(g->cb.a[s].x + cosf(a0) * r, g->cb.a[s].y + sinf(a0) * r,
+                           g->cb.a[s].x + cosf(a1) * r, g->cb.a[s].y + sinf(a1) * r, 1, 2.0f, col_a(c, 200));
+            }
+        }
+    }
+    if (g->tr.phase != TR_INV && g->tr.phase != TR_FWD) return;
     for (int s = 0; s < CB_MAX_ACTORS; s++) {
         Actor a;
         AnimCtx c;
@@ -639,7 +653,7 @@ hud_right:
     gfx_text(SCR_W - 6 - (float)gfx_text_w(s, 1), 20, s, C_WHITE, 1);
     if (g->tr.phase != TR_OFF) {   /* Z2: the time room's clock, top centre */
         troom_hud(g, s, sizeof(s));
-        uint32_t c = g->tr.phase == TR_REC ? C_RED : C_NEON_CYAN;
+        uint32_t c = g->tr.phase == TR_REC ? C_RED : g->tr.phase == TR_FWD ? C_WHITE : C_NEON_CYAN;
         if (g->tr.phase == TR_REC && (g->frame / 20) % 2) gfx_glow(SCR_W / 2 - (float)gfx_text_w(s, 2) / 2 - 10, 16, 4, C_RED);
         gfx_text_c(SCR_W / 2 + 1, 11, s, RGBA(0, 0, 0, 255), 2);
         gfx_text_c(SCR_W / 2, 10, s, c, 2);
